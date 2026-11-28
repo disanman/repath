@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Eraser, FileDown, FolderOpen, Grid3x3, ListOrdered, Redo2, Share2, Undo2, Workflow } from '@lucide/svelte';
+	import { Eraser, FileDown, FileImage, FolderOpen, Grid3x3, ListOrdered, Redo2, Share2, Undo2, Workflow } from '@lucide/svelte';
 	import { Button, Menu, MenuItem, MenuSeparator, Select, ToolbarSeparator } from '$lib/ui';
 	import { SYMBOL_STANDARDS } from '$lib/schematic/symbols';
 	import {
@@ -8,6 +8,7 @@
 		newBreadboardAndReport,
 		openAsSchematicAndReport,
 		openFromFile,
+		saveSvgToFile,
 		saveToFile,
 		shareAndReport
 	} from '$lib/document';
@@ -80,6 +81,12 @@
 	<MenuSeparator />
 	<MenuItem onAction={() => saveToFile(app)} shortcut="Ctrl+S"><FileDown /> Save to file</MenuItem>
 	<MenuItem onAction={() => openFromFile(app)} shortcut="Ctrl+O"><FolderOpen /> Open file…</MenuItem>
+	<MenuItem
+		onAction={() => saveSvgToFile(app)}
+		title="Save the drawing as an SVG file, readable as text"
+	>
+		<FileImage /> Export as SVG
+	</MenuItem>
 	<MenuSeparator />
 	<MenuItem
 		onAction={() => copyStepsAndReport(app)}
