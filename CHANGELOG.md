@@ -22,7 +22,7 @@ and during a run press a push button or turn a knob there as on the board.
 The run goes on when you switch, and the voltages, currents and probes are the
 board's. Every change is made on the board, and the drawing follows. The view
 is not saved and is not a step to undo; a circuit opens on its board.
-([#PR_B](https://github.com/repath-sim/repath/pull/PR_B))
+([#130](https://github.com/repath-sim/repath/pull/130))
 
 ## 12 December 2026 — Net labels, and supplies that join by name
 
