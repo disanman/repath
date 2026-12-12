@@ -266,7 +266,9 @@
 		frame = requestAnimationFrame(step);
 		return () => {
 			cancelAnimationFrame(frame);
+			// Cleared and repainted here: the branch for no run sees no view left to clear.
 			dynamicView = null;
+			editor?.invalidate('dynamic');
 			if (trackSwitches(null)) editor?.invalidate('schematic');
 		};
 	});
