@@ -11,6 +11,19 @@ early entries point at those instead.
 
 ---
 
+## 12 December 2026 — See a breadboard as a schematic
+
+**A circuit on a breadboard has a schematic view.** A Board / Schematic switch
+sits over the canvas. The schematic is drawn from the board: the parts in the
+board's order from left to right, supplies as labels, ground as ground
+symbols, and the Uno as its own symbol with a label on each pin that has a
+jumper in it. It is only looked at: click a part to see it in the inspector,
+and during a run press a push button or turn a knob there as on the board.
+The run goes on when you switch, and the voltages, currents and probes are the
+board's. Every change is made on the board, and the drawing follows. The view
+is not saved and is not a step to undo; a circuit opens on its board.
+([#PR_B](https://github.com/repath-sim/repath/pull/PR_B))
+
 ## 12 December 2026 — Net labels, and supplies that join by name
 
 **Join two points with a name instead of a wire.** The palette has a net

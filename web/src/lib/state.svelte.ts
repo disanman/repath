@@ -149,6 +149,7 @@ import { JUMPER_COLOURS, breadboardRefusal, keptBreadboard, rekeyBreadboard } fr
 import { onBoard, sameEnd, turnedPlacement } from './breadboard/edit';
 import { layTable } from './breadboard/table';
 import { findMistakes, reversedLeds, type BoardMistake } from './breadboard/mistakes';
+import { drawBoard, type BoardDrawing } from './breadboard/schematic';
 import { serialBytes, usbSerialName, type LineEnding } from './schematic/serial';
 import { bridgedByPaste, joinedByPaste, mergeSubcircuits, reachedDefinitions, renameSubcircuitKinds } from './schematic/paste';
 import {
@@ -507,6 +508,12 @@ class AppState {
 	 * parts are drawn.
 	 */
 	breadboard = $state<Breadboard | null>(null);
+	/**
+	 * Which way a circuit on a board is looked at: on the board, or as the
+	 * schematic drawn from it. A way of looking, not part of the document: it is
+	 * not saved or undone, and every circuit that arrives opens on its board.
+	 */
+	boardView = $state<'board' | 'schematic'>('board');
 	/** The colour the next jumper is drawn in: the last one chosen, so a run of red rail jumpers is quick. */
 	jumperColour = $state<JumperColour>('red');
 	/** What the board last refused, to be said where it happened; counted, so the same words twice are said twice. */
@@ -1203,6 +1210,22 @@ class AppState {
 		if (!this.breadboard || this.depth > 0) return null;
 		return compileBreadboard(this.schematic, this.breadboard, this.temperature + 273.15, this.sample, this.logicFamily);
 	});
+
+	/**
+	 * The schematic drawn from the board, while it is shown: made from the
+	 * board's own connectivity, so its nets are the board's. Why it could not
+	 * be drawn, when it does not stand for the board.
+	 */
+	boardDrawing = $derived.by((): BoardDrawing | { refused: string } | null => {
+		const board = this.compiledBreadboard;
+		if (!board || !this.breadboard || this.boardView !== 'schematic') return null;
+		return drawBoard(this.schematic, this.breadboard, board.compiled.connectivity);
+	});
+
+	/** Whether the circuit on the board is shown as its schematic, which is only looked at. */
+	get onDrawing(): boolean {
+		return this.onBoard && this.boardView === 'schematic';
+	}
 
 	compiled = $derived(
 		this.compiledBreadboard?.compiled ??
@@ -2782,6 +2805,7 @@ class AppState {
 			jumpers: []
 		};
 		// Fitted as any board that arrives is, wherever the last one was in view.
+		this.boardView = 'board';
 		this.arrivals++;
 		return null;
 	}
@@ -4483,6 +4507,7 @@ class AppState {
 			this.notice = before.notice;
 			throw cause;
 		}
+		this.boardView = 'board';
 		this.arrivals++;
 	}
 
