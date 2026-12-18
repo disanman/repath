@@ -11,6 +11,28 @@ early entries point at those instead.
 
 ---
 
+## 13 December 2026 — Write and compile an Arduino sketch in the inspector
+
+**Select an Arduino Uno or an ATmega328P and write its sketch in the
+inspector.** A new chip's Sketch box starts with Blink. Compile builds it in
+your browser and loads the program onto the chip, so there is no Arduino IDE
+and no .hex file to carry across. The sketch is saved with the circuit. Wire,
+SPI, Servo, EEPROM, SoftwareSerial and LiquidCrystal_I2C can be included, so
+the servo, the LED matrix and the 16×2 LCD can be driven from a sketch. The
+first Compile downloads the compiler, about 14 MB, and builds the Arduino core
+for the chip's clock. After that, Blink builds in under a second; the libraries
+a sketch includes are built again each time, so one with Wire, SPI and the LCD
+takes about 4 s.
+
+Each Arduino Uno example carries the sketch it runs, so Compile on an example
+builds that example's own program. Set `VITE_COMPILER_URL`
+when building to load the compiler from another address than the site's own
+`/avr/`; the host must allow cross-origin reads.
+
+[#111](https://github.com/repath-sim/repath/pull/111)
+
+---
+
 ## 12 December 2026 — Net labels, and supplies that join by name
 
 **Join two points with a name instead of a wire.** The palette has a net

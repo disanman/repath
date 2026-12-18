@@ -51,6 +51,11 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
+        if: env.TESTS_MOUNTED == '1'
+      # Without the mount, `cargo fmt` stops at the test targets whose files are
+      # in it. The crates' own files are checked one by one instead.
+      - run: git ls-files 'crates/*.rs' | xargs rustfmt --check --edition 2024
+        if: env.TESTS_MOUNTED != '1'
       # `--all-targets` names the integration test, which is a file in the
       # mount; without it clippy can still look at everything else.
       - run: cargo clippy --workspace --all-targets -- -D warnings

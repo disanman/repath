@@ -5,7 +5,10 @@
 	"type": "module",
 	"scripts": {
 		"wasm": "wasm-pack build ../crates/repath-wasm --release --target web --out-dir ../../web/src/lib/wasm --out-name repath",
+		"avr": "node scripts/copy-avr.mjs",
+		"predev": "npm run avr -- development",
 		"dev": "vite dev",
+		"prebuild": "npm run avr -- production",
 		"build": "vite build",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
@@ -13,7 +16,7 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"test": "vitest run",
 		"test:watch": "vitest",
-		"test:e2e": "vite build && playwright test"
+		"test:e2e": "npm run build && playwright test"
 	},
 	"devDependencies": {
 		"@fontsource-variable/geist": "^5.3.0",

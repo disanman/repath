@@ -28,3 +28,7 @@ vite.config.ts.timestamp-*
 # Browser checks: traces and screenshots of failures.
 /test-results
 /playwright-report
+
+# The in-browser Arduino compiler, staged by scripts/copy-avr.mjs, and the release it caches.
+/static/avr
+/.cache
