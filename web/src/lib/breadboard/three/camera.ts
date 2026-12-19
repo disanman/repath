@@ -261,7 +261,10 @@ export class OrbitRig {
 	 */
 	dolly(factor: number, anchor?: Vec2): void {
 		const { min, max } = this.limits();
-		const distance = clamp(this.pose.distance * factor, min, max);
+		// The furthest it goes changes with the turn and the tilt, so a turn can
+		// leave it past a limit. A step toward that limit then stays where it is: it never jumps back.
+		const from = this.pose.distance;
+		const distance = factor >= 1 ? Math.max(from, Math.min(from * factor, max)) : Math.min(from, Math.max(from * factor, min));
 		const scale = distance / this.pose.distance;
 		const held = anchor && planeHit(this.ray(anchor));
 		const target = held

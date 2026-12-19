@@ -94,7 +94,8 @@
 	}
 
 	function pickResult(part: PartEntry | undefined) {
-		if (!part) return;
+		// A view that is only looked at takes no part, from the search as from the list.
+		if (!part || app.viewOnly) return;
 		pick(part.kind);
 		query = '';
 		searchInput?.blur();

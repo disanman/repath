@@ -97,7 +97,14 @@
 
 	$effect(() => {
 		if (!host || !canvas) return;
-		const created = new Stage(canvas);
+		let created: Stage;
+		try {
+			created = new Stage(canvas);
+		} catch {
+			// The probe had a context a moment ago and the renderer got none: the flat board, with its note.
+			onLost();
+			return;
+		}
 		const element = canvas;
 		created.setBackground(readTheme(host).background);
 		created.onFrame = (info) => {

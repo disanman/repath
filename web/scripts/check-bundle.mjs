@@ -70,8 +70,10 @@ for (const file of marked) {
 	failed = true;
 }
 
-// What opening a board in 3D adds: the files three.js is in, and what they import that a first visit had not.
-const added = [...closure(marked)].filter((file) => !first.has(file));
+// What opening a board in 3D adds: every file that reaches three.js by static imports, which is the 3D
+// component however the build splits it, with all it imports that a first visit had not.
+const reaches = [...sources.keys()].filter((file) => marked.some((mark) => closure([file]).has(mark)));
+const added = [...closure(reaches)].filter((file) => !first.has(file));
 const size = added.reduce((sum, file) => sum + gzipped(file), 0);
 console.log(`first visit: ${kB([...first].reduce((sum, file) => sum + gzipped(file), 0))} gzipped in ${first.size} scripts`);
 console.log(`3D board: ${kB(size)} gzipped in ${added.length} scripts (budget ${kB(BUDGET)})`);

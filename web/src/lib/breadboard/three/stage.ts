@@ -74,9 +74,14 @@ class Polyline extends Curve<Vector3> {
 		return target.set(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f);
 	}
 
-	// By index, not by length: each point of the path is a ring of the tube.
+	// By index, not by length: each point of the path is a ring of the tube,
+	// and the ring faces the way the path goes at that point.
 	override getPointAt(u: number, target?: Vector3): Vector3 {
 		return this.getPoint(u, target);
+	}
+
+	override getTangentAt(u: number, target?: Vector3): Vector3 {
+		return this.getTangent(u, target);
 	}
 }
 
