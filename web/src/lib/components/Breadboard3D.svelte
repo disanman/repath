@@ -189,8 +189,6 @@
 
 	type Drag = { id: number; mode: 'pan' | 'orbit'; last: Vec2; started: boolean };
 	let drag: Drag | null = null;
-	/** Whether the right button has just turned the camera: its menu is then not wanted. */
-	let turned = false;
 
 	function at(event: PointerEvent | WheelEvent): Vec2 {
 		const box = canvas!.getBoundingClientRect();
@@ -205,7 +203,6 @@
 		if (!orbit && event.button !== 0 && event.button !== 1) return;
 		if (event.button === 1) event.preventDefault();
 		settle();
-		turned = false;
 		drag = { id: event.pointerId, mode: orbit ? 'orbit' : 'pan', last: at(event), started: false };
 		canvas.setPointerCapture(event.pointerId);
 	}
@@ -216,7 +213,6 @@
 		if (!drag.started && Math.hypot(now.x - drag.last.x, now.y - drag.last.y) < DRAG_START) return;
 		drag.started = true;
 		if (drag.mode === 'orbit') {
-			turned = true;
 			rig.orbit(-(now.x - drag.last.x) * ORBIT_RATE, -(now.y - drag.last.y) * ORBIT_RATE);
 		} else {
 			rig.pan(drag.last, now);
@@ -299,9 +295,9 @@
 		onpointerup={onPointerUp}
 		onpointercancel={onPointerUp}
 		oncontextmenu={(event) => {
-			// A right press that did not move is still a right click.
-			if (turned) event.preventDefault();
-			turned = false;
+			// The right button is the camera's. Linux and macOS ask for the menu at
+			// the press, before any drag can say so, so it is never opened here.
+			event.preventDefault();
 		}}
 	></canvas>
 </div>
