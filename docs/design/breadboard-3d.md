@@ -389,20 +389,41 @@ could return a piece that names a loaded mesh. If that day comes:
 plane of each holder, and snap the hit to the lattice with the function the
 flat view already uses.**
 
-1. The ray from the camera through the pointer (`three/pick.ts`, pure).
-2. Its hit with each **part proxy**: a box or cylinder around each part's
-   body, a chain of capsules along each jumper. Proxies come from the same
-   `Piece` list the part is drawn from.
-3. Its hit with each **holder's top**: the rectangle of each board at 8.5
-   mm, of each Uno header at 10.1 mm.
-4. Its hit with the **table** at 0, for an end put down in the air.
-5. **The nearest hit wins.** A part in front of a hole is picked instead of
-   the hole behind it, which is what the eye expects.
-6. The hit becomes a **table point** `(x, y)`: itself for a plane, the point
-   straight below it for a proxy. That point goes to the tools as
-   `pointer.world`.
-7. From there it is today's code: `holeAt` and `holeAtOffset` snap to a hole
-   within half a pitch, `pickAt` finds the part, leg end or jumper.
+A pointer gives two answers, and they are found apart: **where** on the
+table it is, and **what** is under it.
+
+*Where*, in `three/pick.ts`, pure:
+
+1. The ray from the camera through the pointer.
+2. Its hit with each **holder's top**: the rectangle of each board at 8.5
+   mm, of each Uno header at 10.1 mm. The nearest one wins.
+3. Failing those, its hit with the **table** at 0, for an end put down in
+   the air.
+4. That hit is the **table point** `(x, y)`, and it goes to the tools as
+   `pointer.world`. It is always a point on one of those planes, never a
+   point on a part. `holeAt` and `holeAtOffset` snap it to a hole within
+   half a pitch, as now.
+
+*What*, as a `Pick`, the type `edit.ts` already has:
+
+1. **Ends first**, as in `pickAt`: a leg's end, a jumper's end or a bend
+   whose handle the ray passes within reach of. The handles are points at
+   their real height. Of several, the nearest to the camera.
+2. Then **bodies and wires together**: a box or cylinder around each part's
+   body, a chain of capsules along each jumper, made from the same `Piece`
+   list they are drawn from. **The nearest along the ray wins**, whichever
+   kind it is. A jumper that arches over a push button is picked, not the
+   button under it.
+3. Then the **hole** at the table point.
+
+The tools must take that answer as it is. Today they find what is under a
+point themselves, from the table point alone: `pickAt` asks part bodies
+before jumper wires, and `buttonAt` and `knobAt` test a flat body. From an
+angle that is wrong twice: it would pick the button under the jumper, and it
+would miss a tall part whose table point lies behind its footprint. So the
+question goes through the source: `BoardSource.pick(pointer)`. The flat
+view does not give one and the tools call `pickAt` as now. The 3D stage
+gives the pick above. Pressing a button and turning a pot go the same way.
 
 Why this and not the alternatives:
 
@@ -415,10 +436,21 @@ Why this and not the alternatives:
   cannot be tested without a GPU. The proxies are convex and few; maths is
   enough.
 
-**During a drag the plane is fixed.** Once a gesture has started, the
-pointer is intersected only with the top of the holder it started over, or
-with the table, and parts are not picked. So a part being moved does not
-jump when the pointer passes over another part's body.
+**During a drag, nothing is picked, and the planes depend on what is
+held.** The pick is made once, at the press.
+
+- **A part being moved** uses one plane for the whole gesture: the top of
+  the holder under the press, taken as endless. The press point and every
+  later point are on it. A move is the difference between two of them
+  (`tools.ts`, `by`), so a press that does not move gives no move, however
+  tall the part and however low the camera, and nothing jumps at the edge
+  of the board.
+- **An end being put somewhere** (a leg bent, a jumper run or moved, a part
+  placed) needs a place, not a difference. It uses every holder's top, the
+  nearest hit, and the table failing those: the "where" above. So a jumper's
+  end over an Uno header is found on the header's plane at 10.1 mm, not on
+  the board's at 8.5 mm. On the wrong plane it would be about 15 units out
+  at the Angle preset, more than the half pitch a socket is found within.
 
 **Tolerance follows depth.** `ToolContext.tolerance` is a pixel distance
 turned into world units, one number for the flat view. In perspective a
@@ -430,7 +462,8 @@ each event from the distance to the hit:
 
 The board's tools read `pointer.world`, `pointer.screen`, `ctx.tolerance`,
 `ctx.invalidate` and `ctx.setCursor`, and nothing else of the context (checked
-in `tools.ts`). Two things stand between them and a 3D stage:
+in `tools.ts`). Besides the pick going through the source, above, which is
+part of the first of them, two things stand between them and a 3D stage:
 
 1. **They draw their own previews with the 2D painter.** `drawOverlay` in
    both tools calls `drawPart`, `markEnds` and `drawJumperPreview`. The fix
@@ -682,8 +715,13 @@ no context, and everything below is plain data or maths:
   defined; a dolly keeps the point under the pointer under the pointer.
 - **Picking.** For every hole and each preset: project the hole to the
   screen, cast the ray back, get that hole. A part in front of a hole is
-  picked before it. Tolerance grows with distance. The ray from a point
-  that misses everything gives a table point.
+  picked before it, and a jumper over a push button before the button.
+  Tolerance grows with distance. The ray from a point that misses
+  everything gives a table point.
+- **Drags.** At each preset: a press on the top of a tall part that does
+  not move gives no move; a part dragged off the edge of the board moves
+  evenly; a jumper's end dragged to the screen point of an Uno socket is in
+  that socket.
 - **The scene as pieces.** For a given board and a given run: the LED's
   emissive for a given current, the tint of each hole for given voltages, a
   pressed cap's height, a pot's angle, the frames for a given mistake. This
@@ -835,9 +873,10 @@ it shows cannot be edited yet.
    *Checked by:* the model tests under "Testing"; the triangle budget; the
    flat view's drawing tests still passing with the larger battery, and each
    example's leads still reaching.
-3. **Picking, hover and selection.** `pick.ts`. A hovered hole lights its
-   net and shows the readout; a click selects a part or a jumper for the
-   inspector; strip and part frames for the selection.
+3. **Picking, hover and selection.** `pick.ts`, used by a small tool of the
+   3D view's own, as the schematic view has one in `drawn.ts`. A hovered
+   hole lights its net and shows the readout; a click selects a part or a
+   jumper for the inspector; strip and part frames for the selection.
    *Checked by:* the picking round trip in Node; a browser check that a
    hover at a hole's projected point shows that hole's name.
 4. **The run.** Hole tints, LED emissive and glow, the burnt LED, the Uno's
@@ -846,8 +885,9 @@ it shows cannot be edited yet.
    *Checked by:* the piece tests for a given `LiveBoard`; the browser check
    that runs each board example in 3D and finds its LED lit, by value and by
    the relative pixel check.
-5. **Previews as data.** `BoardPreview` out of the two tools; the flat view
-   draws it. No visible change, nothing 3D.
+5. **Previews as data, and the pick through the source.** `BoardPreview`
+   out of the two tools; the flat view draws it. `BoardSource.pick`, which
+   the flat view leaves to `pickAt`. No visible change, nothing 3D.
    *Checked by:* the existing tool and drawing tests, unchanged in what they
    assert.
 6. **The pointer bookkeeping out of `CanvasEditor`.** `canvas/pointers.ts`
