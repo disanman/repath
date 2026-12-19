@@ -91,6 +91,9 @@ Each one should either move into Must/Should below, or be documented in the UI.
 | Subcircuit | An `X` line inside a definition is reported, not expanded | A subcircuit built out of other subcircuits imports as its outer layer only |
 | Subcircuit | The polynomial form (`POLY`) of `E`, `G`, `F` and `H` is reported, not built | A macromodel that writes its gain stage as one polynomial source of several currents, as the classic Boyle op-amp files do, has to be rewritten as the sum of linear sources it stands for before it builds; the line is named rather than dropped in silence |
 | Controlled sources | An `F` or an `H` reads its current through a voltage source or a battery, never through any other part, and on the drawing only through one on the same sheet | As in SPICE: a branch with no source in it is measured by putting a 0 V source in series. A supply symbol is not offered, since two on one rail are built as one |
+| Microcontroller | The sketch editor is a plain text box: no syntax colouring, line numbers, completion or error markers, and compiler messages are shown as text rather than pointed at the line | Errors name the line (`sketch.ino:12:5`) but you find it yourself |
+| Microcontroller | A sketch can include the Arduino core, Wire, SPI, Servo, EEPROM, SoftwareSerial and LiquidCrystal_I2C (repath's own, with the same API as the Arduino one): no library from your own sketchbook, no second file | Anything else stops with "Library not found"; compile it with the Arduino IDE and load the .hex |
+| Microcontroller | Three edges of building and editing are not handled: `npm run build -- --mode x` stages the compiler for `production`, not `x`; a build with `VITE_COMPILER_URL` removes `static/avr` even under a running dev server; and closing the tab within 350 ms of the last key loses what was typed in it | Set the variable the same way for every mode, restart the dev server after such a build, and leave the Sketch box before closing |
 
 ---
 
@@ -307,15 +310,30 @@ because each step is what makes the next one worth having:
 - [x] **Net names that join** — a net label joins every label of its name on
       its sheet (the drawing, or the inside of one placed block), and supplies
       of one name are one rail on every sheet, named after their voltage when
-      not named by hand (#126). A label named GND is on ground. *Open:* opening
-      a box whose label meets a namesake outside is refused with the advice to
-      move the parts clear, where renaming is what helps. A paste inside a
-      block that would join two rails elsewhere is refused (#127), but a wire
-      drawn or a supply renamed or set to a new voltage inside a block is not
-      checked: it can join two rails of the drawing with no warning, as the
-      same edit on the drawing can. Nor is a port added inside a block,
-      placed or pasted: each copy gets a new pin on the way out, and a wire
-      outside that ends where it lands is joined to it.
+      not named by hand (#126). A label named GND is on ground. An edit inside
+      a block cannot join two nets outside it with nothing said (#127, #129).
+      *Open:* opening a box whose label meets a namesake outside is refused
+      with the advice to move the parts clear, where renaming is what helps.
+      A pin that moves on the box — its port turned round or reordered — has
+      its own wire re-routed, but is not checked against a wire end already
+      where it lands.
+- [ ] **Sketch editor: a Compile left behind is not stopped** — select another
+      chip while one compiles and it runs on in the worker, and the next Compile
+      waits for it (`compile.ts`).
+- [ ] **Sketch editor: template functions get no prototype** — a `template <…>`
+      function used above its definition must be declared by hand (`signature` in
+      `sketch.ts`).
+- [ ] **Sketch editor: compile notes kept by part id** — "The sketch changed since
+      the last compile" is kept by instance id in a module map, so a part with the
+      same id in the next circuit loaded can inherit it.
+- [ ] **Sketch editor: typing during a run** — while a run holds the circuit, the
+      save 350 ms after each key is refused, and only leaving the box says so; the
+      box should keep the text and save it once the run stops.
+- [ ] **Sketch editor: prototype edge cases** — a prototype can land above an
+      `#include` that declares a type in its signature, or inside a block comment
+      that runs on after a declaration; and `const int a` and `int a` are not
+      matched when default arguments are split between a declaration and the
+      definition.
 - [ ] **Text labels** — free text anywhere on the drawing, joining nothing.
 - [ ] **Buses** for digital, with `d[7:0]` notation.
 - [ ] **Align and distribute** on a multi-selection.

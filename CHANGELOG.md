@@ -11,7 +11,7 @@ early entries point at those instead.
 
 ---
 
-## 12 December 2026 — See a breadboard as a schematic
+## 19 December 2026 — See a breadboard as a schematic
 
 **A circuit on a breadboard has a schematic view.** A Board / Schematic switch
 sits over the canvas. The schematic is drawn from the board: the parts in the
@@ -23,6 +23,30 @@ The run goes on when you switch, and the voltages, currents and probes are the
 board's. Every change is made on the board, and the drawing follows. The view
 is not saved and is not a step to undo; a circuit opens on its board.
 ([#130](https://github.com/repath-sim/repath/pull/130))
+
+---
+
+## 13 December 2026 — Write and compile an Arduino sketch in the inspector
+
+**Select an Arduino Uno or an ATmega328P and write its sketch in the
+inspector.** A new chip's Sketch box starts with Blink. Compile builds it in
+your browser and loads the program onto the chip, so there is no Arduino IDE
+and no .hex file to carry across. The sketch is saved with the circuit. Wire,
+SPI, Servo, EEPROM, SoftwareSerial and LiquidCrystal_I2C can be included, so
+the servo, the LED matrix and the 16×2 LCD can be driven from a sketch. The
+first Compile downloads the compiler, about 14 MB, and builds the Arduino core
+for the chip's clock. After that, Blink builds in under a second; the libraries
+a sketch includes are built again each time, so one with Wire, SPI and the LCD
+takes about 4 s.
+
+Each Arduino Uno example carries the sketch it runs, so Compile on an example
+builds that example's own program. Set `VITE_COMPILER_URL`
+when building to load the compiler from another address than the site's own
+`/avr/`; the host must allow cross-origin reads.
+
+[#111](https://github.com/repath-sim/repath/pull/111)
+
+---
 
 ## 12 December 2026 — Net labels, and supplies that join by name
 
@@ -47,7 +71,10 @@ a port is still the way through the box's edge. Boxing up a label whose
 namesake stays outside is refused, since the box would cut the net. Supplies
 are the exception, as the rail they stand for reaches everywhere. So a paste
 inside a block is refused when its supplies would join two rails of the
-drawing or of another block, as one on the drawing is.
+drawing or of another block, as one on the drawing is. A wire or a voltage
+inside a block that puts a supply on a rail held at another voltage outside
+is reported there, as it is on the drawing. A port is not placed where the
+new pin it gives every copy of the block would land on a wire outside.
 
 Drawings from before read as they did, with one difference: supplies at the
 same voltage in different places are now one net with one source. Every
@@ -55,7 +82,7 @@ point is at the voltage it was at, so a run gives the same answer, but the
 scope lists that rail once, and the rail's current is read at the first of
 its symbols.
 
-[#126](https://github.com/repath-sim/repath/pull/126), [#127](https://github.com/repath-sim/repath/pull/127)
+[#126](https://github.com/repath-sim/repath/pull/126), [#127](https://github.com/repath-sim/repath/pull/127), [#129](https://github.com/repath-sim/repath/pull/129)
 
 ---
 

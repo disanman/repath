@@ -76,6 +76,8 @@ import {
 	followPorts,
 	interior,
 	joinedByBoxing,
+	landedPins,
+	type LandedPin,
 	splitByBoxing,
 	outgrownPins,
 	planBlock,
@@ -132,7 +134,7 @@ import {
 	type Wire
 } from './schematic/model';
 import { elbow, rerouteMoved, routeWire, type RouteBetween } from './schematic/route';
-import { compileSchematic, type CompileResult } from './schematic/netlist';
+import { compileSchematic, railWarningsBeyond, type CompileResult } from './schematic/netlist';
 import {
 	compileBreadboard,
 	holeKey,
@@ -379,6 +381,9 @@ function entryBytes(entry: HistoryEntry): number {
  * from the original each time, before saying it found nowhere clear.
  */
 const PASTE_TRIES = 8;
+
+/** What to do about a port whose pin would land on something outside its block. */
+const CLEAR_OUTSIDE = 'Clear that place outside the block first.';
 
 /**
  * How long a run lasts before anybody has said otherwise.
@@ -1267,10 +1272,13 @@ class AppState {
 	/**
 	 * The compile's warnings, less those a board mistake says better: a short
 	 * is said in strips and jumpers there, not as a wire crossing a part.
+	 * Inside a block, with the supplies the whole drawing finds at two
+	 * voltages on one net, which the inside alone cannot see.
 	 */
 	warnings = $derived.by((): string[] => {
 		const replaced = new Set(this.boardMistakes.flatMap((m) => (m.replaces ? [m.replaces] : [])));
-		const all = this.compiled.warnings;
+		const own = this.compiled.warnings;
+		const all = this.depth > 0 ? [...own, ...railWarningsBeyond(own, this.circuit.warnings)] : own;
 		return replaced.size === 0 ? all : all.filter((warning) => !replaced.has(warning));
 	});
 
@@ -1594,6 +1602,11 @@ class AppState {
 			this.notice = `Cannot put ${block.name} here: it would be inside itself.`;
 			return null;
 		}
+		// Only a port can join anything outside, and only inside a block. A pin
+		// that had already landed before is said on leaving, not held against
+		// this port.
+		const was = kind === 'port' && this.outside.length > 0 ? this.snapshot() : null;
+		const landedBefore = was ? this.landedNames() : null;
 		this.checkpoint();
 		const instance: Instance = {
 			id: freshId(),
@@ -1608,9 +1621,20 @@ class AppState {
 		// renamed or copied, and what it is called is on the drawing. Never a
 		// name already in use: that would join it by accident.
 		if (kind === 'label') instance.params.net = freshLabelName(this.schematic.instances, instance.name);
-		this.trace.record({ op: 'place', kind, x, y, rotation });
 		this.schematic.instances.push(instance);
 		this.makeRoomFor(instance);
+		// A port inside a block is a new pin on every copy, and one landing on a
+		// wire outside would join it there with nothing said.
+		const landed = landedBefore ? this.newlyLanded(landedBefore) : null;
+		if (was && landed) {
+			this.schematic = adopt(JSON.parse(was.document) as Schematic);
+			this.selection = this.stillPresent(was.selection);
+			this.withdrawCheckpoint(was);
+			this.notice = `Not placed: ${landed.pin} would be on the same net as ${landed.on}. ${CLEAR_OUTSIDE}`;
+			return null;
+		}
+		// Written down once placed: a replay stops at a step that is refused.
+		this.trace.record({ op: 'place', kind, x, y, rotation });
 		this.selection = [instance.id];
 		return instance;
 	}
@@ -2447,7 +2471,7 @@ class AppState {
 	 * `first` starts the turn, and only it costs an undo step; the trace keeps
 	 * where the turn ended. Returns why it was refused, or null.
 	 */
-	turn(id: string, key: string, value: number, first: boolean): string | null {
+	turn(id: string, key: string, value: number | string, first: boolean): string | null {
 		const instance = this.schematic.instances.find((i) => i.id === id);
 		if (!instance) return null;
 		const param = definitionFor(instance).params.find((p) => p.key === key);
@@ -3264,6 +3288,39 @@ class AppState {
 	}
 
 	/**
+	 * The pins that ports added inside the open block would put on something
+	 * outside it on the way out, each with what it lands on.
+	 *
+	 * Each copy of the block gets the new pin when the block is left, and a
+	 * wire outside that already ended where it lands would be joined to it
+	 * with no word. Asked of the document as leaving every level would leave
+	 * it, the copies' wires re-attached first. Only the innermost block: a
+	 * port added further out is asked about when that block is left.
+	 */
+	private newPinLandings(): LandedPin[] {
+		const frame = this.outside.at(-1);
+		if (!frame) return [];
+		const had = new Set(blockPorts(frame.editing).map((port) => port.instance));
+		const fresh = blockPorts({ ...frame.editing, instances: this.schematic.instances, wires: this.schematic.wires })
+			.filter((port) => !had.has(port.instance))
+			.map((port) => port.name);
+		if (fresh.length === 0) return [];
+		const { level, definitions } = this.wholeDrawing();
+		const added = new Map([[BLOCK_PREFIX + frame.editing.id, new Set(fresh)]]);
+		return withKinds(definitions, () => landedPins(level.schematic, added));
+	}
+
+	/** The pins already landed on something: what an edit is not to blame for. */
+	private landedNames(): Set<string> {
+		return new Set(this.newPinLandings().map((landed) => landed.key));
+	}
+
+	/** A pin that landed on something since `before` was taken; or null. */
+	private newlyLanded(before: ReadonlySet<string>): LandedPin | null {
+		return this.newPinLandings().find((landed) => !before.has(landed.key)) ?? null;
+	}
+
+	/**
 	 * The router for every edit that is not a drag: a key, a button in the
 	 * inspector, a replayed step. A drag routes sixty times a second and keeps
 	 * a frame deadline; a one-off edit has no frame to keep, and gets the whole
@@ -3502,7 +3559,12 @@ class AppState {
 		if (this.outside.length === 0) return;
 		this.trace.record({ op: 'leave' });
 		this.discardRun();
+		// Placing a port is refused where its pin would land on something, but
+		// moving one inside, or turning it round, can still put its pin there.
+		// Leaving is never refused: what landed is said instead.
+		const landed = this.newPinLandings()[0];
 		this.ascend();
+		if (landed) this.notice = `${landed.pin} landed on ${landed.on} and is on its net now. Check the wiring there.`;
 	}
 
 	/** Write the open level back into the one under it and go there: `leaveBlock` without the bookkeeping of a step taken. */
@@ -4102,9 +4164,14 @@ class AppState {
 		const docNamed = this.outside.length > 0 ? flatConnectivity(this.whole) : null;
 		const clip = buildConnectivity({ ...lookup, instances, wires }, [], { names: false });
 
+		// A pasted port inside a block is a new pin on every copy of it.
+		const ports = this.outside.length > 0 && instances.some((i) => i.kind === 'port');
+		const landedBefore = ports ? this.landedNames() : null;
+
 		const was = this.snapshot();
 		this.checkpoint();
 		let joined: [string, string] | null = null;
+		let landed: LandedPin | null = null;
 		for (const { dx, dy } of offsets) {
 			const copyOf = this.pasteAt(dx, dy, reached);
 			// A lone part meets what it lands on as placing it would, but a block
@@ -4113,13 +4180,16 @@ class AppState {
 				(lone ? null : joinedByPaste(page, clip, buildConnectivity(this.schematic, [], { names: false }), copyOf, dx, dy)) ??
 				bridgedByPaste(pageNamed, flatConnectivity(this.schematic)) ??
 				(docNamed && bridgedByPaste(docNamed, flatConnectivity(this.whole)));
-			if (!joined) return;
+			landed = !joined && landedBefore ? this.newlyLanded(landedBefore) : null;
+			if (!joined && !landed) return;
 			this.schematic = adopt(JSON.parse(was.document) as Schematic);
 		}
 		this.selection = this.stillPresent(was.selection);
 		this.withdrawCheckpoint(was);
 		if (joined) {
 			this.notice = `Not pasted: ${joined[0]} would be on the same net as ${joined[1]}. Paste in a clear area.`;
+		} else if (landed) {
+			this.notice = `Not pasted: ${landed.pin} would be on the same net as ${landed.on}. ${CLEAR_OUTSIDE}`;
 		}
 	}
 

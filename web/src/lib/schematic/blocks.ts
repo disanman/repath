@@ -296,6 +296,61 @@ export function reattachCopies(
 	return true;
 }
 
+/** A new pin on a placed block that landed on something: which, for telling apart, and both by name. */
+export interface LandedPin {
+	/** The sheet, the copy's id and the pin: two sheets can each hold a `B1`. */
+	key: string;
+	pin: string;
+	on: string;
+}
+
+/**
+ * Every new pin on a placed block that lands on something already there — a
+ * wire, or another part's pin — each named with what it lands on.
+ *
+ * A port added inside a block is a new pin on every copy of it, and where
+ * that pin comes down is decided by the port's place in its column, not by
+ * anyone looking at the drawing outside. A wire that already ended there
+ * would be joined to it with nothing said. `added` maps a block's kind to
+ * the names of its new pins. The drawing and the inside of every block in it
+ * are searched, so the catalog must already draw the copies with their new
+ * pins.
+ */
+export function landedPins(
+	drawing: Schematic,
+	added: ReadonlyMap<string, ReadonlySet<string>>
+): LandedPin[] {
+	const landed: LandedPin[] = [];
+	const sheets = [
+		{ sheet: drawing, id: '' },
+		...(drawing.blocks ?? []).map((block) => ({ sheet: interior(block, drawing), id: block.id }))
+	];
+	for (const { sheet, id } of sheets) {
+		if (!sheet.instances.some((i) => added.has(i.kind))) continue;
+		const connectivity = buildConnectivity(sheet, [], { names: false });
+		for (const placed of sheet.instances) {
+			const fresh = added.get(placed.kind);
+			if (!fresh) continue;
+			for (const pin of definitionFor(placed).pins) {
+				const key = pinKey(placed.id, pin.name);
+				if (!fresh.has(pin.name) || connectivity.lone?.has(key)) continue;
+				const index = connectivity.netOfPin.get(key);
+				if (index === undefined) continue;
+				const other = connectivity.nets[index].pins.find(
+					(ref) => ref.instance.id !== placed.id || ref.pin.name !== pin.name
+				);
+				const at = pinPosition(placed, pin);
+				landed.push({
+					key: `${id}\u0000${key}`,
+					pin: `${placed.name}.${pin.name}`,
+					on: other ? `${other.instance.name}.${other.pin.name}` : `the wire at ${at.x}, ${at.y}`
+				});
+			}
+		}
+	}
+	return landed;
+}
+
 /**
  * Where the wires to a placed block may have been left by a narrower box.
  *

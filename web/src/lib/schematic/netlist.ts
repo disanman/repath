@@ -419,6 +419,40 @@ export function shortedWarning(name: string): string {
 	return `${name} is shorted out: all pins are on the same net. A wire probably crosses it.`;
 }
 
+/** What the compile says of two supplies wired to one net at two voltages, of which the second is used. */
+export function railWarning(name: string, volts: number, used: string, usedVolts: number): string {
+	return `${name} and ${used} are on the same net but set to ${volts} V and ${usedVolts} V. Using ${usedVolts} V.`;
+}
+
+const RAIL_WARNING = /^(.+?) and (.+?)( are on the same net but set to .+ V and .+ V\. Using .+ V\.)$/;
+
+/**
+ * The supplies at two voltages on one net that the whole drawing has and the
+ * inside of a block, compiled alone, does not show.
+ *
+ * Inside a block the issues are the inside's own, compiled as drawn. But a
+ * supply's rail reaches past the box, by its name or through a port, and a
+ * wire drawn or a voltage set in here can put it on a net held at another
+ * voltage outside — which the same edit on the drawing would have reported.
+ * The whole drawing names a part inside a copy under the copy's name
+ * (`B1.PWR1`); a warning about two parts of one copy that the inside already
+ * gives under their own names is left out.
+ */
+export function railWarningsBeyond(inside: readonly string[], whole: readonly string[]): string[] {
+	const said = new Set(inside);
+	const copy = (name: string) => name.slice(0, name.lastIndexOf('.') + 1);
+	return whole.filter((warning) => {
+		const match = RAIL_WARNING.exec(warning);
+		if (match === null) return false;
+		// The same two parts only when both are in one copy: a supply outside
+		// that shares a name with one inside is another part.
+		const [, first, second, rest] = match;
+		const prefix = copy(first);
+		if (prefix === '' || copy(second) !== prefix) return true;
+		return !said.has(`${first.slice(prefix.length)} and ${second.slice(prefix.length)}${rest}`);
+	});
+}
+
 /**
  * `ties` are conductors the drawing does not show, joined to the ones the
  * blocks' unfolding adds: a lowered breadboard's strips, jumpers and legs.
@@ -1385,9 +1419,7 @@ function compileFresh(
 						clashing.has(`${already.name}\u0000${name}`) || clashing.has(`${name}\u0000${already.name}`);
 					// Refused above where a name carries the disagreement past this run.
 					if (already.volts !== volts && !refused && !nameClash.has(index!)) {
-						warnings.push(
-							`${name} and ${already.name} are on the same net but set to ${volts} V and ${already.volts} V. Using ${already.volts} V.`
-						);
+						warnings.push(railWarning(name, volts, already.name, already.volts));
 					}
 					break;
 				}
