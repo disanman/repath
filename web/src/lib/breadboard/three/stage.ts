@@ -180,6 +180,12 @@ export class Stage {
 	private readonly soft = softPatch();
 	/** Each holder's holes as they are drawn, for the marks that recolour them. */
 	private readonly holeMeshes = new Map<string, { mesh: InstancedMesh; keys: string[] }>();
+	/** What the editor marks: frames, drawn over the board, and the holes in another colour. */
+	private readonly marks = new Group();
+	private markOwned: Array<{ dispose(): void }> = [];
+	private marked: { pieces: readonly Piece[]; holes: ReadonlyMap<string, string> } = { pieces: [], holes: new Map() };
+	/** Whether any hole is in a colour that is not its own. */
+	private tinted = false;
 	private queued = 0;
 	private disposed = false;
 
@@ -189,7 +195,7 @@ export class Stage {
 		const sky = new HemisphereLight('#ffffff', '#8c919b', 2.1);
 		const sun = new DirectionalLight('#ffffff', 1.5);
 		sun.position.set(-0.45, 1, 0.55);
-		this.scene.add(sky, sun, this.content);
+		this.scene.add(sky, sun, this.content, this.marks);
 	}
 
 	/** The colour of the table, which is everything the board does not cover. */
@@ -234,7 +240,41 @@ export class Stage {
 		}
 		for (const [key, pieces] of batches) this.content.add(this.batch(key, pieces));
 		for (const set of scene.holes) this.content.add(this.holes(set));
+		// The holes are new, in their own colour: what was marked is marked again.
+		this.tinted = false;
+		this.drawMarks();
 		this.invalidate();
+	}
+
+	/**
+	 * Mark the board: `pieces` are drawn over it, and each hole in `holes`, by
+	 * `holeKey`, takes the colour given. The board itself is not made again.
+	 */
+	setMarks(pieces: readonly Piece[], holes: ReadonlyMap<string, string>): void {
+		this.marked = { pieces, holes };
+		this.drawMarks();
+		this.invalidate();
+	}
+
+	private drawMarks(): void {
+		this.marks.clear();
+		for (const thing of this.markOwned) thing.dispose();
+		this.markOwned = [];
+		const batches = new Map<string, Piece[]>();
+		for (const piece of this.marked.pieces) {
+			const key = this.batchKey(piece);
+			if (key) batches.set(key, [...(batches.get(key) ?? []), piece]);
+		}
+		for (const [key, pieces] of batches) this.marks.add(this.batch(key, pieces, this.markOwned));
+
+		const { holes } = this.marked;
+		if (holes.size === 0 && !this.tinted) return;
+		const colour = new Color();
+		for (const { mesh, keys } of this.holeMeshes.values()) {
+			keys.forEach((key, i) => mesh.setColorAt(i, colour.set(holes.get(key) ?? BOARD_COLOURS.hole)));
+			if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+		}
+		this.tinted = holes.size > 0;
 	}
 
 	/** Paint the named textures again: the font they are printed in has arrived. */
@@ -286,8 +326,10 @@ export class Stage {
 
 	private clear(): void {
 		this.content.clear();
-		for (const thing of this.owned) thing.dispose();
+		this.marks.clear();
+		for (const thing of [...this.owned, ...this.markOwned]) thing.dispose();
 		this.owned = [];
+		this.markOwned = [];
 		this.holeMeshes.clear();
 	}
 
@@ -349,7 +391,8 @@ export class Stage {
 				transparent: true,
 				depthWrite: false
 			});
-		} else if (texture) material = new MeshLambertMaterial({ map: this.texture(texture.name) });
+		} else if (kind === 'mark') material = new MeshBasicMaterial({ color: colour ?? '#ffffff' });
+		else if (texture) material = new MeshLambertMaterial({ map: this.texture(texture.name) });
 		else material = new MeshLambertMaterial({ color: colour ?? '#ffffff' });
 		this.materials.set(key, material);
 		return material;
@@ -367,7 +410,7 @@ export class Stage {
 		return texture;
 	}
 
-	private batch(key: string, pieces: readonly Piece[]): Object3D {
+	private batch(key: string, pieces: readonly Piece[], owned = this.owned): Object3D {
 		const mesh = new InstancedMesh(this.unit(pieces[0]), this.material(pieces[0].material), pieces.length);
 		const matrix = new Matrix4();
 		const colour = new Color();
@@ -376,7 +419,7 @@ export class Stage {
 			mesh.setColorAt(i, colour.set(piece.colour));
 		});
 		mesh.name = key;
-		this.owned.push(mesh);
+		owned.push(mesh);
 		return mesh;
 	}
 
