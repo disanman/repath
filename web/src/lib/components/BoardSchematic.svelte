@@ -28,7 +28,9 @@
 	import { drawnText } from '$lib/schematic/appearance';
 	import { createDrawnTool } from '$lib/breadboard/drawn';
 	import type { BoardDrawing } from '$lib/breadboard/schematic';
-	import { app } from '$lib/state.svelte';
+	import { openAsSchematicAndReport } from '$lib/document';
+	import { app, CANNOT_DRAW } from '$lib/state.svelte';
+	import { Button } from '$lib/ui';
 
 	let host = $state<HTMLDivElement | null>(null);
 	let editor = $state.raw<CanvasEditor | null>(null);
@@ -318,8 +320,19 @@
 
 <div class="stage">
 	<div class="host" bind:this={host} role="application" aria-label="Schematic of the board"></div>
+	<div class="actions">
+		<Button
+			size="sm"
+			class="h-6.5"
+			disabled={app.locked || refused !== null}
+			onclick={() => openAsSchematicAndReport(app)}
+			title="Replace the board with this schematic. Ctrl+Z restores the board."
+		>
+			Open as schematic
+		</Button>
+	</div>
 	{#if refused}
-		<p class="note" role="status">This board cannot be drawn as a schematic.</p>
+		<p class="note" role="status">{CANNOT_DRAW}</p>
 	{:else}
 		<p class="note" role="status">Read only. Edit on the board.</p>
 	{/if}
@@ -341,6 +354,14 @@
 		overflow: hidden;
 		touch-action: none;
 		user-select: none;
+	}
+
+	/* Over the canvas's top right corner, opposite the view switch. */
+	.actions {
+		position: absolute;
+		top: 0.5rem;
+		right: 0.5rem;
+		z-index: 1;
 	}
 
 	.note {

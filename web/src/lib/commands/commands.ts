@@ -2,6 +2,7 @@ import {
 	clearAndReport,
 	copyStepsAndReport,
 	newBreadboardAndReport,
+	openAsSchematicAndReport,
 	openFromFile,
 	saveToFile,
 	shareAndReport
@@ -219,6 +220,14 @@ export function buildCommands(app: App, context: CommandContext): Command[] {
 			keywords: ['board', 'breadboard', 'new', 'empty', 'build'],
 			available: editing,
 			run: () => newBreadboardAndReport(app)
+		},
+		{
+			id: 'open-as-schematic',
+			label: 'Open as schematic',
+			group: 'Edit',
+			keywords: ['board', 'breadboard', 'schematic', 'drawing', 'copy', 'convert'],
+			available: () => editing() && app.onBoard,
+			run: () => openAsSchematicAndReport(app)
 		},
 		{
 			id: 'probe-all',

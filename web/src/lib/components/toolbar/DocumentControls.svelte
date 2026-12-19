@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { Eraser, FileDown, FolderOpen, Grid3x3, ListOrdered, Redo2, Share2, Undo2 } from '@lucide/svelte';
+	import { Eraser, FileDown, FolderOpen, Grid3x3, ListOrdered, Redo2, Share2, Undo2, Workflow } from '@lucide/svelte';
 	import { Button, Menu, MenuItem, MenuSeparator, Select, ToolbarSeparator } from '$lib/ui';
 	import { SYMBOL_STANDARDS } from '$lib/schematic/symbols';
 	import {
 		clearAndReport,
 		copyStepsAndReport,
 		newBreadboardAndReport,
+		openAsSchematicAndReport,
 		openFromFile,
 		saveToFile,
 		shareAndReport
@@ -73,6 +74,9 @@
 
 <Menu label="File">
 	<MenuItem onAction={() => newBreadboardAndReport(app)} disabled={app.locked}><Grid3x3 /> New breadboard</MenuItem>
+	{#if app.onBoard}
+		<MenuItem onAction={() => openAsSchematicAndReport(app)} disabled={app.locked}><Workflow /> Open as schematic</MenuItem>
+	{/if}
 	<MenuSeparator />
 	<MenuItem onAction={() => saveToFile(app)} shortcut="Ctrl+S"><FileDown /> Save to file</MenuItem>
 	<MenuItem onAction={() => openFromFile(app)} shortcut="Ctrl+O"><FolderOpen /> Open file…</MenuItem>

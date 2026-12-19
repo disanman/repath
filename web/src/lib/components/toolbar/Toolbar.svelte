@@ -9,7 +9,8 @@
 		Redo2,
 		Search,
 		Share2,
-		Undo2
+		Undo2,
+		Workflow
 	} from '@lucide/svelte';
 	import { Button, Menu, MenuGroup, MenuItem, MenuSeparator, ToolbarSeparator } from '$lib/ui';
 	import { overflowHint } from '$lib/ui/overflow';
@@ -18,6 +19,7 @@
 		clearAndReport,
 		copyStepsAndReport,
 		newBreadboardAndReport,
+		openAsSchematicAndReport,
 		openFromFile,
 		saveToFile,
 		shareAndReport
@@ -108,6 +110,9 @@
 		<Menu label={more} bare size="icon" variant="ghost" aria-label="File, share and edit" title="File, share and edit">
 			<MenuItem onAction={() => shareAndReport(app, share)}><Share2 /> Copy link</MenuItem>
 			<MenuItem onAction={() => newBreadboardAndReport(app)} disabled={app.locked}><Grid3x3 /> New breadboard</MenuItem>
+			{#if app.onBoard}
+				<MenuItem onAction={() => openAsSchematicAndReport(app)} disabled={app.locked}><Workflow /> Open as schematic</MenuItem>
+			{/if}
 			<MenuItem onAction={() => saveToFile(app)}><FileDown /> Save to file</MenuItem>
 			<MenuItem onAction={() => openFromFile(app)}><FolderOpen /> Open file…</MenuItem>
 			<MenuItem onAction={() => copyStepsAndReport(app)}><ListOrdered /> Copy edit steps</MenuItem>

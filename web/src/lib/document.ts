@@ -112,6 +112,12 @@ export function newBreadboardAndReport(app: App): void {
 	toasts.show(refused ?? 'New breadboard. Ctrl+Z to undo.');
 }
 
+/** Put the board's schematic in place of the board, as one step. */
+export function openAsSchematicAndReport(app: App): void {
+	const refused = app.openAsSchematic();
+	toasts.show(refused ?? 'Opened as a schematic. Ctrl+Z to undo.');
+}
+
 export async function copyStepsAndReport(app: App): Promise<void> {
 	const count = await copySteps(app);
 	if (count !== null) toasts.show(`Copied ${count} step${count === 1 ? '' : 's'}`);
