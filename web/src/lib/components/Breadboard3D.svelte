@@ -111,6 +111,7 @@
 			element.dataset.frames = String(info.frames);
 			element.dataset.calls = String(info.calls);
 			element.dataset.triangles = String(info.triangles);
+			element.dataset.textures = String(info.textures);
 		};
 		stage = created;
 		app.board3d = true;

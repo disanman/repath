@@ -30,7 +30,16 @@ export const BOARD_COLOURS = {
 	knob: '#dfe3ea',
 	/** An Uno's circuit board and the sockets on it; the flat view draws both as lines. */
 	pcb: '#1d7a7e',
-	header: '#1d1f23'
+	header: '#1d1f23',
+	/** What is printed on an Uno's circuit board. */
+	silk: '#e9f2f1',
+	/** The plastic over the end of a jumper's wire. */
+	sleeve: '#23262b',
+	/** A battery's band, and the shell of an Uno's USB socket. */
+	band: '#c9a43a',
+	shell: '#c5c9cf',
+	/** The black plastic of a chip, a jack, a pin header's base. */
+	chip: '#25272c'
 } as const;
 
 export const JUMPER_INK: Readonly<Record<JumperColour, string>> = {

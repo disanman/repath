@@ -1,6 +1,6 @@
 # The breadboard in 3D
 
-**Status: step 1 of the ten under "PR by PR" is done** (#134). The questions
+**Status: steps 1 and 2 of the ten under "PR by PR" are done** (#134, #135). The questions
 under "Risks, and questions for the owner" are settled with the answers
 proposed there. Written for review before the first line of it, as
 [breadboard.md](breadboard.md) was.
@@ -879,6 +879,11 @@ it shows cannot be edited yet.
    *Checked by:* the model tests under "Testing"; the triangle budget; the
    flat view's drawing tests still passing with the larger battery, and each
    example's leads still reaching.
+   *Done in #135.* The battery lies with its long side along the board and
+   its snaps on its left end, in both views. A leg's bend is two straight
+   wires that meet, not an arc: legs stay one instanced mesh. What stands on
+   the Uno is a table in `models/holder.ts`, each footprint one the art
+   draws; a test holds the two together.
 3. **Picking, hover and selection.** `pick.ts`, used by a small tool of the
    3D view's own, as the schematic view has one in `drawn.ts`. A hovered
    hole lights its net and shows the readout; a click selects a part or a

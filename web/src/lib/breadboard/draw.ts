@@ -24,7 +24,7 @@ import { holeKey, type Breadboard, type Jumper, type LegEnd, type Placement } fr
 import { stripKey, type BoardMistake } from './mistakes';
 import { BOARD_COLOURS, HOLE_SIZE, JUMPER_INK } from './colours';
 import { paintBoardPrint } from './print';
-import { BATTERY_BODY, BOARD_BODY, endPoint, type Table } from './table';
+import { BATTERY_BODY, BOARD_BODY, batterySnaps, endPoint, type Table } from './table';
 import { segmentDistance, type Body } from './edit';
 
 export { BOARD_COLOURS, HOLE_SIZE, JUMPER_INK };
@@ -366,7 +366,7 @@ function drawBattery(
 	const at = view.table.batteries.get(instance.id);
 	if (!at) return;
 	const { w, h } = BATTERY_BODY;
-	const terminals = { plus: { x: at.x - PITCH, y: at.y - h / 2 }, minus: { x: at.x + PITCH, y: at.y - h / 2 } };
+	const terminals = batterySnaps(at);
 	for (const [from, to, colour] of [
 		[terminals.plus, plus, JUMPER_INK.red],
 		[terminals.minus, minus, JUMPER_INK.black]
@@ -380,21 +380,22 @@ function drawBattery(
 		{ color: BOARD_COLOURS.battery },
 		{ color: fault ?? '#555b66', width: fault ? 1.5 : 1 }
 	);
-	painter.rect({ x: at.x - w / 2, y: at.y - h / 2, w: w * 0.3, h }, { color: '#c9a43a' });
+	painter.rect({ x: at.x - w / 2, y: at.y - h / 2, w: w * 0.3, h }, { color: BOARD_COLOURS.band });
 	for (const [terminal, sign] of [
 		[terminals.plus, '+'],
 		[terminals.minus, '−']
 	] as const) {
-		painter.rect({ x: terminal.x - 5, y: terminal.y - 4, w: 10, h: 4 }, { color: BOARD_COLOURS.leg });
-		painter.text(sign, { x: terminal.x, y: terminal.y + 9 }, {
+		painter.rect({ x: terminal.x - 4, y: terminal.y - 5, w: 4, h: 10 }, { color: BOARD_COLOURS.leg });
+		painter.text(sign, { x: terminal.x + 9, y: terminal.y }, {
 			size: Math.min(9 * painter.viewport.scale, 13),
 			color: '#e8eaee',
 			baseline: 'middle',
 			minSize: 6
 		});
 	}
-	painter.text(formatWithUnit(Number(instance.params.voltage), 'V'), { x: at.x + 0.6 * PITCH, y: at.y + 0.35 * PITCH }, {
-		size: Math.min(10 * painter.viewport.scale, 14),
+	// In the middle of the dark part of the block.
+	painter.text(formatWithUnit(Number(instance.params.voltage), 'V'), { x: at.x + 0.15 * w, y: at.y }, {
+		size: Math.min(16 * painter.viewport.scale, 18),
 		color: '#e8eaee',
 		baseline: 'middle',
 		minSize: 6,

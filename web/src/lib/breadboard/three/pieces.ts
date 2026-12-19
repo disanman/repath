@@ -24,8 +24,9 @@ export interface Transform {
  * - `metal`: a leg, a pin.
  * - `lens`: an LED's body, which can glow.
  * - `print`: a flat face with a painted texture.
+ * - `shadow`: a soft dark patch on the table under a thing that sits on it.
  */
-export type PieceMaterial = 'plastic' | 'metal' | 'lens' | 'print';
+export type PieceMaterial = 'plastic' | 'metal' | 'lens' | 'print' | 'shadow';
 
 /** A painted texture by name, and the part of it a face shows: left, top, right, bottom, each 0 to 1. */
 export interface PieceTexture {
@@ -41,6 +42,8 @@ interface PieceBase {
 	emissive?: number;
 	/** A piece that moves or changes during a run: a button's cap, a pot's shaft, an LED's lens. */
 	role?: 'cap' | 'shaft' | 'lens';
+	/** For a lens that is one of a board's own lights: its name, `L` or `ON`. */
+	light?: string;
 }
 
 export type Piece = PieceBase &
@@ -48,12 +51,16 @@ export type Piece = PieceBase &
 		| { shape: 'box'; geometry: { size: Vec3 } }
 		/** Its axis is up until it is turned. Open: with no end faces, for a wire. */
 		| { shape: 'cylinder'; geometry: { radius: number; height: number; sides: number; open?: boolean } }
-		/** A dome is the upper half, its flat face down. `squash` scales it along x, y and z. */
-		| { shape: 'sphere'; geometry: { radius: number; dome?: boolean; squash?: Vec3 } }
+		/** A dome is the upper half, its flat face down. `squash` scales it along x, y and z. Coarse: with fewer faces, for a small one. */
+		| { shape: 'sphere'; geometry: { radius: number; dome?: boolean; squash?: Vec3; coarse?: boolean } }
 		/** A round wire along a path of scene points; its position is not used. */
 		| { shape: 'tube'; geometry: { path: Vec3[]; radius: number; sides: number } }
-		/** An outline on the table, in table points from the piece's position, raised by a depth. */
-		| { shape: 'extrude'; geometry: { outline: Vec2[]; depth: number } }
+		/**
+		 * An outline on the table, in table points from the piece's position,
+		 * raised by a depth. A texture is on its top, its region over the box
+		 * around the outline.
+		 */
+		| { shape: 'extrude'; geometry: { outline: Vec2[]; depth: number; texture?: PieceTexture } }
 		/** A flat face that looks up: so wide along x and so deep along z. */
 		| { shape: 'quad'; geometry: { width: number; depth: number; texture?: PieceTexture } }
 	);
@@ -84,8 +91,15 @@ export const SKIN = 0.3;
 export const ROUND_SIDES = 20;
 export const WIRE_SIDES = 8;
 
-/** Rings of a sphere, pole to pole. */
-const SPHERE_RINGS = 10;
+/** Sides and rings of a sphere, pole to pole; fewer of both for a coarse one. */
+const SPHERE = { sides: ROUND_SIDES, rings: 10 };
+const COARSE_SPHERE = { sides: 12, rings: 6 };
+
+/** How a sphere is cut into faces, for the stage and for the count: a dome has half the rings. */
+export function sphereDetail(geometry: { dome?: boolean; coarse?: boolean }): { sides: number; rings: number } {
+	const { sides, rings } = geometry.coarse ? COARSE_SPHERE : SPHERE;
+	return { sides, rings: geometry.dome ? rings / 2 : rings };
+}
 
 /** The turn that takes the up axis to a direction. */
 export function turnTo(direction: Vec3): Quat {
@@ -128,8 +142,11 @@ export function pieceTriangles(piece: Piece): number {
 			return 12;
 		case 'cylinder':
 			return piece.geometry.sides * (piece.geometry.open ? 2 : 4);
-		case 'sphere':
-			return piece.geometry.dome ? ROUND_SIDES * (SPHERE_RINGS - 1) : 2 * ROUND_SIDES * (SPHERE_RINGS - 1);
+		case 'sphere': {
+			// Each pole is a fan, every other ring two triangles a side; a dome has one pole.
+			const { sides, rings } = sphereDetail(piece.geometry);
+			return piece.geometry.dome ? sides * (2 * rings - 1) : 2 * sides * (rings - 1);
+		}
 		case 'tube':
 			return 2 * piece.geometry.sides * (piece.geometry.path.length - 1);
 		case 'extrude':
@@ -139,5 +156,28 @@ export function pieceTriangles(piece: Piece): number {
 	}
 }
 
-/** The rings a sphere is drawn with, for the stage: a dome has half of them. */
-export const sphereRings = (dome: boolean | undefined) => (dome ? SPHERE_RINGS / 2 : SPHERE_RINGS);
+/** A straight wire with closed ends, a radius longer at its far end: two that meet at a corner leave no gap. */
+export function rod(from: Vec3, to: Vec3, radius: number, material: PieceMaterial, colour: string): Piece {
+	const along: Vec3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+	const length = Math.hypot(along[0], along[1], along[2]);
+	const reach = length + radius;
+	const f = length > 0 ? reach / (2 * length) : 0;
+	return {
+		shape: 'cylinder',
+		geometry: { radius, height: reach, sides: WIRE_SIDES },
+		at: { position: [from[0] + along[0] * f, from[1] + along[1] * f, from[2] + along[2] * f], quaternion: turnTo(along) },
+		material,
+		colour
+	};
+}
+
+/** A soft dark patch on the table under a footprint, a margin wider all round. */
+export function shadow(x: number, z: number, w: number, d: number, margin: number): Piece {
+	return {
+		shape: 'quad',
+		geometry: { width: w + 2 * margin, depth: d + 2 * margin },
+		at: { position: [x + w / 2, SKIN, z + d / 2] },
+		material: 'shadow',
+		colour: '#000000'
+	};
+}

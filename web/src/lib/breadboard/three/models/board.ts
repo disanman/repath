@@ -8,7 +8,7 @@ import { HOLES, PITCH, holeOffset, type Board } from '../../board';
 import { BOARD_COLOURS, HOLE_SIZE } from '../../colours';
 import { holeKey } from '../../lower';
 import { BOARD_BODY } from '../../table';
-import { SKIN, slab, type HoleSet, type Piece } from '../pieces';
+import { SKIN, shadow, slab, type HoleSet, type Piece } from '../pieces';
 import { BOARD_TOP, MM } from '../space';
 
 /** The texture the print is painted to, once for every board. */
@@ -20,12 +20,18 @@ export const CHANNEL = { from: 8.15, to: 8.85 };
 /** How deep the channel is cut. */
 const CHANNEL_DEPTH = 3 * MM;
 
+/** How far the patch of shadow under a thing on the table reaches past it. */
+export const SHADOW_MARGIN = 5 * MM;
+
 export function boardPieces(board: Board): Piece[] {
 	const x = board.x + BOARD_BODY.x;
 	const top = board.y + BOARD_BODY.y;
 	const { w, h } = BOARD_BODY;
 	const cut = { from: board.y + CHANNEL.from * PITCH, to: board.y + CHANNEL.to * PITCH };
-	const pieces: Piece[] = [slab(x, cut.from, w, cut.to - cut.from, 0, BOARD_TOP - CHANNEL_DEPTH, BOARD_COLOURS.channel)];
+	const pieces: Piece[] = [
+		shadow(x, top, w, h, SHADOW_MARGIN),
+		slab(x, cut.from, w, cut.to - cut.from, 0, BOARD_TOP - CHANNEL_DEPTH, BOARD_COLOURS.channel)
+	];
 	// Each half, and its top face with the part of the print that is on it.
 	for (const [from, to] of [
 		[top, cut.from],

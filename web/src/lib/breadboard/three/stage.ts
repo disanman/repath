@@ -20,6 +20,7 @@ import {
 	Group,
 	HemisphereLight,
 	InstancedMesh,
+	LinearFilter,
 	LinearMipmapLinearFilter,
 	Material,
 	Matrix4,
@@ -43,8 +44,9 @@ import {
 import { BOARD_COLOURS } from '../colours';
 import { FIELD_OF_VIEW, type Frame } from './camera';
 import { BOARD_PRINT } from './models/board';
-import { ROUND_SIDES, sphereRings, type HoleSet, type Piece, type PieceTexture } from './pieces';
-import { boardPrintCanvas } from './print';
+import { boundsOf } from './models/holder';
+import { sphereDetail, type HoleSet, type Piece, type PieceTexture } from './pieces';
+import { boardPrintCanvas, holderPrintCanvas } from './print';
 import type { BoardScene } from './scene';
 import type { Vec3 } from './space';
 
@@ -125,10 +127,38 @@ function holeFace(): DataTexture {
 	return texture;
 }
 
-/** Each named texture, and how it is painted. */
-const PAINTED: Readonly<Record<string, () => HTMLCanvasElement>> = {
-	[BOARD_PRINT]: () => boardPrintCanvas()
-};
+/** A soft-edged patch: opaque in the middle, fading out over the last quarter to each edge. */
+function softPatch(): DataTexture {
+	const size = 64;
+	const data = new Uint8Array(size * size * 4);
+	const fade = (i: number) => {
+		const edge = Math.min(i, size - 1 - i) / (size / 4);
+		const t = Math.min(Math.max(edge, 0), 1);
+		return t * t * (3 - 2 * t);
+	};
+	for (let y = 0; y < size; y++) {
+		for (let x = 0; x < size; x++) {
+			const value = Math.round(255 * fade(x) * fade(y));
+			data.set([value, value, value, 255], (y * size + x) * 4);
+		}
+	}
+	const texture = new DataTexture(data, size, size);
+	texture.magFilter = LinearFilter;
+	texture.minFilter = LinearFilter;
+	texture.needsUpdate = true;
+	return texture;
+}
+
+/** How dark the patch of shadow under a thing is at its middle. */
+const SHADOW_STRENGTH = 0.38;
+
+/** How a named texture is painted, or null for a name that is not one. */
+function painterOf(name: string): (() => HTMLCanvasElement) | null {
+	if (name === BOARD_PRINT) return () => boardPrintCanvas();
+	const holder = /^holder-print\/(.+)$/.exec(name);
+	if (holder) return () => holderPrintCanvas(holder[1]);
+	return null;
+}
 
 export class Stage {
 	readonly renderer: WebGLRenderer;
@@ -147,6 +177,7 @@ export class Stage {
 	private readonly textures = new Map<string, Texture>();
 	private readonly metal = matcap();
 	private readonly rim = holeFace();
+	private readonly soft = softPatch();
 	/** Each holder's holes as they are drawn, for the marks that recolour them. */
 	private readonly holeMeshes = new Map<string, { mesh: InstancedMesh; keys: string[] }>();
 	private queued = 0;
@@ -209,8 +240,9 @@ export class Stage {
 	/** Paint the named textures again: the font they are printed in has arrived. */
 	repaint(): void {
 		for (const [name, texture] of this.textures) {
-			if (!(texture instanceof CanvasTexture) || !PAINTED[name]) continue;
-			texture.image = PAINTED[name]();
+			const paint = painterOf(name);
+			if (!(texture instanceof CanvasTexture) || !paint) continue;
+			texture.image = paint();
 			texture.needsUpdate = true;
 		}
 		this.invalidate();
@@ -247,6 +279,7 @@ export class Stage {
 		for (const texture of this.textures.values()) texture.dispose();
 		this.metal.dispose();
 		this.rim.dispose();
+		this.soft.dispose();
 		this.renderer.dispose();
 		this.renderer.forceContextLoss();
 	}
@@ -262,7 +295,7 @@ export class Stage {
 	private shapeKey(piece: Piece): string | null {
 		if (piece.shape === 'box') return 'box';
 		if (piece.shape === 'cylinder') return `cylinder/${piece.geometry.sides}/${piece.geometry.open ? 'open' : 'closed'}`;
-		if (piece.shape === 'sphere') return piece.geometry.dome ? 'dome' : 'ball';
+		if (piece.shape === 'sphere') return `${piece.geometry.dome ? 'dome' : 'ball'}/${piece.geometry.coarse ? 'coarse' : 'fine'}`;
 		return null;
 	}
 
@@ -281,8 +314,8 @@ export class Stage {
 		else if (piece.shape === 'cylinder') {
 			geometry = new CylinderGeometry(1, 1, 1, piece.geometry.sides, 1, piece.geometry.open ?? false);
 		} else if (piece.shape === 'sphere') {
-			const dome = piece.geometry.dome;
-			geometry = new SphereGeometry(1, ROUND_SIDES, sphereRings(dome), 0, Math.PI * 2, 0, dome ? Math.PI / 2 : Math.PI);
+			const { sides, rings } = sphereDetail(piece.geometry);
+			geometry = new SphereGeometry(1, sides, rings, 0, Math.PI * 2, 0, piece.geometry.dome ? Math.PI / 2 : Math.PI);
 		}
 		if (!key || !geometry) throw new Error(`no unit shape for a ${piece.shape}`);
 		this.geometries.set(key, geometry);
@@ -308,7 +341,15 @@ export class Stage {
 		let material = this.materials.get(key);
 		if (material) return material;
 		if (kind === 'metal') material = new MeshMatcapMaterial({ matcap: this.metal, color: colour ?? '#ffffff' });
-		else if (texture) material = new MeshLambertMaterial({ map: this.texture(texture.name) });
+		else if (kind === 'shadow') {
+			material = new MeshBasicMaterial({
+				color: '#000000',
+				alphaMap: this.soft,
+				opacity: SHADOW_STRENGTH,
+				transparent: true,
+				depthWrite: false
+			});
+		} else if (texture) material = new MeshLambertMaterial({ map: this.texture(texture.name) });
 		else material = new MeshLambertMaterial({ color: colour ?? '#ffffff' });
 		this.materials.set(key, material);
 		return material;
@@ -317,7 +358,7 @@ export class Stage {
 	private texture(name: string): Texture {
 		let texture = this.textures.get(name);
 		if (texture) return texture;
-		const paint = PAINTED[name];
+		const paint = painterOf(name);
 		if (!paint) throw new Error(`no texture named ${name}`);
 		texture = new CanvasTexture(paint());
 		texture.colorSpace = SRGBColorSpace;
@@ -355,8 +396,21 @@ export class Stage {
 			const { outline, depth } = piece.geometry;
 			const shape = new Shape();
 			outline.forEach((p, i) => (i === 0 ? shape.moveTo(p.x, p.y) : shape.lineTo(p.x, p.y)));
+			geometry = new ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+			if (piece.geometry.texture) {
+				// Each vertex takes the texture at its own place in the box around the outline, seen from above.
+				const box = boundsOf(outline);
+				const [left, top, right, bottom] = piece.geometry.texture.region;
+				const position = geometry.getAttribute('position');
+				const uv = geometry.getAttribute('uv');
+				for (let i = 0; i < position.count; i++) {
+					const u = (position.getX(i) - box.x) / box.w;
+					const v = (position.getY(i) - box.y) / box.h;
+					uv.setXY(i, left + u * (right - left), 1 - (top + v * (bottom - top)));
+				}
+			}
 			// Raised along the shape's own z; turned so that is up, and the outline lies on the table.
-			geometry = new ExtrudeGeometry(shape, { depth, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, depth, 0);
+			geometry.rotateX(Math.PI / 2).translate(0, depth, 0);
 		} else {
 			const { width, depth, texture } = piece.geometry;
 			geometry = new PlaneGeometry(width, depth).rotateX(-Math.PI / 2);
@@ -369,8 +423,13 @@ export class Stage {
 			}
 		}
 		this.owned.push(geometry);
-		const texture = piece.shape === 'quad' ? piece.geometry.texture : undefined;
-		const mesh = new Mesh(geometry, this.material(piece.material, piece.colour, texture));
+		const texture = piece.shape === 'quad' || piece.shape === 'extrude' ? piece.geometry.texture : undefined;
+		// A raised outline has its print on its faces and its own colour round its edge.
+		const material =
+			piece.shape === 'extrude' && texture
+				? [this.material(piece.material, piece.colour, texture), this.material('plastic', piece.colour)]
+				: this.material(piece.material, piece.colour, texture);
+		const mesh = new Mesh(geometry, material);
 		mesh.position.set(...piece.at.position);
 		if (piece.at.quaternion) mesh.quaternion.set(...piece.at.quaternion);
 		return mesh;
