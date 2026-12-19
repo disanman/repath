@@ -810,7 +810,8 @@ Questions, each with the answer this design assumes until told otherwise:
 
 Each step is one pull request, mergeable on its own, with `main` shippable
 after it. **Until step 10, 3D is opt-in**: the 3D / Flat toggle is there, and
-Flat is the default.
+Flat is the default. Until step 7 the toggle reads "3D preview", since what
+it shows cannot be edited yet.
 
 1. **A read-only 3D view of an existing board, behind the lazy chunk.**
    three.js pinned. `breadboard/three/`: `space.ts`, `camera.ts` (the rig,
