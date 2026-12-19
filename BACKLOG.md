@@ -293,11 +293,16 @@ because each step is what makes the next one worth having:
       [docs/design/breadboard.md](docs/design/breadboard.md). *Open:* a trace
       with an undo past New breadboard, Clear circuit or an opened example
       does not replay, as the trace starts again at each of them.
-- [ ] **A schematic made from a board** (stage 2 of the breadboard design) —
-      drawn from the board's netlist, kept stable as the board is edited,
-      read-only, and checked against the board's own partition before it is
-      shown. Net labels (#126) are what makes it readable: the 5 V net is a
-      label on each pin, not wires across the page.
+- [x] **A schematic made from a board** (stage 2 of the breadboard design) —
+      drawn from the board, in the board's order, supplies as labels, and
+      checked against the board's own partition before it is shown (#128); a
+      Board and Schematic switch, read-only, with the board's run drawn on it
+      (#130); and Open as schematic, which puts it in place of the board as
+      an ordinary drawing (#132). *Open:* the drawing is made again whole on
+      each board edit, so a part added in the middle of a row moves the parts
+      after it; the Uno's symbol is large beside a small circuit, so a fitted
+      view shows the circuit small; a part with three or more pins other than
+      a potentiometer is drawn on its own with a label on each pin.
 - [ ] **Board and schematic kept in step** (stage 3) — a part added in one
       view appears unplaced in the other; a connection one has and the other
       lacks is drawn as a dashed line until someone wires it, never wired for
@@ -392,7 +397,11 @@ because each step is what makes the next one worth having:
 - [ ] **Plugin API** for third-party component libraries.
 - [ ] **Real-time collaboration** on a schematic.
 - [x] **Local persistence** — the drawing is kept as a draft as you work and
-      reopened where you left off (#57).
+      reopened where you left off (#57). *Open:* a circuit replaced while
+      Copy link is still making its link (an example opened, a board opened as
+      a schematic) leaves the new circuit's draft under the link's address, so
+      the link opened in the same browser shows the new circuit, not the one
+      shared. Anyone else gets the one shared.
 - [ ] **A list of recent circuits** to go back to, beyond the draft of the one
       you were working on.
 - [ ] **Tolerance and tempco shown on the schematic**, rather than only in the
