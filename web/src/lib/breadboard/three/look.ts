@@ -31,10 +31,11 @@ const holeOf = (end: LegEnd | undefined) => (end && 'on' in end ? { on: end.on, 
 /**
  * The hole a pick says the pointer is on: the hole itself, or the one a leg
  * or a jumper's end is in. A body or a wire in front of the board hides the
- * holes behind it, so it names none.
+ * holes behind it, so it names none, and an end with something in front of
+ * it names none either: `hidden` says so.
  */
-export function holeUnder(pick: Pick | null, breadboard: Breadboard): { on: string; hole: string } | null {
-	if (!pick) return null;
+export function holeUnder(pick: Pick | null, breadboard: Breadboard, hidden = false): { on: string; hole: string } | null {
+	if (!pick || hidden) return null;
 	if (pick.kind === 'hole') return pick.end;
 	if (pick.kind === 'leg') return holeOf(breadboard.placements.find((p) => p.part === pick.part)?.legs[pick.leg]);
 	if (pick.kind === 'jumper-end') return holeOf(breadboard.jumpers.find((j) => j.id === pick.jumper)?.[pick.end]);
@@ -68,7 +69,7 @@ export function createLookTool(source: LookSource): LookTool {
 		move(screen) {
 			const board = source.board();
 			const picked = board && source.pick(screen);
-			const hole = board && picked ? holeUnder(picked.pick, board.breadboard) : null;
+			const hole = board && picked ? holeUnder(picked.pick, board.breadboard, picked.hidden) : null;
 			set(hole && board ? { ...hole, net: board.holeNet.get(holeKey(hole.on, hole.hole)) ?? null, screen } : null);
 		},
 		click(screen) {

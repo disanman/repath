@@ -130,8 +130,13 @@
 		return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 	}
 
+	/** Where the pointer is over the view with no button held; null when it is not. */
+	let pointer: Vec2 | null = null;
+
 	function show() {
 		stage?.setCamera(rig.frame, rig.pose.distance);
+		// The board moved under the pointer: what is under it now is asked again.
+		if (pointer && !drag) look.move(pointer);
 		// Where the camera is, for a check that has to find a hole on the screen.
 		if (canvas) {
 			const { target, distance, turn, tilt } = rig.pose;
@@ -312,13 +317,16 @@
 	function onPointerMove(event: PointerEvent) {
 		if (!drag) {
 			// A finger has nothing under it until it presses.
-			if (event.pointerType !== 'touch') look.move(at(event));
+			if (event.pointerType !== 'touch') look.move((pointer = at(event)));
 			return;
 		}
 		if (event.pointerId !== drag.id) return;
 		const now = at(event);
 		if (!drag.started && Math.hypot(now.x - drag.last.x, now.y - drag.last.y) < DRAG_START) return;
-		if (!drag.started) look.leave();
+		if (!drag.started) {
+			pointer = null;
+			look.leave();
+		}
 		drag.started = true;
 		if (drag.mode === 'orbit') {
 			rig.orbit(-(now.x - drag.last.x) * ORBIT_RATE, -(now.y - drag.last.y) * ORBIT_RATE);
@@ -354,9 +362,8 @@
 				const rate = event.ctrlKey ? PINCH_RATE : WHEEL_RATE;
 				rig.dolly(Math.exp(event.deltaY * rate), planeHit(rig.ray(anchor)) ? anchor : undefined);
 			}
+			pointer = at(event);
 			show();
-			// The board moved under the pointer.
-			look.move(at(event));
 		};
 		element.addEventListener('wheel', onWheel, { passive: false });
 		return () => element.removeEventListener('wheel', onWheel);
@@ -408,7 +415,10 @@
 		onpointermove={onPointerMove}
 		onpointerup={onPointerUp}
 		onpointercancel={onPointerUp}
-		onpointerleave={() => look.leave()}
+		onpointerleave={() => {
+			pointer = null;
+			look.leave();
+		}}
 		oncontextmenu={(event) => {
 			// The right button is the camera's. Linux and macOS ask for the menu at
 			// the press, before any drag can say so, so it is never opened here.

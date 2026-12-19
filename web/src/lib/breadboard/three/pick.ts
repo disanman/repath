@@ -50,6 +50,11 @@ export interface Picked {
 	/** How far along the ray the pick is; the landing's distance for a hole. */
 	distance: number | null;
 	landing: Landing | null;
+	/**
+	 * For an end: whether a body or a wire is in front of it. It can still be
+	 * taken hold of, as on the flat board, but it is not what is seen there.
+	 */
+	hidden: boolean;
 }
 
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -282,13 +287,17 @@ export function pickRay(ray: Ray, input: PickInput, reach: (distance: number) =>
 	const under = landed?.holder ? holeAt(table, breadboard, landed.point) : null;
 	const hole = under && under.on === landed?.holder ? under : null;
 	const found = end as { pick: Pick; distance: number } | null;
-	if (found) return { pick: found.pick, distance: found.distance, landing: landed };
 	const solid = body as { pick: Pick; distance: number; holder: boolean } | null;
+	if (found) {
+		// Its own leg or pin is met where the end is. Anything met well before that is in front of it.
+		const hidden = solid !== null && solid.distance < found.distance - reach(found.distance);
+		return { pick: found.pick, distance: found.distance, landing: landed, hidden };
+	}
 	if (solid) {
 		// A socket is a hole to run a jumper from, not the board to pick up.
 		const socket = solid.holder && hole && hole.on === (solid.pick as { part: string }).part;
-		if (!socket) return { pick: solid.pick, distance: solid.distance, landing: landed };
+		if (!socket) return { pick: solid.pick, distance: solid.distance, landing: landed, hidden: false };
 	}
-	if (hole && landed) return { pick: { kind: 'hole', end: hole }, distance: landed.distance, landing: landed };
-	return { pick: null, distance: null, landing: landed };
+	if (hole && landed) return { pick: { kind: 'hole', end: hole }, distance: landed.distance, landing: landed, hidden: false };
+	return { pick: null, distance: null, landing: landed, hidden: false };
 }

@@ -43,6 +43,7 @@ import {
 } from 'three';
 import { BOARD_COLOURS } from '../colours';
 import { FIELD_OF_VIEW, type Frame } from './camera';
+import { TINT, mixColour } from './marks';
 import { BOARD_PRINT } from './models/board';
 import { boundsOf } from './models/holder';
 import { sphereDetail, type HoleSet, type Piece, type PieceTexture } from './pieces';
@@ -378,8 +379,8 @@ export class Stage {
 	}
 
 	/** The material of a kind, shared; `colour` only for one drawn alone, which has no colour of its own to give. */
-	private material(kind: Piece['material'], colour?: string, texture?: PieceTexture): Material {
-		const key = `${kind}/${colour ?? ''}/${texture?.name ?? ''}`;
+	private material(kind: Piece['material'], colour?: string, texture?: PieceTexture, tint?: string): Material {
+		const key = `${kind}/${colour ?? ''}/${texture?.name ?? ''}/${tint ?? ''}`;
 		let material = this.materials.get(key);
 		if (material) return material;
 		if (kind === 'metal') material = new MeshMatcapMaterial({ matcap: this.metal, color: colour ?? '#ffffff' });
@@ -392,7 +393,11 @@ export class Stage {
 				depthWrite: false
 			});
 		} else if (kind === 'mark') material = new MeshBasicMaterial({ color: colour ?? '#ffffff' });
-		else if (texture) material = new MeshLambertMaterial({ map: this.texture(texture.name) });
+		else if (texture) {
+			// A marked face is its paint, a quarter of the way to the mark's colour.
+			const over = tint ? mixColour('#ffffff', tint, TINT) : '#ffffff';
+			material = new MeshLambertMaterial({ map: this.texture(texture.name), color: over });
+		}
 		else material = new MeshLambertMaterial({ color: colour ?? '#ffffff' });
 		this.materials.set(key, material);
 		return material;
@@ -470,8 +475,8 @@ export class Stage {
 		// A raised outline has its print on its faces and its own colour round its edge.
 		const material =
 			piece.shape === 'extrude' && texture
-				? [this.material(piece.material, piece.colour, texture), this.material('plastic', piece.colour)]
-				: this.material(piece.material, piece.colour, texture);
+				? [this.material(piece.material, piece.colour, texture, piece.tint), this.material('plastic', piece.colour)]
+				: this.material(piece.material, piece.colour, texture, piece.tint);
 		const mesh = new Mesh(geometry, material);
 		mesh.position.set(...piece.at.position);
 		if (piece.at.quaternion) mesh.quaternion.set(...piece.at.quaternion);

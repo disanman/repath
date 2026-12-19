@@ -123,7 +123,9 @@ export function markedPieces(pieces: readonly Piece[], colour: string): Piece[] 
 		if (piece.material === 'shadow' || piece.material === 'mark') return piece;
 		const tinted = mixColour(piece.colour, colour, TINT);
 		if (piece.shape === 'tube') return { ...piece, colour: tinted, geometry: { ...piece.geometry, radius: piece.geometry.radius * THICKER } };
-		return { ...piece, colour: tinted };
+		// A painted face keeps its paint: it is tinted over it.
+		const painted = (piece.shape === 'extrude' || piece.shape === 'quad') && piece.geometry.texture;
+		return painted ? { ...piece, colour: tinted, tint: colour } : { ...piece, colour: tinted };
 	});
 }
 

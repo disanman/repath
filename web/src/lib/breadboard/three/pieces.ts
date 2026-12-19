@@ -45,6 +45,8 @@ interface PieceBase {
 	role?: 'cap' | 'shaft' | 'lens';
 	/** For a lens that is one of a board's own lights: its name, `L` or `ON`. */
 	light?: string;
+	/** Set where a thing is marked: the colour its painted face is tinted towards, which its own colour cannot say. */
+	tint?: string;
 }
 
 export type Piece = PieceBase &
