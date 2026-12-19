@@ -11,6 +11,18 @@ early entries point at those instead.
 
 ---
 
+## 19 December 2026 — Open a breadboard as a schematic
+
+**Turn the schematic of a board into a drawing you can edit.** In the
+Schematic view of a breadboard, Open as schematic puts the drawing in place of
+the board. It is then an ordinary schematic: its labels and ground symbols are
+parts, and everything can be moved, wired and deleted. The board is gone from
+the circuit; Ctrl+Z brings it back. The command is also in the File menu and
+in the command palette, and it waits for the run to stop.
+([#132](https://github.com/repath-sim/repath/pull/132))
+
+---
+
 ## 19 December 2026 — See a breadboard as a schematic
 
 **A circuit on a breadboard has a schematic view.** A Board / Schematic switch

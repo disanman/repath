@@ -1,8 +1,9 @@
 # Circuits on a breadboard
 
-**Status: stage 1 is done** (#120 to #125, the six steps under "Stage 1, PR
-by PR"). Stage 2 is under way, step by step as "Stage 2, PR by PR" sets out.
-Stage 3 is not started; what is left is in [BACKLOG.md](../../BACKLOG.md).
+**Status: stages 1 and 2 are done** (#120 to #125, the six steps under
+"Stage 1, PR by PR"; #128, #130 and #132, the three under "Stage 2, PR by
+PR"). Stage 3 is not started; what is left is in
+[BACKLOG.md](../../BACKLOG.md).
 
 Written for review before any of it was built. Every claim about the code as
 it stands is about `main` at the time of writing, with the file it comes from;
@@ -686,8 +687,12 @@ fails is not shown: the view says it could not be drawn, and that is a bug.
    document, as one step that can be undone: the labels and ground symbols
    become its own parts, the board is gone. BACKLOG: stage 2 ticked, with what
    is left.
-   *Tests:* the copy has no board, compiles to the same partition and runs the
-   same; undo returns to the board; a copy of a copy is the same drawing.
+   *Tests:* the copy has no board, keeps every part with its name and values,
+   compiles to the same partition with no error and runs the LED at the
+   board's current; undo returns to the board and redo to the copy; it is an
+   ordinary drawing, edited as any; it replays from the trace; with no board
+   or during a run it is refused and changes nothing. A browser check opens
+   an example as a schematic and goes back with Ctrl+Z.
 
 ### Decided for stage 2
 

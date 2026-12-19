@@ -188,6 +188,8 @@ export const LOCKED_NOTE = 'Stop to edit.';
 /** What an edit to a board says with none shown. */
 const NO_BOARD = 'There is no breadboard here.';
 const MID_DRAG = 'Finish the drag first.';
+/** Said for a board whose schematic is not drawn: it does not stand for the board. */
+export const CANNOT_DRAW = 'This board cannot be drawn as a schematic.';
 
 export interface ProbeInfo {
 	/** Stable handle: a grid point the net passes through. */
@@ -2834,6 +2836,39 @@ class AppState {
 		return null;
 	}
 
+	/**
+	 * Put the schematic drawn from the board in place of the board, as an
+	 * ordinary drawing that can be edited, in one step that can be undone. Its
+	 * labels and ground symbols become parts of the drawing; the board is gone.
+	 * Why not, when there is no board or it cannot be drawn.
+	 */
+	openAsSchematic(): string | null {
+		if (this.dragging) return MID_DRAG;
+		// A run that is still loading the engine is not locked yet, and would
+		// start on the drawing once it had it.
+		if (this.refuse() || this.running) return LOCKED_NOTE;
+		const breadboard = this.breadboard;
+		const board = this.compiledBreadboard;
+		if (!breadboard || !board || this.depth > 0) return 'Open a board first.';
+		const drawing = drawBoard(this.schematic, breadboard, board.compiled.connectivity);
+		if ('refused' in drawing) return CANNOT_DRAW;
+		this.trace.record({ op: 'schematic' });
+		this.checkpoint(true);
+		this.schematic = adopt($state.snapshot(drawing.schematic) as Schematic);
+		this.breadboard = null;
+		this.boardView = 'board';
+		this.selection = [];
+		// A probe is on a net of the board; the drawing has its own.
+		this.probes = [];
+		this.live = false;
+		this.discardRun();
+		// A sweep of the board is not a sweep of the drawing.
+		this.acResult = null;
+		this.dcResult = null;
+		this.arrivals++;
+		return null;
+	}
+
 	/** Something the board refused, to be said beside it. */
 	private sayOnBoard(text: string): void {
 		this.boardNote = { text, serial: (this.boardNote?.serial ?? 0) + 1 };
@@ -5011,6 +5046,11 @@ class AppState {
 					break;
 				case 'breadboard': {
 					const refused = this.newBreadboard();
+					if (refused) return stop(refused);
+					break;
+				}
+				case 'schematic': {
+					const refused = this.openAsSchematic();
 					if (refused) return stop(refused);
 					break;
 				}
