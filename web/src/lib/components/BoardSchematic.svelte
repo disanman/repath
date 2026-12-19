@@ -324,7 +324,7 @@
 		<Button
 			size="sm"
 			class="h-6.5"
-			disabled={app.locked || refused !== null}
+			disabled={app.locked || app.running || refused !== null}
 			onclick={() => openAsSchematicAndReport(app)}
 			title="Replace the board with this schematic. Ctrl+Z restores the board."
 		>

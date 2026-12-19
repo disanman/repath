@@ -396,7 +396,11 @@ because each step is what makes the next one worth having:
 - [ ] **Plugin API** for third-party component libraries.
 - [ ] **Real-time collaboration** on a schematic.
 - [x] **Local persistence** — the drawing is kept as a draft as you work and
-      reopened where you left off (#57).
+      reopened where you left off (#57). *Open:* a circuit replaced while
+      Copy link is still making its link (an example opened, a board opened as
+      a schematic) leaves the new circuit's draft under the link's address, so
+      the link opened in the same browser shows the new circuit, not the one
+      shared. Anyone else gets the one shared.
 - [ ] **A list of recent circuits** to go back to, beyond the draft of the one
       you were working on.
 - [ ] **Tolerance and tempco shown on the schematic**, rather than only in the

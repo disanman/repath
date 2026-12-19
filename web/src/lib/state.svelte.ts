@@ -2844,7 +2844,9 @@ class AppState {
 	 */
 	openAsSchematic(): string | null {
 		if (this.dragging) return MID_DRAG;
-		if (this.refuse()) return LOCKED_NOTE;
+		// A run that is still loading the engine is not locked yet, and would
+		// start on the drawing once it had it.
+		if (this.refuse() || this.running) return LOCKED_NOTE;
 		const breadboard = this.breadboard;
 		const board = this.compiledBreadboard;
 		if (!breadboard || !board || this.depth > 0) return 'Open a board first.';
@@ -2860,6 +2862,9 @@ class AppState {
 		this.probes = [];
 		this.live = false;
 		this.discardRun();
+		// A sweep of the board is not a sweep of the drawing.
+		this.acResult = null;
+		this.dcResult = null;
 		this.arrivals++;
 		return null;
 	}
