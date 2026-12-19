@@ -23,12 +23,46 @@
 		type DraftRecord,
 		type DraftStore
 	} from '$lib/draft';
+	import { board3d, wants3d } from '$lib/breadboard/render.svelte';
 	import { PANEL_LIMITS, layout, type Panel } from '$lib/layout.svelte';
 	import { decodeCircuit, shareUrl } from '$lib/share';
 	import { app } from '$lib/state.svelte';
 	import { DRAWER_QUERY, drawerClosed } from '$lib/drawers';
 
 	let schematic = $state<{ fitToContent(): void } | null>(null);
+
+	/** The board in 3D, while it is the one shown: it frames the board, and takes the camera presets. */
+	let stage3d = $state<{ fitToContent(): void; preset(preset: 'top' | 'angle' | 'low' | 'fit'): void } | null>(null);
+	/**
+	 * Whether the 3D board is the one drawn. It is asked for only when a board
+	 * is to be shown in 3D; the flat board is shown while it is on its way, and
+	 * is not swapped out from under a press.
+	 */
+	let shown3d = $state(false);
+	let pressing = $state(false);
+	const asks3d = $derived(wants3d(app, () => board3d.probe));
+	$effect(() => {
+		if (!asks3d) {
+			shown3d = false;
+			return;
+		}
+		board3d.load();
+		if (board3d.view && !pressing) shown3d = true;
+	});
+	// On the window: a press that began on the canvas can end anywhere.
+	$effect(() => {
+		const released = () => (pressing = false);
+		window.addEventListener('pointerup', released, true);
+		window.addEventListener('pointercancel', released, true);
+		return () => {
+			window.removeEventListener('pointerup', released, true);
+			window.removeEventListener('pointercancel', released, true);
+		};
+	});
+	// One name for whichever is drawn, for Fit.
+	$effect(() => {
+		if (stage3d) schematic = stage3d;
+	});
 	/**
 	 * Which side panel is out, on a screen too narrow to keep both open.
 	 *
@@ -423,7 +457,13 @@
 			<Sidebar />
 			{@render splitter('left', 'right', 'Resize the parts panel')}
 		</aside>
-		<section class="canvas" id="drawing" tabindex="-1" aria-label="Canvas">
+		<section
+			class="canvas"
+			id="drawing"
+			tabindex="-1"
+			aria-label="Canvas"
+			onpointerdowncapture={() => (pressing = true)}
+		>
 			<!--
 				A circuit built on a breadboard is shown on it, and compiled from it,
 				or as the schematic drawn from it, which is only looked at.
@@ -431,10 +471,14 @@
 			{#if app.breadboard && app.depth === 0}
 				{#if app.boardView === 'schematic'}
 					<BoardSchematic bind:this={schematic} />
+				{:else if shown3d && board3d.view}
+					{@const Board3D = board3d.view}
+					<Board3D bind:this={stage3d} onLost={() => board3d.fallBack()} />
 				{:else}
 					<Breadboard bind:this={schematic} />
 				{/if}
-				<div class="views" role="group" aria-label="View">
+				<div class="views">
+				<div class="flex" role="group" aria-label="View">
 					{#each [{ view: 'board', label: 'Board' }, { view: 'schematic', label: 'Schematic' }] as const as choice, i (choice.view)}
 						<Button
 							size="sm"
@@ -446,6 +490,42 @@
 							{choice.label}
 						</Button>
 					{/each}
+				</div>
+				{#if app.boardView === 'board'}
+					<!--
+						How the board is drawn. "3D preview" until it can be built in; Flat is
+						the one that always works, so it is a choice and not a camera preset.
+					-->
+					<div class="flex" role="group" aria-label="Board drawing">
+						{#each [{ render: '3d', label: '3D preview' }, { render: 'flat', label: 'Flat' }] as const as choice, i (choice.render)}
+							<Button
+								size="sm"
+								active={app.boardRender === choice.render}
+								aria-pressed={app.boardRender === choice.render}
+								disabled={choice.render === '3d' && board3d.probe === 'none'}
+								title={choice.render === '3d' ? (board3d.note ?? undefined) : undefined}
+								onclick={() => app.setBoardRender(choice.render)}
+								class="h-6.5 px-2 {app.boardRender === choice.render ? 'z-10' : ''} {i === 0 ? 'rounded-r-none' : '-ml-px rounded-l-none'}"
+							>
+								{choice.label}
+							</Button>
+						{/each}
+					</div>
+					{#if shown3d && board3d.view}
+						<div class="flex" role="group" aria-label="Camera">
+							{#each [{ preset: 'top', label: 'Top', key: '1' }, { preset: 'angle', label: 'Angle', key: '2' }, { preset: 'low', label: 'Low', key: '3' }, { preset: 'fit', label: 'Fit', key: '0' }] as const as choice, i (choice.preset)}
+								<Button
+									size="sm"
+									title="{choice.label} ({choice.key})"
+									onclick={() => stage3d?.preset(choice.preset)}
+									class="h-6.5 px-2 {i === 0 ? 'rounded-r-none' : i === 3 ? '-ml-px rounded-l-none' : '-ml-px rounded-none'}"
+								>
+									{choice.label}
+								</Button>
+							{/each}
+						</div>
+					{/if}
+				{/if}
 				</div>
 			{:else}
 				<Schematic bind:this={schematic} />
@@ -479,7 +559,7 @@
 		<span class="flex-1"></span>
 		<Button
 			size="touch"
-			disabled={app.selection.length === 0 || app.locked}
+			disabled={app.selection.length === 0 || app.locked || app.viewOnly}
 			onclick={() => app.rotateSelection()}
 			title="Rotate 90°; wires follow"
 		>
@@ -488,7 +568,7 @@
 		<Button
 			size="touch"
 			class="text-danger"
-			disabled={app.selection.length === 0 || app.locked}
+			disabled={app.selection.length === 0 || app.locked || app.viewOnly}
 			onclick={() => app.deleteSelection()}
 		>
 			Delete
@@ -656,8 +736,20 @@
 		position: absolute;
 		top: 0.5rem;
 		left: 0.5rem;
+		right: 0.5rem;
 		display: flex;
+		flex-wrap: wrap;
+		gap: 0.375rem;
 		z-index: 1;
+		/* Only the buttons take a press: the canvas beside them still does. */
+		pointer-events: none;
+	}
+
+	/* Each group on the canvas's own colour: a white board can lie under them in 3D. */
+	.views > :global(*) {
+		pointer-events: auto;
+		border-radius: var(--radius-sm);
+		background: var(--canvas-bg);
 	}
 
 	/* Focused by the skip link only, as a place to continue tabbing from. */

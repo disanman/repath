@@ -129,6 +129,11 @@ jobs:
         if: env.TESTS_MOUNTED == '1'
       - run: npm run build
         working-directory: web
+      # The 3D board and three.js are a download of their own. This reads the
+      # build and fails if a first visit would fetch any of it, or if it has
+      # grown past its budget.
+      - run: npm run check:bundle
+        working-directory: web
 
       - uses: actions/upload-artifact@v7
         with:

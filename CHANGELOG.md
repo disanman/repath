@@ -11,6 +11,18 @@ early entries point at those instead.
 
 ---
 
+## 19 December 2026 — A first look at the breadboard in 3D
+
+**A board can be looked at in 3D.** Over the canvas of a breadboard, 3D
+preview shows the board, the Uno, the parts and the jumpers as solids under a
+camera you move: drag to move, right drag to turn, wheel to zoom, and Top,
+Angle, Low and Fit to go to a set view. It is a preview: the parts are simple
+shapes, and the board is built and run in Flat, which stays the default. The
+3D code is downloaded only when you choose it.
+([#134](https://github.com/repath-sim/repath/pull/134))
+
+---
+
 ## 19 December 2026 — Open a breadboard as a schematic
 
 **Turn the schematic of a board into a drawing you can edit.** In the
