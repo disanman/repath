@@ -11,6 +11,20 @@ early entries point at those instead.
 
 ---
 
+## 19 December 2026 — Real parts in the 3D preview
+
+**The 3D preview shows the parts as they are.** A resistor has its colour
+bands, an LED its flat side by the short leg, a push button its cap, a trimmer
+its slot turned to its value. The Uno has its print, its USB socket, its jack,
+its chip and its two lights. A jumper has a sleeve and a pin at each end.
+
+**The 9 V battery is its real size.** It was drawn a quarter of its size
+beside the board. It is now 48.5 mm long in both views, with its snaps on one
+end. No saved circuit changes: a battery's place was never stored.
+([#135](https://github.com/repath-sim/repath/pull/135))
+
+---
+
 ## 19 December 2026 — A first look at the breadboard in 3D
 
 **A board can be looked at in 3D.** Over the canvas of a breadboard, 3D

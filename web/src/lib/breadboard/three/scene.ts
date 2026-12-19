@@ -18,7 +18,7 @@ import { holderHoles, holderPieces } from './models/holder';
 import { jumperPieces } from './models/jumper';
 import { partPieces, type LegPoint } from './models/parts';
 import { pieceTriangles, type HoleSet, type SceneItem } from './pieces';
-import { endScenePoint } from './space';
+import { endScenePoint, surfaceHeight } from './space';
 
 export interface BoardScene {
 	items: SceneItem[];
@@ -37,6 +37,7 @@ export function boardScene({ schematic, breadboard, table }: BoardSceneSource): 
 	const items: SceneItem[] = [];
 	const holes: HoleSet[] = [];
 	const instances = new Map(schematic.instances.map((i) => [i.id, i] as const));
+	const ground = (x: number, z: number) => surfaceHeight(breadboard, { x, y: z });
 
 	for (const board of breadboard.boards) {
 		items.push({ id: board.id, kind: 'board', pieces: boardPieces(board) });
@@ -65,7 +66,7 @@ export function boardScene({ schematic, breadboard, table }: BoardSceneSource): 
 		}
 		// A leg in a hole that is not on the table: the part is not drawn, as on the flat board.
 		if (legs.length !== footprint.legs.length) continue;
-		const pieces = partPieces(instance, legs, table.batteries.get(instance.id));
+		const pieces = partPieces(instance, legs, { body: table.batteries.get(instance.id), ground });
 		if (pieces.length > 0) items.push({ id: instance.id, kind: 'part', pieces });
 	}
 	return { items, holes, bounds: table.bounds };

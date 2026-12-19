@@ -22,8 +22,17 @@ export const BOARD_BODY: Readonly<Rect> = { x: -2 * PITCH, y: -1.5 * PITCH, w: (
 /** Clear table between a board and what sits beside it. */
 const GAP = 3 * PITCH;
 
-/** The size of a battery's body, a 9 V block lying flat. */
-export const BATTERY_BODY = { w: 5 * PITCH, h: 3 * PITCH };
+/** A millimetre on the table: a pitch is a tenth of an inch. */
+const MM = PITCH / 2.54;
+
+/** The size of a battery's body, a 9 V block lying flat: 48.5 mm by 26.5 mm, its real size beside a board at true scale. */
+export const BATTERY_BODY = { w: 48.5 * MM, h: 26.5 * MM };
+
+/** A 9 V block's two snaps, half an inch apart on its left end; a lead starts at each. */
+export function batterySnaps(at: Point): { plus: Point; minus: Point } {
+	const x = at.x - BATTERY_BODY.w / 2;
+	return { plus: { x, y: at.y - 2.5 * PITCH }, minus: { x, y: at.y + 2.5 * PITCH } };
+}
 
 export interface Table {
 	/** Every hole and socket where it is drawn, by `holeKey`. */
