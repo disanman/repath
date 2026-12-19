@@ -743,11 +743,80 @@ export function circuitPartition(connectivity: Connectivity, parts: ReadonlySet<
 export function generatedMismatch(
 	schematic: Schematic,
 	generated: Schematic,
-	connectivity: Connectivity
+	connectivity: Connectivity,
+	/** The drawing's own connectivity, when it is already built. */
+	generatedConnectivity: Connectivity = buildConnectivity(generated)
 ): string | null {
 	const parts = new Set(schematic.instances.map((part) => part.id));
 	const board = circuitPartition(connectivity, parts);
-	const drawn = circuitPartition(buildConnectivity(generated), parts);
+	const drawn = circuitPartition(generatedConnectivity, parts);
 	if (board === drawn) return null;
 	return `The drawing joins ${drawn}, where the board joins ${board}.`;
+}
+
+/** A board's schematic as it is shown: the drawing, and its nets numbered as the board's. */
+export interface BoardDrawing {
+	schematic: Schematic;
+	/**
+	 * The drawing's connectivity, each net numbered as the board's net that
+	 * holds the same pins. What is run is the board, so every result keyed by
+	 * net, a voltage, a probe's colour, a net lit on hover, is the board's and
+	 * lands on the drawing through this.
+	 */
+	connectivity: Connectivity;
+}
+
+/**
+ * A drawing's connectivity renumbered onto a board's: each of its nets takes
+ * the index of the board's net that holds one of the same pins. The two must
+ * already agree (`generatedMismatch`), which makes that one to one but for 0 V,
+ * where every ground symbol's net is the board's one ground net. A net of the
+ * drawing that holds no pin of the document is left out.
+ */
+export function onBoardNets(drawn: Connectivity, board: Connectivity, parts: ReadonlySet<string>): Connectivity {
+	const index = new Map<number, number>();
+	for (const [pin, net] of drawn.netOfPin) {
+		if (index.has(net) || !parts.has(pin.slice(0, pin.lastIndexOf(':')))) continue;
+		const there = board.netOfPin.get(pin);
+		if (there !== undefined) index.set(net, there);
+	}
+	const nets = board.nets.map((net) => ({ ...net, points: [] as string[], pins: [] as typeof net.pins }));
+	for (const net of drawn.nets) {
+		const there = index.get(net.index);
+		if (there === undefined) continue;
+		nets[there].points.push(...net.points);
+		nets[there].pins.push(...net.pins);
+	}
+	const renumber = (map: Map<string, number>) => {
+		const out = new Map<string, number>();
+		for (const [key, net] of map) {
+			const there = index.get(net);
+			if (there !== undefined) out.set(key, there);
+		}
+		return out;
+	};
+	return {
+		nets,
+		netOfPoint: renumber(drawn.netOfPoint),
+		netOfPin: renumber(drawn.netOfPin),
+		...(drawn.lone ? { lone: drawn.lone } : {})
+	};
+}
+
+/**
+ * A board's schematic, ready to show, or why it is not: a drawing that does
+ * not stand for its board is never shown. `board` is the board's own
+ * connectivity, the one its compile was made from.
+ */
+export function drawBoard(
+	schematic: Schematic,
+	breadboard: Breadboard,
+	board: Connectivity
+): BoardDrawing | { refused: string } {
+	const drawn = generateSchematic(schematic, breadboard, board);
+	const connectivity = buildConnectivity(drawn);
+	const refused = generatedMismatch(schematic, drawn, board, connectivity);
+	if (refused) return { refused };
+	const parts = new Set(schematic.instances.map((part) => part.id));
+	return { schematic: drawn, connectivity: onBoardNets(connectivity, board, parts) };
 }

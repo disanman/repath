@@ -3,6 +3,7 @@
 	import Sidebar from '$lib/components/palette/Sidebar.svelte';
 	import Playback from '$lib/components/Playback.svelte';
 	import Breadboard from '$lib/components/Breadboard.svelte';
+	import BoardSchematic from '$lib/components/BoardSchematic.svelte';
 	import Schematic from '$lib/components/Schematic.svelte';
 	import Scope from '$lib/components/Scope.svelte';
 	import Toolbar from '$lib/components/toolbar/Toolbar.svelte';
@@ -423,9 +424,29 @@
 			{@render splitter('left', 'right', 'Resize the parts panel')}
 		</aside>
 		<section class="canvas" id="drawing" tabindex="-1" aria-label="Canvas">
-			<!-- A circuit built on a breadboard is shown on it, and compiled from it. -->
+			<!--
+				A circuit built on a breadboard is shown on it, and compiled from it,
+				or as the schematic drawn from it, which is only looked at.
+			-->
 			{#if app.breadboard && app.depth === 0}
-				<Breadboard bind:this={schematic} />
+				{#if app.boardView === 'schematic'}
+					<BoardSchematic bind:this={schematic} />
+				{:else}
+					<Breadboard bind:this={schematic} />
+				{/if}
+				<div class="views" role="group" aria-label="View">
+					{#each [{ view: 'board', label: 'Board' }, { view: 'schematic', label: 'Schematic' }] as const as choice, i (choice.view)}
+						<Button
+							size="sm"
+							active={app.boardView === choice.view}
+							aria-pressed={app.boardView === choice.view}
+							onclick={() => (app.boardView = choice.view)}
+							class="h-6.5 px-2 {app.boardView === choice.view ? 'z-10' : ''} {i === 0 ? 'rounded-r-none' : '-ml-px rounded-l-none'}"
+						>
+							{choice.label}
+						</Button>
+					{/each}
+				</div>
 			{:else}
 				<Schematic bind:this={schematic} />
 			{/if}
@@ -625,8 +646,18 @@
 	}
 
 	.canvas {
+		position: relative;
 		min-width: 0;
 		min-height: 0;
+	}
+
+	/* Board or schematic, over the canvas's top left corner. */
+	.views {
+		position: absolute;
+		top: 0.5rem;
+		left: 0.5rem;
+		display: flex;
+		z-index: 1;
 	}
 
 	/* Focused by the skip link only, as a place to continue tabbing from. */

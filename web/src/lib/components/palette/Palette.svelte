@@ -152,7 +152,7 @@
 		label={part.label}
 		title={tip(part)}
 		active={isArmed(app, part.kind)}
-		disabled={app.locked && part.kind !== 'probe'}
+		disabled={(app.locked && part.kind !== 'probe') || app.onDrawing}
 		onclick={() => pick(part.kind)}
 		oncontextmenu={removable(part)}
 	>
@@ -234,7 +234,7 @@
 							label={app.onBoard ? 'Jumper' : 'Wire'}
 							title={app.onBoard ? 'Draw a jumper from a hole to a hole (W)' : 'Draw a wire, or branch off a wire (W)'}
 							active={app.tool.mode === 'wire'}
-							disabled={app.locked}
+							disabled={app.locked || app.onDrawing}
 							onclick={wire}
 						>
 							{#snippet icon()}

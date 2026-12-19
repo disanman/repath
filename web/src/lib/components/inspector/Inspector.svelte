@@ -103,7 +103,9 @@
 			<ul class="m-0 flex list-none flex-col gap-1 p-0 text-3xs text-muted">
 				<li><kbd class={kbd}>/</kbd> find part</li>
 				<li><kbd class={kbd}>Ctrl</kbd>+<kbd class={kbd}>K</kbd> find part or command</li>
-				{#if app.onBoard}
+				{#if app.onDrawing}
+					<li>Click a part: select · in a run: operate</li>
+				{:else if app.onBoard}
 					<li>Drag from a hole: jumper</li>
 					<li>Drag a leg end: bend · drag a part: move</li>
 					<li>Double-click a jumper: bend</li>

@@ -579,8 +579,10 @@ its board.
 The schematic is **read-only**. A part can be selected, which selects it in the
 inspector as on the board, and the inspector edits it there; during a run a
 button is pressed and a knob turned on the schematic as on the board, and a
-net lit on hover. Nothing can be moved, wired, placed or deleted on it, and the
-palette says so while it is shown. That is the design's "a view, not an
+net lit on hover. Nothing can be moved, wired, placed or deleted on it: while
+it is shown the palette is off, the inspector has no Rotate or Delete, the
+command list leaves those edits out, and a note at its foot says to edit on
+the board. That is the design's "a view, not an
 editable drawing", and it is what keeps one source of truth: every change is
 made on the board.
 
@@ -678,8 +680,8 @@ fails is not shown: the view says it could not be drawn, and that is a bug.
    gives every net's voltage as on the board; a selection made on one view is
    the selection on the other; nothing on the schematic view edits the
    document; the switch is not in the document or in undo. A browser check
-   that opens each board example, switches to the schematic, runs it and
-   reads the lit LED, and back.
+   that opens each board example, switches to the schematic while it runs,
+   finds it drawn and the run going on, and switches back.
 3. **Open as schematic.** Copies the drawing into a new, ordinary schematic
    document, as one step that can be undone: the labels and ground symbols
    become its own parts, the board is gone. BACKLOG: stage 2 ticked, with what

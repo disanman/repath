@@ -243,17 +243,20 @@
 		{/key}
 	{/if}
 
-	<div class="flex gap-1.5">
-		<Button
-			class="flex-1"
-			disabled={app.locked || (app.onBoard && !footprintOf(instance.kind))}
-			onclick={() => app.rotateSelection()}
-			title={app.onBoard ? 'Turn a quarter turn, or swap the legs' : 'Rotate 90°; wires follow'}
-		>
-			<RotateCw /> Rotate <kbd class="font-mono text-3xs text-muted">R</kbd>
-		</Button>
-		<Button class="flex-1 text-danger" disabled={app.locked} onclick={() => app.deleteSelection()}>
-			<Trash2 /> Delete <kbd class="font-mono text-3xs text-muted">Del</kbd>
-		</Button>
-	</div>
+	<!-- The schematic drawn from a board is only looked at: a part is turned or taken away on the board. -->
+	{#if !app.onDrawing}
+		<div class="flex gap-1.5">
+			<Button
+				class="flex-1"
+				disabled={app.locked || (app.onBoard && !footprintOf(instance.kind))}
+				onclick={() => app.rotateSelection()}
+				title={app.onBoard ? 'Turn a quarter turn, or swap the legs' : 'Rotate 90°; wires follow'}
+			>
+				<RotateCw /> Rotate <kbd class="font-mono text-3xs text-muted">R</kbd>
+			</Button>
+			<Button class="flex-1 text-danger" disabled={app.locked} onclick={() => app.deleteSelection()}>
+				<Trash2 /> Delete <kbd class="font-mono text-3xs text-muted">Del</kbd>
+			</Button>
+		</div>
+	{/if}
 </div>
