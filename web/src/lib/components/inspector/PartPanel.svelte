@@ -243,8 +243,8 @@
 		{/key}
 	{/if}
 
-	<!-- The schematic drawn from a board is only looked at: a part is turned or taken away on the board. -->
-	{#if !app.onDrawing}
+	<!-- The schematic drawn from a board and the 3D board are only looked at: a part is turned or taken away on the flat board. -->
+	{#if !app.viewOnly}
 		<div class="flex gap-1.5">
 			<Button
 				class="flex-1"

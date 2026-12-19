@@ -1,7 +1,9 @@
 # The breadboard in 3D
 
-**Status: design only.** Nothing here is built. It is written for review
-before the first line of it, as [breadboard.md](breadboard.md) was.
+**Status: step 1 of the ten under "PR by PR" is done** (#134). The questions
+under "Risks, and questions for the owner" are settled with the answers
+proposed there. Written for review before the first line of it, as
+[breadboard.md](breadboard.md) was.
 
 Every claim about the code is about `main` at dd037a4 (after #130), with the
 file it comes from. Every size was measured, and "Measured" at the end says
@@ -866,6 +868,10 @@ it shows cannot be edited yet.
    example requests no 3D chunk, that a board example in 3D has a WebGL2
    context and the board's pieces, that a stubbed `getContext` gives the
    flat board, and that an idle view renders no frame.
+   *Done in #134.* The build has no dev handle, so the 3D canvas says what
+   it drew in `data-` attributes (frames, draw calls, triangles, how many
+   boards, parts, jumpers and holes), and the browser checks read those.
+   The build check is `web/scripts/check-bundle.mjs`, run in the Web job.
 2. **The real models.** Resistor with bands, LED, capacitor, push button,
    potentiometer, the battery at its real size with its leads (and
    `BATTERY_BODY` with it), the detailed Uno with its silkscreen texture,

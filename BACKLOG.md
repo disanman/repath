@@ -312,7 +312,7 @@ because each step is what makes the next one worth having:
       chips straddling the channel (each footprint from the chip's pin
       layout), the Nano, a scope probe clipped onto a hole, current dots
       along strips and jumpers, and the Uno and battery moved by hand.
-- [ ] **The breadboard in 3D** — real 3D parts under a free camera, built in that view; designed in [docs/design/breadboard-3d.md](docs/design/breadboard-3d.md), not started.
+- [ ] **The breadboard in 3D** — real 3D parts under a free camera, built in that view; designed in [docs/design/breadboard-3d.md](docs/design/breadboard-3d.md). Step 1 of 10 is done (#134): a 3D preview of a board, looked at and not built in, behind the 3D preview / Flat switch. Flat is the default.
 - [x] **Net names that join** — a net label joins every label of its name on
       its sheet (the drawing, or the inside of one placed block), and supplies
       of one name are one rail on every sheet, named after their voltage when

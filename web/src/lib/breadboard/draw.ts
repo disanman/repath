@@ -18,12 +18,16 @@ import { chipOf, type Instance, type Point, type Schematic } from '../schematic/
 import { symbolGeometry } from '../schematic/symbols';
 import { formatWithUnit } from '../units';
 import { BAND_INK, resistorBands, type BandColour } from './bands';
-import { COLUMNS, HOLES, PITCH, ROWS, STRIPS, holeOffset, stripOf, type Board, type Strip } from './board';
+import { COLUMNS, HOLES, PITCH, STRIPS, holeOffset, stripOf, type Board, type Strip } from './board';
 import { footprintOf } from './footprints';
-import { holeKey, type Breadboard, type Jumper, type JumperColour, type LegEnd, type Placement } from './lower';
+import { holeKey, type Breadboard, type Jumper, type LegEnd, type Placement } from './lower';
 import { stripKey, type BoardMistake } from './mistakes';
+import { BOARD_COLOURS, HOLE_SIZE, JUMPER_INK } from './colours';
+import { paintBoardPrint } from './print';
 import { BATTERY_BODY, BOARD_BODY, endPoint, type Table } from './table';
 import { segmentDistance, type Body } from './edit';
+
+export { BOARD_COLOURS, HOLE_SIZE, JUMPER_INK };
 
 export interface BreadboardView {
 	schematic: Schematic;
@@ -60,40 +64,6 @@ export interface LiveBoard {
 	showVoltage: boolean;
 	showLight: boolean;
 }
-
-/** The physical colours: what the board and the parts look like on a desk. */
-export const BOARD_COLOURS = {
-	plastic: '#e4e6ea',
-	edge: '#b4bac4',
-	channel: '#cdd1d8',
-	hole: '#3b4048',
-	print: '#6b717c',
-	plus: '#d0393b',
-	minus: '#2f62c8',
-	leg: '#a3a9b2',
-	/** A part's name, printed on the white board. */
-	ink: '#2c3038',
-	resistor: '#d8c39a',
-	capacitor: '#d9902f',
-	battery: '#2d3138',
-	button: '#2a2d33',
-	cap: '#5a606a',
-	trimmer: '#2f5fa8',
-	knob: '#dfe3ea'
-} as const;
-
-export const JUMPER_INK: Readonly<Record<JumperColour, string>> = {
-	red: '#d63b3b',
-	black: '#26282c',
-	blue: '#2f6fd6',
-	green: '#2f9e4f',
-	yellow: '#e2c12c',
-	orange: '#e8862a',
-	white: '#eeeeee'
-};
-
-/** Side of a drawn hole, in world units. */
-export const HOLE_SIZE = 0.36 * PITCH;
 
 /** A resistor's body, and the gap between the legs it needs to lie flat. */
 const RESISTOR = { length: 2 * PITCH, width: 0.7 * PITCH };
@@ -191,7 +161,6 @@ function partMark(view: BreadboardView, id: string): string | null {
 
 function drawBoard(painter: Painter, view: BreadboardView, board: Board): void {
 	const at = (x: number, y: number): Vec2 => ({ x: board.x + x * PITCH, y: board.y + y * PITCH });
-	const scale = painter.viewport.scale;
 	painter.rect(
 		{ ...BOARD_BODY, x: board.x + BOARD_BODY.x, y: board.y + BOARD_BODY.y },
 		{ color: BOARD_COLOURS.plastic },
@@ -201,34 +170,7 @@ function drawBoard(painter: Painter, view: BreadboardView, board: Board): void {
 	const channel = at(-0.5, 8.15);
 	painter.rect({ x: channel.x, y: channel.y, w: COLUMNS * PITCH, h: 0.7 * PITCH }, { color: BOARD_COLOURS.channel });
 
-	// The rail lines, red by each + and blue by each -, over the length of the rails.
-	const rails: Array<[number, string]> = [
-		[-0.6, BOARD_COLOURS.minus],
-		[1.55, BOARD_COLOURS.plus],
-		[15.45, BOARD_COLOURS.plus],
-		[17.6, BOARD_COLOURS.minus]
-	];
-	for (const [y, colour] of rails) painter.line(at(1.5, y), at(COLUMNS - 2.5, y), { color: colour, width: px(painter, 1.5) });
-
-	const print = { size: Math.min(7 * scale, 12), color: BOARD_COLOURS.print, baseline: 'middle' as const, minSize: 5 };
-	for (const [line, row] of [
-		[0, '-'],
-		[1, '+'],
-		[16, '+'],
-		[17, '-']
-	] as const) {
-		painter.text(row === '-' ? '−' : '+', at(0, line), { ...print, color: row === '-' ? BOARD_COLOURS.minus : BOARD_COLOURS.plus });
-	}
-	for (const row of ROWS) {
-		const line = holeOffset(`${row}1`)!.y / PITCH;
-		painter.text(row, at(-1.2, line), print);
-		painter.text(row, at(COLUMNS + 0.2, line), print);
-	}
-	for (let column = 1; column <= COLUMNS; column++) {
-		if (column !== 1 && column % 5 !== 0) continue;
-		painter.text(String(column), at(column - 1, 2.15), print);
-		painter.text(String(column), at(column - 1, 14.9), print);
-	}
+	paintBoardPrint(painter, board, 12);
 
 	// A marked strip is outlined whole: what is connected to this, or what is wrong.
 	const colours = new Map<string, string>();

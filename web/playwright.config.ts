@@ -41,7 +41,19 @@ export default defineConfig({
 		trace: { mode: 'retain-on-failure', sources: false },
 		screenshot: 'only-on-failure'
 	},
-	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } }],
+	projects: [
+		{
+			name: 'chromium',
+			use: {
+				...devices['Desktop Chrome'],
+				viewport: { width: 1440, height: 900 },
+				// The 3D board needs WebGL2, and a runner has no GPU. Headless Chromium
+				// draws it in software by itself today, and Chrome is taking that
+				// fallback away: asked for by name, an upgrade cannot remove it by surprise.
+				launchOptions: { args: ['--enable-unsafe-swiftshader'] }
+			}
+		}
+	],
 	webServer: {
 		// `vite preview` over `build/`, which is what `vite build` leaves and what
 		// is deployed. Bound to localhost only, which is vite's default.

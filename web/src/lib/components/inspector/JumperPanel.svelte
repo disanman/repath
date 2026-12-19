@@ -43,7 +43,7 @@
 			{/each}
 		</div>
 	</div>
-	<Button class="text-danger" disabled={app.locked || app.onDrawing} onclick={() => app.deleteSelection()}>
+	<Button class="text-danger" disabled={app.locked || app.viewOnly} onclick={() => app.deleteSelection()}>
 		<Trash2 /> Delete <kbd class="font-mono text-3xs text-muted">Del</kbd>
 	</Button>
 </section>

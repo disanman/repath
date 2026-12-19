@@ -424,6 +424,25 @@ function rememberedStandard(): SymbolStandard {
 	return DEFAULT_STANDARD;
 }
 
+/** How a board is drawn: in 3D, or flat from above. */
+export type BoardRender = '3d' | 'flat';
+
+const BOARD_RENDER_KEY = 'repath.board';
+
+/**
+ * The way of drawing the board chosen last time, if the browser kept it.
+ * Flat until somebody chooses 3D: a push to `main` is a deploy, and 3D is
+ * still a preview.
+ */
+function rememberedBoardRender(): BoardRender {
+	try {
+		if (localStorage.getItem(BOARD_RENDER_KEY) === '3d') return '3d';
+	} catch {
+		// No storage here; the default is fine.
+	}
+	return 'flat';
+}
+
 /** `Block 1`, `Block 2`… — the first number not already in use. */
 function nextBlockName(blocks: readonly BlockDef[]): string {
 	const taken = new Set(blocks.map((b) => b.name));
@@ -521,6 +540,14 @@ class AppState {
 	 * not saved or undone, and every circuit that arrives opens on its board.
 	 */
 	boardView = $state<'board' | 'schematic'>('board');
+	/**
+	 * How the board is drawn, in 3D or flat. The reader's choice and not the
+	 * circuit's: kept per browser, never saved with a document or put in a
+	 * link, which opens in whichever the reader's machine can show.
+	 */
+	boardRender = $state<BoardRender>(rememberedBoardRender());
+	/** Whether the 3D board is the one on screen: set by it as it comes and goes. */
+	board3d = $state(false);
 	/** The colour the next jumper is drawn in: the last one chosen, so a run of red rail jumpers is quick. */
 	jumperColour = $state<JumperColour>('red');
 	/** What the board last refused, to be said where it happened; counted, so the same words twice are said twice. */
@@ -1232,6 +1259,15 @@ class AppState {
 	/** Whether the circuit on the board is shown as its schematic, which is only looked at. */
 	get onDrawing(): boolean {
 		return this.onBoard && this.boardView === 'schematic';
+	}
+
+	/**
+	 * Whether what is on screen is only looked at: the schematic drawn from
+	 * the board, or the board in 3D, which is a preview until it can be built
+	 * in.
+	 */
+	get viewOnly(): boolean {
+		return this.onDrawing || (this.onBoard && this.board3d);
 	}
 
 	compiled = $derived(
@@ -2870,7 +2906,7 @@ class AppState {
 	}
 
 	/** Something the board refused, to be said beside it. */
-	private sayOnBoard(text: string): void {
+	sayOnBoard(text: string): void {
 		this.boardNote = { text, serial: (this.boardNote?.serial ?? 0) + 1 };
 	}
 
@@ -4995,6 +5031,20 @@ class AppState {
 		this.symbolStandard = value;
 		try {
 			localStorage.setItem(STANDARD_KEY, value);
+		} catch {
+			// Storage can be off, full or private; the choice still holds for the session.
+		}
+	}
+
+	/**
+	 * Choose how the board is drawn. Remembered, unless it is the board itself
+	 * going back to flat because 3D failed: that holds for the session only.
+	 */
+	setBoardRender(value: BoardRender, remember = true): void {
+		this.boardRender = value;
+		if (!remember) return;
+		try {
+			localStorage.setItem(BOARD_RENDER_KEY, value);
 		} catch {
 			// Storage can be off, full or private; the choice still holds for the session.
 		}

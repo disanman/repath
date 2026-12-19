@@ -105,6 +105,9 @@
 				<li><kbd class={kbd}>Ctrl</kbd>+<kbd class={kbd}>K</kbd> find part or command</li>
 				{#if app.onDrawing}
 					<li>Click a part: select · in a run: operate</li>
+				{:else if app.onBoard && app.board3d}
+					<li>Drag: move · right drag: turn · wheel: zoom</li>
+					<li><kbd class={kbd}>1</kbd> top · <kbd class={kbd}>2</kbd> angle · <kbd class={kbd}>3</kbd> low · <kbd class={kbd}>0</kbd> fit</li>
 				{:else if app.onBoard}
 					<li>Drag from a hole: jumper</li>
 					<li>Drag a leg end: bend · drag a part: move</li>

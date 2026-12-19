@@ -42,8 +42,8 @@ export interface CommandContext {
 export function buildCommands(app: App, context: CommandContext): Command[] {
 	// While a run locks the drawing, the edits are left out of the list.
 	const editing = () => !app.locked;
-	// The schematic drawn from a board is only looked at: nothing is built or taken away there.
-	const building = () => editing() && !app.onDrawing;
+	// The schematic drawn from a board, and the board in 3D, are only looked at: nothing is built or taken away there.
+	const building = () => editing() && !app.viewOnly;
 	const hasSelection = () => building() && app.selection.length > 0;
 	// What only a drawing has: a board has no copies, groups or blocks yet.
 	const drawing = () => !app.onBoard;
