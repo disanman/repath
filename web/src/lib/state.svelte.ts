@@ -137,7 +137,7 @@ import {
 	type Wire
 } from './schematic/model';
 import { elbow, rerouteMoved, routeWire, type RouteBetween } from './schematic/route';
-import { compileSchematic, railWarningsBeyond, type CompileResult } from './schematic/netlist';
+import { compileSchematic, railWarningsBeyond, withoutInitialConditions, type CompileResult } from './schematic/netlist';
 import {
 	compileBreadboard,
 	holeKey,
@@ -5693,7 +5693,15 @@ class AppState {
 						'No source drives the sweep. Set the AC drive of a voltage source to 1.'
 					);
 				}
-				this.acResult = await runFrequencySweep(compiled.netlist, this.acStart, this.acStop);
+				// A sweep and an AC bias point are not the start of a transient: `.ic` does
+				// not touch `.dc` or `.ac` in SPICE, and a capacitor pinned at its seeded
+				// voltage would be held there at every point of the sweep instead of
+				// being an open circuit.
+				this.acResult = await runFrequencySweep(
+					withoutInitialConditions(compiled.netlist),
+					this.acStart,
+					this.acStop
+				);
 				if (this.probes.length === 0) this.autoProbe();
 			} else if (this.analysis === 'dc') {
 				this.discardRun();
@@ -5705,7 +5713,11 @@ class AppState {
 				}
 				const plan = this.dcPlan;
 				if ('error' in plan) throw new Error(plan.error);
-				this.dcResult = await runDcSweep(compiled.netlist, source.name, plan.values);
+				this.dcResult = await runDcSweep(
+					withoutInitialConditions(compiled.netlist),
+					source.name,
+					plan.values
+				);
 				if (this.probes.length === 0 && this.dcCurrents.length === 0) this.autoProbe();
 			} else {
 				this.discardRun();

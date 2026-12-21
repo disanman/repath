@@ -25,7 +25,7 @@ mirror and every wire stays on the pin it was on. Where the reflection would
 rewire something — a transistor's collector and emitter trading nets, a diode's
 ends swapping — the flip is undone with a notice rather than kept. A resistor, a
 capacitor, an inductor, a fuse or a lamp has the same metal at both ends and
-flips freely, and so does any selection taken as one figure with its wires.
+flips freely — unless it starts with a state, which has a sign — and so does any selection taken as one figure with its wires.
 Displays do not flip: their digits would read backwards.
 
 Saved files and links carry the flip, in format v4; an older build refuses a file
@@ -34,6 +34,24 @@ one part that cannot be flipped on its own yet; that limitation is in
 `BACKLOG.md`.
 
 [#113](https://github.com/repath-sim/repath/pull/113)
+
+---
+
+## 21 December 2026 — A capacitor that can start charged
+
+**A capacitor has an initial voltage, and an inductor an initial current.** Set
+either in the inspector and the run starts with that part in that state, as
+though it had been charged on the bench. Zero, the default, leaves the start to
+the operating point, which is what every circuit got before.
+
+It is the difference between a drawing and a circuit for anything with a still
+answer and a moving one. A symmetric astable answers the DC solve with both
+transistors conducting and sits there for ever, because the parts on screen are
+exactly equal; seed one capacitor at a volt and the same drawing runs. Measured
+on the astable in the circuits lab: 210 Hz in the browser, against 211 Hz from
+the same netlist run headless and 212 Hz from ngspice.
+
+[#112](https://github.com/repath-sim/repath/pull/112)
 
 ---
 
