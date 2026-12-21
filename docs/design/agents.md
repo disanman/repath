@@ -39,7 +39,7 @@ Checked by bundling each module for Node and running it.
 
 | Module | State |
 |---|---|
-| `format.ts`, `share.ts`, `units.ts`, `measure.ts`, `search.ts`, `spice.ts` | Pure. `share.ts` needs `CompressionStream`, which Node 20 has |
+| `format.ts`, `share.ts`, `units.ts`, `measure.ts`, `search.ts`, `spice.ts` | Pure. `share.ts` needs `CompressionStream` with `deflate-raw`: Node 20.12 or later. The package asks for 22, which CI runs |
 | `schematic/model`, `nets`, `netlist`, `blocks`, `culprits`, `led`, `flow` | Pure |
 | `breadboard/board`, `footprints`, `lower`, `stored`, `mistakes`, `table`, `schematic` | Pure |
 | `engine.ts` | Runs once the wasm is given as bytes (`initSync`), as the tests do |
@@ -146,7 +146,10 @@ schematic from a breadboard (`breadboard/schematic.ts`): it already takes a
 connectivity and lays the parts out in rows of signal flow, with ground symbols
 and labels. It is opened up to take any connectivity. A net the agent named
 carries its name as a label, so the name is in the file, and is there when it is
-read back or opened in the app. A net it did not name is just wire.
+read back or opened in the app. A net it did not name is just wire. The layout
+today swaps a name longer than the seven characters a label can print for a
+made-up one; a name the agent chose is kept whole instead, and only its print is
+cut, as the app cuts any long label.
 
 **On a breadboard, three levels, mixed freely:**
 
@@ -284,6 +287,12 @@ person saving from the app, nothing is written and the error gives the current
 revision and says to read again. Writes go to a temporary file which is then
 renamed, so nobody ever reads half of one.
 
+Calls that write the same file wait for each other, and the revision is read
+again just before the rename. That covers every agent on this server. It does
+not cover a save by another program in the instant between that read and the
+rename: a file has no conditional write, and the app would not honour a lock.
+The window is well under a millisecond, and is accepted.
+
 Rejected: documents in memory with a save tool. It loses work when the client
 restarts the server, and invents a second place where the truth can be.
 
@@ -330,9 +339,11 @@ them; if a piece itself hangs, the main thread ends the worker. Cancelling a
 request ends its run.
 
 **Deterministic.** The same description gives the same file. The same file gives
-the same measurements: the engine has no randomness but the tolerance sample,
-which is a seed in the document. Only the time a run took varies, and it is not
-in the answer.
+the same measurements, for a run that gets to its end: the engine has no
+randomness but the tolerance sample, which is a seed in the document. The time a
+run took varies and is not in the answer. A run stopped by the clock is the
+exception: how far it got depends on the machine, so its numbers do too, and it
+is marked as partial.
 
 ## Security
 
