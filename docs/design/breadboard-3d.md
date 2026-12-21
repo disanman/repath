@@ -1,6 +1,6 @@
 # The breadboard in 3D
 
-**Status: steps 1 to 3 of the ten under "PR by PR" are done** (#134, #135, #136). The questions
+**Status: steps 1 to 4 of the ten under "PR by PR" are done** (#134, #135, #136, and the run). The questions
 under "Risks, and questions for the owner" are settled with the answers
 proposed there. Written for review before the first line of it, as
 [breadboard.md](breadboard.md) was.
@@ -905,6 +905,16 @@ it shows cannot be edited yet.
    *Checked by:* the piece tests for a given `LiveBoard`; the browser check
    that runs each board example in 3D and finds its LED lit, by value and by
    the relative pixel check.
+   *Done in the run's pull request.* `three/live.ts` turns a `LiveBoard` into
+   what changes: tinted holes, lenses with an emissive colour, glows, a crack,
+   a lowered cap. `liveboard.svelte.ts` reads that run once a frame for both
+   views, and `lightLevel` (`schematic/led.ts`) is the one floor under which a
+   light is not shown. The stage applies the look to what it has drawn, with
+   no board made again; a frame is drawn only for a new instant. During a run
+   `three/look.ts` operates: a press holds a push button, a drag or the wheel
+   turns a pot, and the camera leaves those presses alone. Undo is refused
+   during a run, as on the flat board. The canvas says which lights are lit in
+   `data-lit`, and a check reads a pixel through `data-probe`.
 5. **Previews as data, and the pick through the source.** `BoardPreview`
    out of the two tools; the flat view draws it. `BoardSource.pick`, which
    the flat view leaves to `pickAt`. No visible change, nothing 3D.

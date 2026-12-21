@@ -9,7 +9,8 @@
 	 *
 	 * A preview for now: it is looked at, not built in. The camera is moved by
 	 * the mouse and the wheel. A hole under the pointer lights its net and says
-	 * what it is, and a click picks a part or a jumper for the inspector.
+	 * what it is, and a click picks a part or a jumper for the inspector. A run
+	 * is shown on it, and its push buttons and pots are worked with the pointer.
 	 */
 	import { untrack } from 'svelte';
 	import type { Vec2 } from '$lib/canvas';
@@ -17,8 +18,10 @@
 	import { partBody } from '$lib/breadboard/draw';
 	import { socketPrint } from '$lib/breadboard/footprints';
 	import type { Hovered } from '$lib/breadboard/hover';
+	import { BoardRun } from '$lib/breadboard/liveboard.svelte';
 	import { layTable } from '$lib/breadboard/table';
 	import { OrbitRig, mixPose, planeHit, unitAt, type Pose, type Preset } from '$lib/breadboard/three/camera';
+	import { liveLook, liveTriangles } from '$lib/breadboard/three/live';
 	import { createLookTool } from '$lib/breadboard/three/look';
 	import { bodyFrame, markScene, netFrames, netHoles } from '$lib/breadboard/three/marks';
 	import { pickRay, reachAt } from '$lib/breadboard/three/pick';
@@ -31,6 +34,7 @@
 	import { netLabel } from '$lib/schematic/nets';
 	import { typingTarget } from '$lib/shortcuts';
 	import { app } from '$lib/state.svelte';
+	import { formatWithUnit } from '$lib/units';
 
 	/** Called when the context is lost and does not come back: the page shows the flat board. */
 	let { onLost }: { onLost: () => void } = $props();
@@ -90,6 +94,14 @@
 
 	/** The hole under the pointer, and what the readout beside it says: as on the flat board. */
 	let hovered = $state<Hovered | null>(null);
+	/** The hovered net's voltage at the instant shown, while there is a run. */
+	let hoverVolts = $state<string | null>(null);
+	/** The run at the playhead, read once a frame: the flat board reads the same. */
+	const run = new BoardRun();
+	/** Triangles the run adds to a frame: its glows, and a burnt LED's crack. */
+	let liveExtra = $state(0);
+	/** Counts the contexts that came back, so a paused run is drawn on the scene made again. */
+	let restores = $state(0);
 	const readout = $derived.by(() => {
 		if (!hovered || !compiled) return null;
 		const holder = app.schematic.instances.find((i) => i.id === hovered!.on);
@@ -114,7 +126,12 @@
 		},
 		select: (ids) => {
 			if (ids.length !== app.selection.length || ids.some((id, i) => id !== app.selection[i])) app.selection = ids;
-		}
+		},
+		operating: () => app.locked,
+		part: (id) => app.schematic.instances.find((i) => i.id === id),
+		press: (id) => app.pressButton(id),
+		release: () => app.releaseButton(),
+		turn: (id, key, value, first) => app.turn(id, key, value, first)
 	});
 
 	// Another circuit, by undo or anything else, has other nets: the hovered one is of the old.
@@ -123,6 +140,7 @@
 		untrack(() => look.leave());
 	});
 	$effect(() => () => {
+		look.up();
 		if (app.hoverNet !== null) app.hoverNet = null;
 	});
 
@@ -202,6 +220,9 @@
 			element.dataset.calls = String(info.calls);
 			element.dataset.triangles = String(info.triangles);
 			element.dataset.textures = String(info.textures);
+			// For a check that a lens is lit: the colour at a point it names, read while the frame is still there.
+			const probe = element.dataset.probe?.split(' ').map(Number);
+			if (probe?.length === 2) element.dataset.pixel = created.pixel(probe[0], probe[1]).join(' ');
 		};
 		stage = created;
 		app.board3d = true;
@@ -232,6 +253,8 @@
 			clearTimeout(waiting);
 			const now = untrack(() => drawn);
 			if (now) created.setScene(now);
+			// The new scene has no run on it: the run effect puts it back.
+			restores += 1;
 			show();
 		};
 		element.addEventListener('webglcontextlost', lost);
@@ -268,8 +291,59 @@
 		if (!active || !canvas || !shown) return;
 		active.setMarks(marks.pieces, marks.holes);
 		const marked = marks.pieces.reduce((sum, piece) => sum + pieceTriangles(piece), 0);
-		canvas.dataset.budget = String(sceneTriangles(shown) + marked);
+		canvas.dataset.budget = String(sceneTriangles(shown) + marked + liveExtra);
 		canvas.dataset.marks = String(marks.pieces.length);
+	});
+
+	// The run, on what is drawn. After the effect that draws the board, so a
+	// board made again has its run on it in the same frame.
+	$effect(() => {
+		const active = stage;
+		const shown = drawn;
+		const element = canvas;
+		void restores;
+		if (!active || !element || !shown) return;
+		const none = () => {
+			active.setLive(null);
+			delete element.dataset.lit;
+			if (liveExtra !== 0) liveExtra = 0;
+			if (hoverVolts !== null) hoverVolts = null;
+		};
+		if (!app.live) {
+			untrack(none);
+			return;
+		}
+		let frame = 0;
+		// What was last shown: a frame is drawn for a new instant, not for every tick of a paused run.
+		let last = '';
+		run.reset();
+		const step = () => {
+			const live = run.sample();
+			const board = app.compiledBreadboard;
+			if (live && board && app.breadboard) {
+				const source = { schematic: app.schematic, breadboard: app.breadboard, scene: shown, holeNet: board.holeNet };
+				const now = liveLook(source, live);
+				// What is shown, not the instant: a stopped run seeks to a time, and the next sample of it settles to other values.
+				const key = [live.time, [...now.lit], [...now.holes.values()].join(',')].join('|') + [...live.pressed];
+				if (key !== last) {
+					last = key;
+					active.setLive(now);
+					element.dataset.lit = [...now.lit].map(([name, lit]) => `${name}=${lit.toFixed(2)}`).join(' ');
+					const extra = liveTriangles(now);
+					if (extra !== liveExtra) liveExtra = extra;
+				}
+				const net = hovered?.net ?? null;
+				const volts = net === null ? undefined : live.netVoltage.get(net);
+				const text = volts === undefined || live.floating.has(net!) ? null : formatWithUnit(volts, 'V');
+				if (text !== hoverVolts) hoverVolts = text;
+			} else if (last !== '') {
+				last = '';
+				none();
+			}
+			frame = requestAnimationFrame(step);
+		};
+		untrack(step);
+		return () => cancelAnimationFrame(frame);
 	});
 
 	// A board arrives whole, so it is framed, as the flat board fits one.
@@ -296,6 +370,8 @@
 
 	type Drag = { id: number; mode: 'pan' | 'orbit'; button: number; last: Vec2; started: boolean };
 	let drag: Drag | null = null;
+	/** The pointer that holds a control of a running circuit: a push button, a pot. */
+	let holding: number | null = null;
 
 	function at(event: PointerEvent | WheelEvent): Vec2 {
 		const box = canvas!.getBoundingClientRect();
@@ -303,7 +379,14 @@
 	}
 
 	function onPointerDown(event: PointerEvent) {
-		if (drag || !canvas) return;
+		if (drag || holding !== null || !canvas) return;
+		// During a run a press on a push button or a pot works it, and the camera stays.
+		if (event.button === 0 && !event.ctrlKey && look.down(at(event))) {
+			settle();
+			holding = event.pointerId;
+			canvas.setPointerCapture(event.pointerId);
+			return;
+		}
 		// The right button, or Ctrl with the left as a trackpad makes one, turns
 		// the camera. Everything else moves it over the table.
 		const orbit = event.button === 2 || (event.button === 0 && event.ctrlKey);
@@ -315,6 +398,10 @@
 	}
 
 	function onPointerMove(event: PointerEvent) {
+		if (holding !== null) {
+			if (event.pointerId === holding) look.drag(at(event), event.shiftKey);
+			return;
+		}
 		if (!drag) {
 			// A finger has nothing under it until it presses.
 			if (event.pointerType !== 'touch') look.move((pointer = at(event)));
@@ -338,6 +425,12 @@
 	}
 
 	function onPointerUp(event: PointerEvent) {
+		if (holding !== null) {
+			if (event.pointerId !== holding) return;
+			holding = null;
+			look.up();
+			return;
+		}
 		if (!drag || event.pointerId !== drag.id) return;
 		// A press that did not move is a click: it picks what is under it.
 		const click = !drag.started && drag.mode === 'pan' && drag.button === 0 && event.type === 'pointerup';
@@ -351,6 +444,11 @@
 		if (!element) return;
 		const onWheel = (event: WheelEvent) => {
 			event.preventDefault();
+			// A pot of a running circuit under the pointer turns, a notch a step.
+			if (!event.ctrlKey && look.wheel(at(event), event.deltaY, event.shiftKey)) {
+				settle();
+				return;
+			}
 			settle();
 			if (event.shiftKey && !event.ctrlKey) {
 				// Sideways, by what the wheel's travel covers on the table at this distance.
@@ -429,6 +527,7 @@
 		<div class="readout" data-testid="hole-readout" style="left: {readout.x + 14}px; top: {readout.y + 14}px">
 			<strong>{readout.title}</strong>
 			<span>{readout.net}</span>
+			{#if hoverVolts}<span class="volts">{hoverVolts}</span>{/if}
 		</div>
 	{/if}
 </div>
@@ -471,5 +570,9 @@
 	.readout strong {
 		color: var(--text);
 		font-weight: 600;
+	}
+
+	.readout .volts {
+		color: var(--text);
 	}
 </style>

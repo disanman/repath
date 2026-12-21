@@ -7,10 +7,9 @@
  */
 
 import type { Rect, Vec2 } from '../../../canvas/geometry';
-import { ledInk } from '../../../schematic/led';
 import { chipOf, type Instance, type Point } from '../../../schematic/model';
 import { PITCH } from '../../board';
-import { BOARD_COLOURS, HOLE_SIZE } from '../../colours';
+import { BOARD_COLOURS, HOLE_SIZE, lensInk } from '../../colours';
 import { socketsOf } from '../../footprints';
 import { holeKey } from '../../lower';
 import { socketOffset } from '../../table';
@@ -192,7 +191,7 @@ export function holderPieces(instance: Instance, at: Point): Piece[] {
 	}
 	for (const light of shape.lights) {
 		pieces.push({
-			...slab(at.x + light.x - LIGHT.w / 2, at.y + light.y - LIGHT.d / 2, LIGHT.w, LIGHT.d, PCB_TOP, PCB_TOP + LIGHT.height, ledInk(light.colour)),
+			...slab(at.x + light.x - LIGHT.w / 2, at.y + light.y - LIGHT.d / 2, LIGHT.w, LIGHT.d, PCB_TOP, PCB_TOP + LIGHT.height, lensInk(light.colour)),
 			material: 'lens',
 			role: 'lens',
 			light: light.name

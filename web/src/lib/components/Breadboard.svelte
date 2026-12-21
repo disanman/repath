@@ -15,15 +15,12 @@
 	import { jumperPath, onBoard, segmentDistance } from '$lib/breadboard/edit';
 	import { socketPrint } from '$lib/breadboard/footprints';
 	import type { Hovered } from '$lib/breadboard/hover';
+	import { BoardRun } from '$lib/breadboard/liveboard.svelte';
 	import { endPoint, layTable } from '$lib/breadboard/table';
 	import { createBoardPlaceTool, createBoardTool, type BoardSource } from '$lib/breadboard/tools';
 	import { drawnText } from '$lib/schematic/appearance';
-	import { isActuatedAt, isClosedAt } from '$lib/schematic/contacts';
 	import { readTheme, setCurrentTheme, type Theme } from '$lib/schematic/draw';
-	import { prepareFlow, rescale, sampleFlow, sampleIndexAt } from '$lib/schematic/flow';
-	import { burnoutsById } from '$lib/schematic/led';
-	import { logicFamily } from '$lib/schematic/logic';
-	import { SINGLE_CONTACTS, type Point } from '$lib/schematic/model';
+	import type { Point } from '$lib/schematic/model';
 	import { netLabel } from '$lib/schematic/nets';
 	import { app } from '$lib/state.svelte';
 	import { formatWithUnit } from '$lib/units';
@@ -83,7 +80,6 @@
 	const table = $derived(app.breadboard ? layTable(app.schematic, app.breadboard) : null);
 	const faultNets = $derived(new Set(app.failure?.nets ?? []));
 	const faultParts = $derived(new Set(app.failure?.parts ?? []));
-	const burnoutMap = $derived(burnoutsById(app.burnouts));
 	const selection = $derived(new Set(app.selection));
 
 	function view(): BreadboardView | null {
@@ -316,21 +312,8 @@
 		return () => (alive = false);
 	});
 
-	/** Planned once per run, as on the schematic; the samples are read per frame. */
-	const flowContext = $derived.by(() => {
-		void app.acquiring;
-		const board = compiled;
-		const family = logicFamily(app.logicFamily);
-		return untrack(() => {
-			const run = app.result;
-			if (!run || !board) return null;
-			const { connectivity, names, portFlow } = board.compiled;
-			return prepareFlow(board.lowered.schematic, connectivity, names, run, family, portFlow);
-		});
-	});
-
-	/** The floating nets for one set of closed contacts, kept until either changes. */
-	let floating: { compiled: unknown; closed: string; nets: Set<number> } | null = null;
+	/** The run at the playhead, read once a frame: the 3D board reads the same. */
+	const run = new BoardRun();
 
 	$effect(() => {
 		const active = editor;
@@ -346,46 +329,16 @@
 			return;
 		}
 		let frame = 0;
-		let lastPlayback: number | null = null;
+		run.reset();
 		const step = () => {
-			const context = flowContext;
-			const run = app.result;
-			const board = compiled;
-			if (context && run && board && app.analysis === 'transient') {
-				const time = app.playbackTime;
-				const index = sampleIndexAt(run.time, time);
-				const since = lastPlayback === null || lastPlayback > time ? index : sampleIndexAt(run.time, lastPlayback);
-				rescale(context, run, sampleIndexAt(run.time, time - app.stopTime), index);
-				const sampled = sampleFlow(context, run, index, since);
-				const closed = new Set<string>();
-				const pressed = new Set<string>();
-				for (const instance of app.schematic.instances) {
-					const flips = app.operationsOf(instance.id);
-					if (SINGLE_CONTACTS.has(instance.kind) && isClosedAt(instance, time, flips)) closed.add(instance.id);
-					if (instance.kind === 'pushbutton' && isActuatedAt(instance, time, flips)) pressed.add(instance.id);
-				}
-				const key = [...closed].sort().join(',');
-				if (floating?.compiled !== board.compiled || floating.closed !== key) {
-					floating = { compiled: board.compiled, closed: key, nets: board.compiled.floatingAt(closed) };
-				}
-				live = {
-					netVoltage: sampled.netVoltage,
-					voltageRange: context.voltageRange,
-					floating: new Set([...floating.nets, ...sampled.netUndriven]),
-					instanceCurrent: sampled.instanceCurrent,
-					segmentCurrent: sampled.segmentCurrent,
-					burnouts: burnoutMap,
-					time,
-					pressed,
-					showVoltage: app.showVoltage,
-					showLight: app.showLight
-				};
+			const sampled = run.sample();
+			if (sampled) {
+				live = sampled;
 				const net = hovered?.net ?? null;
 				const volts = net === null ? undefined : sampled.netVoltage.get(net);
-				const text = volts === undefined || live.floating.has(net!) ? null : formatWithUnit(volts, 'V');
+				const text = volts === undefined || sampled.floating.has(net!) ? null : formatWithUnit(volts, 'V');
 				if (text !== hoverVolts) hoverVolts = text;
 				active.invalidate('dynamic');
-				lastPlayback = time;
 			} else {
 				if (hoverVolts !== null) hoverVolts = null;
 				if (live) {

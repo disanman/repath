@@ -7,6 +7,7 @@
  */
 
 import { PITCH } from './board';
+import { ledColour } from '../schematic/led';
 import type { JumperColour } from './lower';
 
 /** The physical colours: what the board and the parts look like on a desk. */
@@ -51,6 +52,20 @@ export const JUMPER_INK: Readonly<Record<JumperColour, string>> = {
 	orange: '#e8862a',
 	white: '#eeeeee'
 };
+
+/**
+ * An LED's lens as a solid thing with no current through it: its colour,
+ * deep, as tinted plastic is. Darker than the light it gives, so a lit lens
+ * is seen to be lit.
+ */
+export function lensInk(value: unknown): string {
+	const part = (channel: number) =>
+		Math.round(channel * 0.55)
+			.toString(16)
+			.padStart(2, '0');
+	const [r, g, b] = ledColour(value).rgb;
+	return `#${part(r)}${part(g)}${part(b)}`;
+}
 
 /** Side of a drawn hole, in world units. */
 export const HOLE_SIZE = 0.36 * PITCH;
