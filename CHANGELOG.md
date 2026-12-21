@@ -11,6 +11,16 @@ early entries point at those instead.
 
 ---
 
+## 19 December 2026 — Hover and select in the 3D preview
+
+**The 3D preview answers the pointer.** A hole under the pointer says its
+name and what is connected to it, and every strip on its net is framed. A
+click selects a part or a jumper, and the inspector shows it. A drag still
+moves the camera.
+([#136](https://github.com/repath-sim/repath/pull/136))
+
+---
+
 ## 19 December 2026 — Real parts in the 3D preview
 
 **The 3D preview shows the parts as they are.** A resistor has its colour

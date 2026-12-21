@@ -1,6 +1,6 @@
 # The breadboard in 3D
 
-**Status: steps 1 and 2 of the ten under "PR by PR" are done** (#134, #135). The questions
+**Status: steps 1 to 3 of the ten under "PR by PR" are done** (#134, #135, #136). The questions
 under "Risks, and questions for the owner" are settled with the answers
 proposed there. Written for review before the first line of it, as
 [breadboard.md](breadboard.md) was.
@@ -890,6 +890,15 @@ it shows cannot be edited yet.
    jumper for the inspector; strip and part frames for the selection.
    *Checked by:* the picking round trip in Node; a browser check that a
    hover at a hole's projected point shows that hole's name.
+   *Done in #136.* `three/pick.ts`, `three/look.ts` for the tool and
+   `three/marks.ts` for the frames. Ends come before bodies with no test of
+   what hides them, as in `pickAt`. A hole is hovered where it is seen: a
+   body or a wire in front of it names none. The frames are thin bars
+   0.4 mm high, instanced, and a marked net's holes change colour in place:
+   the board is not made again for a hover. A selection makes it again, to
+   tint the part or thicken the jumper. The canvas gives its camera's pose
+   in `data-pose`, so a browser check finds a hole on the screen with a
+   projection of its own.
 4. **The run.** Hole tints, LED emissive and glow, the burnt LED, the Uno's
    lights, the pressed cap, the pot's shaft; pressing a button and turning a
    pot during a run. Per-frame updates without a rebuild.
