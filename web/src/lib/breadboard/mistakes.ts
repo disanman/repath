@@ -36,6 +36,12 @@ export interface BoardMistake {
 	replaces?: string;
 }
 
+/** The compile's warnings, less those a mistake on the board says better. */
+export function unreplaced(warnings: string[], mistakes: readonly BoardMistake[]): string[] {
+	const replaced = new Set(mistakes.flatMap((m) => (m.replaces ? [m.replaces] : [])));
+	return replaced.size === 0 ? warnings : warnings.filter((warning) => !replaced.has(warning));
+}
+
 /**
  * A strip is only unique on its board, so it is known by both: `bb1:12 a-e`,
  * `bb1:top +`. A socket of the Uno is a strip of one: `u1:D13`.

@@ -61,6 +61,9 @@ cargo clippy --workspace -- -D warnings
 cd web
 npm run check     # svelte-check, zero errors expected
 npm run build
+
+cd ../cli
+npm ci && npm run check && npm run build
 ```
 
 With the `tests/` mount there is also the suite, and CI runs it on every push:
@@ -69,6 +72,7 @@ With the `tests/` mount there is also the suite, and CI runs it on every push:
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cd web && npm test          # the editor, the canvas, the netlist, and the engine through wasm
+cd cli && npm test          # the command line
 ```
 
 And the browser checks, in `tests/e2e`: the built site served by `vite preview`
@@ -100,9 +104,10 @@ web/src/lib/canvas       a 2D editor engine that knows nothing about circuits
 web/src/lib/schematic    the circuit half: symbols, netlist, routing, tools
 web/src/lib/state.svelte.ts  editor state; the connection-preserving rules live here
 web/src/routes           the SvelteKit shell
+cli/src                  repath without a browser, over web/src/lib
 ```
 
-Two boundaries are worth preserving:
+Three boundaries are worth preserving:
 
 - **`repath-core` has no idea the web exists.** It is a normal crate you can
   depend on from anything. Keep browser concerns in `repath-wasm`.
@@ -110,6 +115,10 @@ Two boundaries are worth preserving:
   snapping and tools are general. That is what makes them testable without a
   browser: the whole web suite runs in Node, in well under a minute, with no
   page to load.
+- **`cli` holds no rule of its own.** What a part is, what is joined and what is
+  wrong come from `web/src/lib`, from modules with no runes and no DOM. A rule it
+  needs that sits in `state.svelte.ts` is moved out, not copied. Nothing in `web`
+  imports from `cli`.
 
 ## A note on the editor
 

@@ -11,6 +11,23 @@ early entries point at those instead.
 
 ---
 
+## 21 December 2026 — repath from the command line
+
+**A circuit can be checked and run without the browser.** `repath check` lists
+what is wrong with a file, and `repath run` simulates it and prints levels,
+averages, currents and frequencies, or the corner of a filter. It reads the
+files the app saves. For now it is run from a checkout: see the README.
+
+**A circuit can be written as text.** `repath build` takes a description of the
+parts and what each pin is on, and makes a file the app opens, drawn and
+labelled.
+
+**A label that names a wire is not a mistake.** One label on a wire between two
+parts says what the net is called, and no longer warns that it joins nothing.
+([#PR](https://github.com/repath-sim/repath/pull/PR))
+
+---
+
 ## 19 December 2026 — Hover and select in the 3D preview
 
 **The 3D preview answers the pointer.** A hole under the pointer says its

@@ -1,0 +1,570 @@
+/**
+ * Circuits as text in the app's own format, made from descriptions and read
+ * back as them.
+ *
+ * Every function here takes text or a description and gives text or a
+ * description. Nothing is remembered between calls.
+ */
+
+import { compileBreadboard } from '$lib/breadboard/lower';
+import { findMistakes, unreplaced } from '$lib/breadboard/mistakes';
+import { arrangeSchematic, generatedMismatch } from '$lib/breadboard/schematic';
+import { parseDocument, serializeDocument, toDocument, type CircuitSettings, type RepathDocument } from '$lib/format';
+import { openCircuit, readSettings, type OpenedCircuit, type RunSettings } from '$lib/open';
+import { LOGIC_FAMILIES } from '$lib/schematic/logic';
+import { chipOf, netNameOf, type Instance, type Schematic } from '$lib/schematic/model';
+import { compileSchematic, type CompileResult } from '$lib/schematic/netlist';
+import { pinKey, probePin, tidiedWires } from '$lib/schematic/nets';
+import {
+	isSymbol,
+	presetOf,
+	readParam,
+	readQuantity,
+	resolveType,
+	settable,
+	startingParams,
+	writeParam,
+	writeQuantity,
+	type Params
+} from './catalog';
+import { choices, refuse, Refusal, type Fault } from './faults';
+import type { Description, Patch, RunSpec } from './language';
+import { GROUND, nameFault, partId, unnamed, wire, type PartIntent, type Wired } from './wiring';
+
+/** More parts than anyone draws, and few enough to lay out and check at once. */
+export const PART_LIMIT = 500;
+
+/** Something to look at in a circuit that was nevertheless written. */
+export interface Check {
+	/** An error keeps the circuit from running. */
+	level: 'error' | 'warning';
+	message: string;
+}
+
+export interface Net {
+	/** `GND`, its name, or one of its pins where it has none. */
+	name: string;
+	named: boolean;
+	pins: string[];
+	/** Its indices in the compiled circuit. 0 V can be several. */
+	indices: number[];
+}
+
+/** A circuit as it was read, compiled and ready to be asked about. */
+export interface Circuit {
+	document: RepathDocument;
+	opened: OpenedCircuit;
+	settings: RunSettings;
+	compiled: CompileResult;
+	/** The parts, without the symbols a drawing adds. */
+	parts: Instance[];
+	nets: Net[];
+	checks: Check[];
+}
+
+/** Read a document's text. Throws a `Refusal` when it is not a circuit this can open. */
+export function readCircuit(text: string): Circuit {
+	let document: RepathDocument;
+	let opened: OpenedCircuit;
+	let serial = 0;
+	try {
+		document = parseDocument(text);
+		opened = openCircuit(document, () => `r${++serial}`);
+	} catch (cause) {
+		return refuse({ code: 'unreadable', message: (cause as Error).message });
+	}
+	const settings = readSettings(document.settings);
+	const kelvin = settings.temperature + 273.15;
+	const { schematic, breadboard } = opened;
+	const board = breadboard && compileBreadboard(schematic, breadboard, kelvin, settings.sample, settings.logicFamily);
+	const compiled = board?.compiled ?? compileSchematic(schematic, kelvin, settings.sample, settings.logicFamily);
+	const mistakes = board && breadboard ? findMistakes(schematic, breadboard, board) : [];
+
+	const parts = schematic.instances.filter((instance) => !isSymbol(instance.kind));
+	const twice = parts.find((part, i) => parts.findIndex((other) => other.name === part.name) !== i);
+	if (twice) {
+		refuse({ code: 'duplicate_name', message: `Two parts are called ${twice.name}. Rename one in the app.` });
+	}
+	return {
+		document,
+		opened,
+		settings,
+		compiled,
+		parts,
+		nets: readNets(compiled, schematic, parts),
+		checks: [
+			...compiled.errors.map((message): Check => ({ level: 'error', message })),
+			...mistakes.map(({ message }): Check => ({ level: 'warning', message })),
+			...unreplaced(compiled.warnings, mistakes).map((message): Check => ({ level: 'warning', message }))
+		]
+	};
+}
+
+/** The nets by the names a description gives them. */
+function readNets(compiled: CompileResult, schematic: Schematic, parts: readonly Instance[]): Net[] {
+	const own = new Map(parts.map((part) => [part.id, part]));
+	const symbols = new Set(schematic.instances.map((instance) => instance.id));
+	const nets: Net[] = [];
+	let ground: Net | null = null;
+	for (const net of compiled.connectivity.nets) {
+		const pins = net.pins.filter((ref) => own.has(ref.instance.id));
+		if (pins.length === 0) continue;
+		const written = pins.map((ref) => `${ref.instance.name}.${ref.pin.name}`);
+		if (net.isGround) {
+			if (ground) {
+				ground.pins.push(...written);
+				ground.indices.push(net.index);
+			} else nets.push((ground = { name: GROUND, named: true, pins: written, indices: [net.index] }));
+			continue;
+		}
+		const given = net.pins
+			.filter((ref) => symbols.has(ref.instance.id))
+			.map((ref) => netNameOf(ref.instance))
+			.find((name): name is string => name !== null && usable(name, parts));
+		// Where nobody named it, a pin of the Uno says more than one of a resistor.
+		const board = pins.findIndex((ref) => chipOf(ref.instance.kind)?.board);
+		nets.push({
+			name: given ?? written[Math.max(board, 0)],
+			named: given !== undefined,
+			pins: written,
+			indices: [net.index]
+		});
+	}
+	return nets;
+}
+
+/** Whether a name on a drawing can be said in a description, and not be taken for a part. */
+const usable = (name: string, parts: readonly Instance[]) =>
+	nameFault(name, '', 'net') === null && !parts.some((part) => part.name === name);
+
+/** The net a name or a pin means. */
+export const netCalled = (nets: readonly Net[], text: string): Net | undefined =>
+	nets.find((net) => net.name === text) ??
+	(text.toUpperCase() === GROUND ? nets.find((net) => net.name === GROUND) : undefined) ??
+	nets.find((net) => net.pins.includes(text));
+
+// -- out --------------------------------------------------------------------
+
+/** A circuit in the words it could have been written in. */
+export function describe(circuit: Circuit): Description {
+	const { document, opened, parts, nets, settings } = circuit;
+	const on = new Map<string, string>();
+	for (const net of nets) {
+		if (!net.named && net.pins.length < 2) continue;
+		for (const pin of net.pins) if (pin !== net.name) on.set(pin, net.name);
+	}
+	const described: Description['parts'] = {};
+	for (const part of parts) {
+		const params = describeParams(part);
+		const pins: Record<string, string> = {};
+		for (const [pin, net] of on) {
+			if (pin.startsWith(`${part.name}.`)) pins[pin.slice(part.name.length + 1)] = net;
+		}
+		described[part.name] = {
+			type: part.kind,
+			...(Object.keys(params).length > 0 ? { params } : {}),
+			...(Object.keys(pins).length > 0 ? { pins } : {})
+		};
+	}
+	const probes = probesOf(circuit).map(({ net }) => net);
+	return {
+		view: opened.breadboard ? 'breadboard' : 'schematic',
+		parts: described,
+		...(probes.length > 0 ? { probes } : {}),
+		run: describeRun(opened.stopTime, settings, document.settings)
+	};
+}
+
+/** What was chosen, and always the first parameter, which is what the part is known by. */
+function describeParams(part: Instance): Params {
+	const base = startingParams(part.kind, part.params);
+	const out: Params = {};
+	settable(part.kind).forEach((param, index) => {
+		const value = part.params[param.key];
+		if (value === undefined || value === '' || (index > 0 && value === base[param.key])) return;
+		out[param.key] = writeParam(part.kind, param, value);
+	});
+	return out;
+}
+
+function describeRun(stopTime: number, settings: RunSettings, given: CircuitSettings): RunSpec {
+	const base = readSettings();
+	const out: RunSpec = { stop: writeQuantity(stopTime, 's') };
+	if (settings.analysis === 'frequency') out.analysis = 'ac';
+	if (given.acStart !== undefined && settings.acStart !== base.acStart) out.ac_start = writeQuantity(settings.acStart, 'Hz');
+	if (given.acStop !== undefined && settings.acStop !== base.acStop) out.ac_stop = writeQuantity(settings.acStop, 'Hz');
+	if (settings.temperature !== base.temperature) out.temperature = settings.temperature;
+	if (settings.logicFamily !== base.logicFamily) out.logic_family = settings.logicFamily;
+	if (settings.sample !== base.sample) out.sample = settings.sample;
+	return out;
+}
+
+/** What is watched: the nets, each once, and the pin each is watched at. */
+function probesOf({ opened, compiled, nets }: Circuit): Array<{ net: string; pin: string }> {
+	const { netOfPin, netOfPoint } = compiled.connectivity;
+	const placed = opened.schematic.instances.filter((i) => i.kind === 'probe').map((i) => probePin(i.id, 'p'));
+	const out: Array<{ net: string; pin: string }> = [];
+	for (const handle of [...placed, ...opened.probes]) {
+		const index = handle.startsWith('pin:') ? netOfPin.get(handle.slice(4)) : netOfPoint.get(handle);
+		const net = index === undefined ? undefined : nets.find((n) => n.indices.includes(index));
+		if (net && !out.some((probe) => probe.net === net.name)) out.push({ net: net.name, pin: net.pins[0] });
+	}
+	return out;
+}
+
+// -- in ---------------------------------------------------------------------
+
+export interface Written {
+	text: string;
+	/** What the description says that the circuit then cannot show. */
+	notes: Check[];
+}
+
+/** Make a circuit from a whole description. The same one always gives the same text. */
+export function writeCircuit(description: Description): Written {
+	const faults: Fault[] = [];
+	if (description.view === 'breadboard') {
+		refuse({ code: 'unsupported', at: 'view', message: 'Breadboards can be read, and not written yet. Use schematic.' });
+	}
+	const parts: PartIntent[] = [];
+	for (const [name, spec] of Object.entries(description.parts)) {
+		const at = `parts.${name}`;
+		const bad = nameFault(name, at, 'part');
+		if (bad) faults.push(bad);
+		const kind = resolveType(spec.type, `${at}.type`, faults);
+		if (kind === null) continue;
+		parts.push({ name, kind, params: startingParams(kind), pins: new Map() });
+		applyParams(parts.at(-1)!, spec.params ?? {}, at, faults);
+		applyPins(parts.at(-1)!, spec.pins ?? {}, at, faults);
+	}
+	const run = readRun(description.run ?? {}, usualStop(parts), {}, faults);
+	const wired = finish(parts, faults);
+	const probes = readProbes(description.probes, wired, faults);
+	if (faults.length > 0) throw new Refusal(faults);
+	return { text: serialize(draw(wired!), probes, run), notes: notesOn(wired!) };
+}
+
+/**
+ * Change part of a circuit. The patch is applied whole or not at all.
+ *
+ * Changing values moves nothing on the drawing. Changing what is joined draws
+ * it again, which is refused on a drawing somebody laid out by hand until
+ * `redraw` says that is wanted.
+ */
+export function editCircuit(circuit: Circuit, patch: Patch, { redraw = false }: { redraw?: boolean } = {}): Written {
+	const faults: Fault[] = [];
+	const { document, opened } = circuit;
+	const before = intentsOf(circuit);
+	const parts = before.map((part) => ({ ...part, params: { ...part.params }, pins: new Map(part.pins) }));
+
+	for (const [name, change] of Object.entries(patch.parts ?? {})) {
+		const at = `parts.${name}`;
+		const index = parts.findIndex((part) => part.name === name);
+		if (change === null) {
+			if (index >= 0) parts.splice(index, 1);
+			else {
+				const known = before.map((part) => part.name);
+				faults.push({ code: 'unknown_part', at, message: `There is no part ${name}.`, ...choices(name, known) });
+			}
+			continue;
+		}
+		let part = parts[index];
+		if (!part) {
+			const bad = nameFault(name, at, 'part');
+			if (bad) faults.push(bad);
+			if (change.type === undefined) {
+				const near = choices(name, before.map((other) => other.name));
+				faults.push({
+					code: 'type_missing',
+					at,
+					message: `There is no part ${name}, and a new one needs a type.`,
+					...(near.did_you_mean ? { did_you_mean: near.did_you_mean } : {})
+				});
+				continue;
+			}
+		}
+		if (change.type !== undefined) {
+			const kind = resolveType(change.type, `${at}.type`, faults);
+			if (kind === null) continue;
+			if (!part) parts.push((part = { name, kind, params: startingParams(kind), pins: new Map() }));
+			else if (kind !== part.kind) {
+				part.kind = kind;
+				part.params = startingParams(kind);
+			}
+		}
+		if (change.params === null) part.params = startingParams(part.kind);
+		else applyParams(part, change.params ?? {}, at, faults);
+		// Pins the part no longer has, as a gate given fewer inputs.
+		const has = new Set(pinNames(part));
+		for (const pin of part.pins.keys()) if (!has.has(pin)) part.pins.delete(pin);
+		if (change.pins === null) part.pins.clear();
+		else applyPins(part, change.pins ?? {}, at, faults);
+	}
+
+	const run = readRun(
+		patch.run === null ? {} : (patch.run ?? {}),
+		patch.run === null || patch.run?.stop === null ? usualStop(parts) : opened.stopTime,
+		patch.run === null ? {} : document.settings,
+		faults
+	);
+	const wired = finish(parts, faults);
+	const kept = wired ? probesOf(circuit).filter(({ pin }) => wired.nets.some((net) => net.pins.includes(pin))) : [];
+	const probes = readProbes(patch.probes === undefined ? kept.map(({ pin }) => pin) : (patch.probes ?? undefined), wired, faults);
+	if (faults.length > 0) throw new Refusal(faults);
+
+	const was = wire(before, []);
+	if (was && signature(was) === signature(wired!)) {
+		return { text: inPlace(circuit, parts, patch.probes === undefined ? null : probes, run), notes: [] };
+	}
+	if (opened.breadboard) {
+		refuse({ code: 'unsupported', message: 'The wiring of a breadboard cannot be changed here yet. Its values can.' });
+	}
+	const drawing = opened.schematic;
+	if (!redraw && !(was && shape(draw(was)) === shape(drawing))) {
+		refuse({
+			code: 'laid_out_by_hand',
+			message:
+				'Somebody arranged this drawing, and a change to its wiring draws it again. Nothing was changed. Set redraw to true to allow that.'
+		});
+	}
+	const { blocks, subcircuits } = document.schematic;
+	const drawn = { ...draw(wired!), ...(blocks ? { blocks } : {}), ...(subcircuits ? { subcircuits } : {}) };
+	return { text: serialize(drawn, probes, run), notes: notesOn(wired!) };
+}
+
+/** The same drawing with other values in it. */
+function inPlace(circuit: Circuit, parts: readonly PartIntent[], probes: string[] | null, run: Run): string {
+	const { document, opened } = circuit;
+	const params = new Map(parts.map((part) => [part.name, part.params]));
+	// Opening keeps the order of the parts, so the two lists run together.
+	const instances = document.schematic.instances.map((instance, i) => {
+		const migrated = opened.schematic.instances[i];
+		return { ...migrated, id: instance.id, params: params.get(migrated.name) ?? migrated.params };
+	});
+	const ids = new Map(instances.map((instance) => [partId(instance.name), instance.id]));
+	const watched = probes?.map((probe) => {
+		const [, id, pin] = /^pin:(.*):([^:]*)$/.exec(probe)!;
+		return probePin(ids.get(id) ?? id, pin);
+	});
+	return serializeDocument({
+		...document,
+		schematic: { ...document.schematic, instances },
+		stopTime: run.stopTime,
+		settings: run.settings,
+		probes: watched ?? document.probes
+	});
+}
+
+/** The parts of a circuit that was read, as they would have been asked for. */
+function intentsOf({ parts, nets }: Circuit): PartIntent[] {
+	const byPin = new Map<string, string>();
+	for (const net of nets) {
+		if (!net.named && net.pins.length < 2) continue;
+		for (const pin of net.pins) byPin.set(pin, net.named ? net.name : unnamed(net.name));
+	}
+	return parts.map((part) => {
+		const intent: PartIntent = { name: part.name, kind: part.kind, params: { ...part.params }, pins: new Map() };
+		for (const pin of pinNames(intent)) {
+			const net = byPin.get(`${part.name}.${pin}`);
+			if (net !== undefined) intent.pins.set(pin, net);
+		}
+		return intent;
+	});
+}
+
+const pinNames = (part: PartIntent): string[] =>
+	wire([{ ...part, pins: new Map() }], [])!.nets.flatMap((net) => net.pins.map((pin) => pin.slice(part.name.length + 1)));
+
+function applyParams(part: PartIntent, given: Record<string, string | number | null>, at: string, faults: Fault[]): void {
+	const read: Params = {};
+	const reset: string[] = [];
+	for (const [key, value] of Object.entries(given)) {
+		const here = `${at}.params.${key}`;
+		// Asked for a value it already has, so that a misspelt key is still told.
+		const wanted = value ?? startingParams(part.kind)[key] ?? '';
+		const got = readParam(part.kind, key, wanted, here, faults);
+		if (got === null) continue;
+		if (value === null) reset.push(key);
+		else read[key] = got;
+	}
+	const chosen = { ...part.params, ...read };
+	const base = startingParams(part.kind, chosen);
+	// A choice that fills in others does so only when it is the one being made.
+	const preset = 'model' in read || 'part' in read ? presetOf(part.kind, chosen) : {};
+	part.params = { ...part.params, ...preset, ...Object.fromEntries(reset.map((key) => [key, base[key]])), ...read };
+	for (const key of reset) if (part.params[key] === undefined) delete part.params[key];
+}
+
+function applyPins(part: PartIntent, given: Record<string, string | null>, at: string, faults: Fault[]): void {
+	for (const [pin, target] of Object.entries(given)) {
+		if (target?.startsWith(unnamed(''))) {
+			faults.push(nameFault(target, `${at}.pins.${pin}`, 'net')!);
+			continue;
+		}
+		part.pins.set(pin, target === null ? null : target.trim());
+	}
+}
+
+/** Everything that can only be checked with all the parts in hand. */
+function finish(parts: PartIntent[], faults: Fault[]): Wired | null {
+	if (parts.length > PART_LIMIT) {
+		faults.push({ code: 'too_large', at: 'parts', message: `A circuit has at most ${PART_LIMIT} parts here.` });
+		return null;
+	}
+	const sources = parts.filter((part) => part.kind === 'vsource').map((part) => part.name);
+	for (const part of parts) {
+		for (const param of settable(part.kind)) {
+			const named = String(part.params[param.key] ?? '');
+			if (param.pick !== 'voltage-source' || named === '' || sources.includes(named)) continue;
+			faults.push({
+				code: 'unknown_part',
+				at: `parts.${part.name}.params.${param.key}`,
+				message: `${named} is not a voltage source of this circuit.`,
+				...choices(named, sources)
+			});
+		}
+	}
+	return wire(parts, faults);
+}
+
+/** How long to run when nobody says: a few cycles of the slowest source, or a second of a program. */
+function usualStop(parts: readonly PartIntent[]): number {
+	const periods = parts
+		.filter((part) => (part.kind === 'vsource' || part.kind === 'isource') && part.params.waveform !== 'dc')
+		.map((part) => 5 / Number(part.params.frequency))
+		.filter((time) => time > 0 && Number.isFinite(time));
+	const programmed = parts.some((part) => 'firmware' in part.params);
+	return Math.max(programmed ? 1 : 1e-3, ...periods);
+}
+
+interface Run {
+	stopTime: number;
+	settings: CircuitSettings;
+}
+
+function readRun(
+	spec: { [K in keyof RunSpec]?: RunSpec[K] | null },
+	stopTime: number,
+	settings: CircuitSettings,
+	faults: Fault[]
+): Run {
+	const out: Run = { stopTime, settings: { ...settings } };
+	const positive = (value: string | number, unit: string, at: string): number | null => {
+		const read = readQuantity(value, unit, at, faults);
+		if (read === null || read > 0) return read;
+		faults.push({ code: 'out_of_range', at, message: 'It has to be above zero.' });
+		return null;
+	};
+	const set = <K extends keyof CircuitSettings>(key: K, value: CircuitSettings[K] | null) => {
+		if (value === null) delete out.settings[key];
+		else out.settings[key] = value;
+	};
+	if (spec.stop !== undefined && spec.stop !== null) out.stopTime = positive(spec.stop, 's', 'run.stop') ?? stopTime;
+	if (spec.analysis !== undefined) set('analysis', spec.analysis === 'ac' ? 'frequency' : null);
+	if (spec.ac_start !== undefined) set('acStart', spec.ac_start === null ? null : positive(spec.ac_start, 'Hz', 'run.ac_start'));
+	if (spec.ac_stop !== undefined) set('acStop', spec.ac_stop === null ? null : positive(spec.ac_stop, 'Hz', 'run.ac_stop'));
+	if (spec.temperature !== undefined) set('temperature', spec.temperature);
+	if (spec.sample !== undefined) set('sample', spec.sample || null);
+	if (spec.logic_family !== undefined) {
+		const families = LOGIC_FAMILIES.map((family) => family.value);
+		if (spec.logic_family !== null && !families.includes(spec.logic_family)) {
+			faults.push({
+				code: 'invalid_value',
+				at: 'run.logic_family',
+				message: `There is no logic family ${spec.logic_family}.`,
+				...choices(spec.logic_family, families)
+			});
+		} else set('logicFamily', spec.logic_family);
+	}
+	return out;
+}
+
+/** What to watch, as handles on pins; the first named nets when nothing was asked for. */
+function readProbes(given: string[] | undefined, wired: Wired | null, faults: Fault[]): string[] {
+	if (!wired) return [];
+	const handle = (pin: string) => probePin(partId(pin.slice(0, pin.indexOf('.'))), pin.slice(pin.indexOf('.') + 1));
+	const watchable = wired.nets.filter((net) => net.name !== GROUND);
+	if (!given) return watchable.filter((net) => net.name !== null).slice(0, 4).map((net) => handle(net.pins[0]));
+	const found: string[] = [];
+	given.forEach((text, i) => {
+		const net = watchable.find((n) => n.name === text || n.pins.includes(text));
+		if (net) found.push(handle(net.pins[0]));
+		else {
+			const names = watchable.flatMap((n) => (n.name ? [n.name] : n.pins.length > 1 ? n.pins : []));
+			faults.push({
+				code: 'unknown_signal',
+				at: `probes.${i}`,
+				message: `There is no net or pin ${text} to watch.`,
+				...choices(text, names)
+			});
+		}
+	});
+	return [...new Set(found)];
+}
+
+/** A name on one pin alone joins nothing, and is most often a slip. */
+function notesOn(wired: Wired): Check[] {
+	const names = wired.nets.flatMap((net) => (net.name ? [net.name] : []));
+	return wired.nets
+		.filter((net) => net.name !== null && net.name !== GROUND && net.pins.length === 1)
+		.map((net) => {
+			const near = choices(net.name!, names.filter((name) => name !== net.name)).did_you_mean;
+			return {
+				level: 'warning',
+				message: `Only ${net.pins[0]} is on the net ${net.name}, so it joins nothing.${near ? ` Did you mean ${near}?` : ''}`
+			};
+		});
+}
+
+// -- drawing ----------------------------------------------------------------
+
+/** Lay out a schematic. Deterministic, so a drawing can be known for one of these. */
+function draw(wired: Wired): Schematic {
+	const schematic: Schematic = { instances: wired.instances, wires: [] };
+	const { connectivity, names } = wired;
+	const net = (part: Instance, pin: string) => connectivity.netOfPin.get(pinKey(part.id, pin)) ?? -1;
+	const supplies = new Set(
+		wired.instances
+			.filter(
+				(part) =>
+					part.kind === 'vsource' &&
+					part.params.waveform === 'dc' &&
+					connectivity.nets[net(part, 'minus')]?.isGround &&
+					!connectivity.nets[net(part, 'plus')]?.isGround
+			)
+			.map((part) => part.id)
+	);
+	const drawn = arrangeSchematic(schematic, connectivity, { names, supplies });
+	const wrong = generatedMismatch(schematic, drawn, connectivity);
+	if (wrong) throw new Error(`The drawing does not match the description. ${wrong}`);
+
+	// In the order they were given, so that reading them back gives it again.
+	const order = new Map(wired.instances.map((part, i) => [part.id, i]));
+	const instances = [...drawn.instances].sort(
+		(a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity) || 0
+	);
+	let serial = 0;
+	const settled = instances.map((part) => (order.has(part.id) ? part : { ...part, id: `mark-${++serial}` }));
+	serial = 0;
+	return { instances: settled, wires: drawn.wires.map((w) => ({ ...w, id: `wire-${++serial}` })) };
+}
+
+const serialize = (schematic: Schematic, probes: string[], run: Run): string =>
+	serializeDocument(toDocument({ schematic, probes, stopTime: run.stopTime, settings: run.settings }));
+
+/** What is joined and by what names, whatever order it was said in. */
+const signature = (wired: Wired): string =>
+	JSON.stringify([
+		wired.instances.map((part) => `${part.name}:${part.kind}`).sort(),
+		wired.nets.map((net) => `${net.name ?? ''}=${[...net.pins].sort().join(' ')}`).sort()
+	]);
+
+/** Where everything on a drawing is, whatever its ids. */
+function shape(schematic: Schematic): string {
+	const places = schematic.instances.map((i) => [i.kind, i.x, i.y, i.rotation, isSymbol(i.kind) ? (netNameOf(i) ?? '') : i.name].join());
+	const wires = tidiedWires(schematic, () => '').map((w) => {
+		const points = w.points.map((p) => `${p.x},${p.y}`);
+		return points[0] < points[points.length - 1] ? points.join(' ') : points.reverse().join(' ');
+	});
+	return JSON.stringify([places.sort(), wires.sort()]);
+}
