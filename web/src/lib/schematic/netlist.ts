@@ -2512,6 +2512,29 @@ function compileFresh(
 	};
 }
 
+/**
+ * The same netlist with no seeded starting states.
+ *
+ * An initial condition is a statement about the start of a transient. The engine
+ * pins it in `Mode::OperatingPoint` as well, which is what lets a seed work
+ * without a run that skips the operating point — and also means a DC sweep or an
+ * AC bias point built from the same netlist would hold that part at its seeded
+ * value at every point, where SPICE's `.ic` leaves `.dc` and `.ac` alone. Those
+ * two analyses take the netlist without them.
+ */
+export function withoutInitialConditions(netlist: unknown): unknown {
+	const typed = netlist as { components?: Array<Record<string, unknown>> };
+	if (!typed || !Array.isArray(typed.components)) return netlist;
+	let changed = false;
+	const components = typed.components.map((component) => {
+		if (!('initial_voltage' in component) && !('initial_current' in component)) return component;
+		changed = true;
+		const { initial_voltage: _v, initial_current: _i, ...rest } = component;
+		return rest;
+	});
+	return changed ? { ...typed, components } : netlist;
+}
+
 /** Signal label the engine will use for a net's voltage, e.g. `v(n3)`. */
 export function analogSignalName(names: NetNames | undefined): string | null {
 	return names?.analog && names.analog !== 'gnd' ? `v(${names.analog})` : null;
