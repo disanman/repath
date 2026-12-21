@@ -1861,7 +1861,6 @@ class AppState {
 	}
 
 	/**
-<<<<<<< HEAD
 	 * Turn the parts selected on the board: a rigid one a quarter turn about
 	 * its first leg, a flexible one with its legs swapped. All of them or none,
 	 * and the board says why when it is none.

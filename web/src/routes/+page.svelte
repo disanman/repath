@@ -540,6 +540,7 @@
 		{/if}
 	</main>
 
+	<!--
 		What a phone has no room or keys for. The panels are one tap away instead
 		of always open; Rotate, Flip, Delete and Fit stand in for R, H, Del and F;
 		and the scope can be put away so the drawing gets the whole screen.
@@ -566,7 +567,7 @@
 		</Button>
 		<Button
 			size="touch"
-			disabled={app.selection.length === 0 || app.locked}
+			disabled={app.selection.length === 0 || app.locked || app.viewOnly}
 			onclick={() => app.flipSelection('h')}
 			title="Flip left to right; the circuit stays as it is"
 		>
