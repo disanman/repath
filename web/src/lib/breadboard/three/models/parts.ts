@@ -4,14 +4,13 @@
  *
  * Sizes are the real parts' sizes, in millimetres. Colours and values come
  * from where the flat view takes them: the bands from `resistorBands`, an
- * LED's colour from `ledInk`.
+ * LED's colour from `lensInk`.
  */
 
 import type { Vec2 } from '../../../canvas/geometry';
-import { ledInk } from '../../../schematic/led';
 import type { Instance, Point } from '../../../schematic/model';
 import { BAND_INK, resistorBands } from '../../bands';
-import { BOARD_COLOURS, JUMPER_INK } from '../../colours';
+import { BOARD_COLOURS, JUMPER_INK, lensInk } from '../../colours';
 import { BATTERY_BODY, batterySnaps } from '../../table';
 import { ROUND_SIDES, rod, shadow, slab, turnTo, type Piece, type Quat } from '../pieces';
 import { MM, type Vec3 } from '../space';
@@ -193,7 +192,7 @@ function led(instance: Instance, legs: readonly LegPoint[]): Piece[] {
 	const stands = Math.max(...(plugged.length > 0 ? plugged : legs).map((l) => l.at[1]));
 	const base = stands + LED.clear;
 	const centre = mid(anode.at, cathode.at);
-	const colour = ledInk(instance.params.colour);
+	const colour = lensInk(instance.params.colour);
 	const under = (side: number): Vec3 => [centre[0] + side * way.x * LED.legs, base, centre[2] + side * way.z * LED.legs];
 	// In the air the cathode's leg is seen to be the shorter one: it stops short of the surface.
 	const short: Vec3 = cathode.plugged

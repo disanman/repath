@@ -27,6 +27,7 @@ import type { FlowContext, FlowFrame } from './flow';
 import {
 	BARS,
 	brightness,
+	lightLevel,
 	ledColour,
 	SEGMENTS,
 	SEGMENT_SHAPES,
@@ -838,9 +839,8 @@ export function drawBoardLights(
 	lights: ReadonlyArray<{ name: string; x: number; y: number; colour: string }>
 ): void {
 	for (const light of lights) {
-		const current = segmentCurrent.get(`${instance.id}:${light.name}`) ?? 0;
-		const lit = brightness(current);
-		if (lit < 0.05) continue;
+		const lit = lightLevel(segmentCurrent.get(`${instance.id}:${light.name}`) ?? 0);
+		if (lit === 0) continue;
 		const turned = rotatePoint(light.x, light.y, instance.rotation);
 		const at = { x: instance.x + turned.x, y: instance.y + turned.y };
 		drawLight(painter, at, ledColour(light.colour).rgb, lit, [8, 22], [1.8, 2.5]);
@@ -854,10 +854,8 @@ function drawLed(painter: Painter, view: DynamicView, instance: Instance): void 
 	if (!burn || view.time < burn.time) {
 		if (!view.showLight) return;
 		const current = view.frame.instanceCurrent.get(instance.id) ?? 0;
-		const lit = brightness(current);
-		// Below this it is a leakage current, not a light. Drawing it would put a
-		// permanent smudge on every LED in the circuit, lit or not.
-		if (lit < 0.05) return;
+		const lit = lightLevel(current);
+		if (lit === 0) return;
 
 		drawLight(painter, at, ledColour(instance.params.colour).rgb, lit);
 		return;
