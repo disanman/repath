@@ -1915,6 +1915,12 @@ class AppState {
 	flipSelection(axis: MirrorAxis, route: RouteBetween = this.router()): void {
 		if (this.selection.length === 0 || this.dragging) return;
 		if (this.refuse()) return;
+		// A part on a breadboard sits in a hole: it is turned with R, and there is
+		// no flip for it to have. Said on the board, where the person is looking.
+		if (this.onBoard) {
+			this.sayOnBoard('A part in a board is turned with R. Flipping is for the schematic.');
+			return;
+		}
 		const chosen = new Set(this.selection);
 		const flipping = this.schematic.instances.filter((i) => chosen.has(i.id));
 		const turning = this.schematic.wires.filter((w) => chosen.has(w.id));
