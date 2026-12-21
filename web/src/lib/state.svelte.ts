@@ -115,11 +115,11 @@ import {
 	pointKey,
 	portFlow,
 	READS_ITS_FACE,
-	rotatePoint,
 	registerKind,
 	registerSubcircuits,
 	simplifyPath,
 	snap,
+	transformPoint,
 	SUBCIRCUIT_PREFIX,
 	validateParam,
 	wireSegments,
@@ -164,7 +164,7 @@ import {
 	pinPartition,
 	probePin,
 	remapProbes,
-	SWAPPABLE,
+	swappable,
 	tidiedWires,
 	unexpectedJoin,
 	liesWithin,
@@ -2057,7 +2057,7 @@ class AppState {
 			const part = this.schematic.instances.find((i) => i.id === id);
 			// A resistor's two ends, a capacitor's two plates: the same metal, so a
 			// flip that swaps them has changed nothing anyone can measure.
-			return part && SWAPPABLE.has(part.kind) ? id : `${id}:${name}`;
+			return part && swappable(part) ? id : `${id}:${name}`;
 		};
 		if (pinPartition(wasJoined, ends) !== pinPartition(nowJoined, ends)) {
 			this.schematic = adopt(JSON.parse(was.document) as Schematic);
@@ -2632,7 +2632,7 @@ class AppState {
 			const from = origin.instances.get(instance.id);
 			if (!from) continue;
 			for (const pin of definitionFor(instance).pins) {
-				const at = rotatePoint(pin.x, pin.y, instance.rotation);
+				const at = transformPoint(pin.x, pin.y, instance.rotation, instance.mirrored);
 				out.push({ x: from.x + dx + at.x, y: from.y + dy + at.y });
 			}
 		}
@@ -3631,8 +3631,18 @@ class AppState {
 		wasCalled: Map<string, string>
 	): string[] {
 		const turn = (p: Point): Point => {
-			const r = rotatePoint(p.x, p.y, placed.rotation);
+			const r = transformPoint(p.x, p.y, placed.rotation, placed.mirrored);
 			return { x: placed.x + r.x, y: placed.y + r.y };
+		};
+		// A part inside is placed the box's way and then its own: the box's flip
+		// turns the part's own turn the other way round (`R(r)·F = F·R(-r)`), and
+		// the two flips cancel when there are two.
+		const alongWith = (inner: Instance): { rotation: Rotation; mirrored: boolean } => {
+			const turned = placed.mirrored ? placed.rotation - inner.rotation : placed.rotation + inner.rotation;
+			return {
+				rotation: (((turned % 360) + 360) % 360) as Rotation,
+				mirrored: (placed.mirrored === true) !== (inner.mirrored === true)
+			};
 		};
 		const fresh = new Map<string, Instance>();
 		const existing = this.schematic.instances.filter((i) => i.id !== placed.id);
@@ -3650,9 +3660,11 @@ class AppState {
 					: inner.name,
 				x: at.x,
 				y: at.y,
-				rotation: ((inner.rotation + placed.rotation) % 360) as Rotation,
+				rotation: alongWith(inner).rotation,
 				params: { ...inner.params }
 			};
+			if (alongWith(inner).mirrored) copy.mirrored = true;
+			else delete copy.mirrored;
 			existing.push(copy);
 			fresh.set(inner.id, copy);
 			wasCalled.set(copy.id, `${placed.id}/${inner.id}`);

@@ -498,6 +498,23 @@ export function pinPartition(
 export const SWAPPABLE = new Set(['resistor', 'capacitor', 'varcap', 'inductor', 'fuse', 'lamp']);
 
 /**
+ * Whether swapping this part's leads leaves the circuit as it was.
+ *
+ * Not for a capacitor or an inductor that starts with a state: the seed reads
+ * from pin a to pin b, so the swap would turn a charged capacitor round.
+ */
+export function swappable(instance: Pick<Instance, 'kind' | 'params'>): boolean {
+	if (!SWAPPABLE.has(instance.kind)) return false;
+	const seed =
+		instance.kind === 'capacitor'
+			? instance.params.initial_voltage
+			: instance.kind === 'inductor'
+				? instance.params.initial_current
+				: 0;
+	return !Number(seed);
+}
+
+/**
  * Something a change put on one net when it was on two, unless the join
  * happened at a point the change was allowed to join at.
  *
