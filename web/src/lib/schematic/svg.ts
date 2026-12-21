@@ -14,8 +14,9 @@
  * reading, and a printer gets a vector file rather than a raster one.
  */
 
-import { printedLabels, labelPosition } from './draw';
+import { printedLabels, labelPosition, JUNCTION_RADIUS } from './draw';
 import { type Instance, type Schematic } from './model';
+import { junctionDots } from './nets';
 import { instanceBounds, wireBounds } from './scene';
 import { shapeToPathData, symbolGeometry, turnsApart } from './symbols';
 
@@ -31,7 +32,13 @@ export interface SvgOptions {
 }
 
 const DEFAULT_MARGIN = 20;
-const DEFAULT_INK = '#e8eef6';
+/**
+ * Dark, because the common case is a file opened in a browser, a viewer or on
+ * paper and most of those are light. Dark ink on nothing reads everywhere; light
+ * ink on nothing reads as a blank page, which is what the first version of this
+ * exported by default.
+ */
+const DEFAULT_INK = '#1a1a1a';
 const WIRE_WIDTH = 1.5;
 const SYMBOL_WIDTH = 1.5;
 
@@ -204,6 +211,13 @@ export function toSVG(schematic: Schematic, options: SvgOptions = {}): string {
 		body.push(
 			`<polyline points="${points}" fill="none" stroke="${ink}" stroke-width="${n(WIRE_WIDTH)}" stroke-linecap="round" stroke-linejoin="round"/>`
 		);
+	}
+
+	// A dot wherever a wire stops partway along another, or three ends meet: the
+	// canvas draws them from the same list, and without them a crossing and a
+	// junction are the same picture, which is a different circuit on paper.
+	for (const dot of junctionDots(schematic)) {
+		body.push(`<circle cx="${n(dot.x)}" cy="${n(dot.y)}" r="${n(JUNCTION_RADIUS)}" fill="${ink}"/>`);
 	}
 
 	for (const instance of schematic.instances) {

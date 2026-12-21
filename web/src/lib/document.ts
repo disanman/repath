@@ -34,7 +34,11 @@ export function saveToFile(app: App): void {
  */
 export function saveSvgToFile(app: App): void {
 	const drawing = app.toDocument().schematic;
-	const blob = new Blob([toSVG(drawing)], { type: 'image/svg+xml' });
+	// On white paper: a schematic is read, and dark ink on nothing is invisible in
+	// a light viewer or on a print-out.
+	const blob = new Blob([toSVG(drawing, { background: '#ffffff', ink: '#111111' })], {
+		type: 'image/svg+xml'
+	});
 	const url = URL.createObjectURL(blob);
 	const link = document.createElement('a');
 	link.href = url;
