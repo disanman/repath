@@ -896,7 +896,7 @@ export const CATALOG: ComponentDef[] = [
 				unit: 'V',
 				default: 0,
 				description:
-					'Voltage across it when the run starts, as though it were already charged. Zero leaves the start to the operating point.'
+					'Voltage from pin a to pin b when the run starts, as though it were already charged. Zero leaves the start to the operating point.'
 			},
 			tolerance(10)
 		]
@@ -916,7 +916,7 @@ export const CATALOG: ComponentDef[] = [
 				unit: 'A',
 				default: 0,
 				description:
-					'Current through it when the run starts, as though a field were already built. Zero leaves the start to the operating point.'
+					'Current from pin a to pin b when the run starts, as though a field were already built. Zero leaves the start to the operating point.'
 			},
 			tolerance(10)
 		]
