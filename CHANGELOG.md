@@ -11,7 +11,7 @@ early entries point at those instead.
 
 ---
 
-## 28 November 2026 — A capacitor that can start charged
+## 21 December 2026 — A capacitor that can start charged
 
 **A capacitor has an initial voltage, and an inductor an initial current.** Set
 either in the inspector and the run starts with that part in that state, as
@@ -26,6 +26,16 @@ on the astable in the circuits lab: 210 Hz in the browser, against 211 Hz from
 the same netlist run headless and 212 Hz from ngspice.
 
 [#112](https://github.com/repath-sim/repath/pull/112)
+
+---
+
+## 19 December 2026 — Hover and select in the 3D preview
+
+**The 3D preview answers the pointer.** A hole under the pointer says its
+name and what is connected to it, and every strip on its net is framed. A
+click selects a part or a jumper, and the inspector shows it. A drag still
+moves the camera.
+([#136](https://github.com/repath-sim/repath/pull/136))
 
 ---
 
