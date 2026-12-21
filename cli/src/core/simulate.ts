@@ -16,6 +16,7 @@ import {
 } from '$lib/engine';
 import { measure, measureBurst, measureLogic, valueAt } from '$lib/measure';
 import { locateFailure, partOf } from '$lib/schematic/culprits';
+import { withoutInitialConditions } from '$lib/schematic/netlist';
 import { formatWithUnit } from '$lib/units';
 import { netCalled, type Circuit } from './circuit';
 import { quoted } from './catalog';
@@ -442,7 +443,9 @@ export async function simulateAc(circuit: Circuit, question: Question): Promise<
 	const odd = signals.find((signal) => signal.kind !== 'voltage');
 	if (odd) refuse({ code: 'unknown_signal', at: `signals.${signals.indexOf(odd)}`, message: `An ac sweep reads voltages, not ${odd.text}.` });
 
-	const run = await runFrequencySweep(circuit.compiled.netlist, start, stop, PER_DECADE).catch((cause) => failed(circuit, cause));
+	// A charge a part starts with belongs to a run in time, as in the app.
+	const netlist = withoutInitialConditions(circuit.compiled.netlist);
+	const run = await runFrequencySweep(netlist, start, stop, PER_DECADE).catch((cause) => failed(circuit, cause));
 	const { frequencies } = run;
 	const logs = frequencies.map((f) => Math.log10(f));
 	const phasor = (node: string) => {
