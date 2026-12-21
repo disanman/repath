@@ -154,6 +154,15 @@ export function buildCommands(app: App, context: CommandContext): Command[] {
 			run: () => app.redo()
 		},
 		{
+			id: 'rotate',
+			label: 'Rotate selection',
+			group: 'Edit',
+			shortcut: 'R',
+			keywords: ['turn', 'orientation'],
+			available: hasSelection,
+			run: () => app.rotateSelection()
+		},
+		{
 			id: 'flip-horizontal',
 			label: 'Flip selection left to right',
 			group: 'Edit',

@@ -114,6 +114,7 @@ import {
 	pinPosition,
 	pointKey,
 	portFlow,
+	READS_ITS_FACE,
 	rotatePoint,
 	registerKind,
 	registerSubcircuits,
@@ -1918,6 +1919,20 @@ class AppState {
 		const flipping = this.schematic.instances.filter((i) => chosen.has(i.id));
 		const turning = this.schematic.wires.filter((w) => chosen.has(w.id));
 		if (flipping.length === 0 && turning.length === 0) return;
+
+		// A display is read, not just drawn: its lit bars, dots and letters come
+		// from the same frame as its symbol, so a mirrored display shows mirrored
+		// digits and backwards text. Refused rather than half-done, because the
+		// wires would follow a selection whose parts stayed put.
+		const readOff = flipping.filter((i) => READS_ITS_FACE.has(i.kind));
+		if (readOff.length > 0) {
+			const names = readOff.map((i) => i.name).join(', ');
+			this.notice =
+				readOff.length === 1
+					? `${names} is read: flipping it would draw it backwards.`
+					: `${names} are read: flipping them would draw them backwards.`;
+			return;
+		}
 
 		this.trace.record({ op: 'mirror', axis, ...this.selectionRef() });
 		const was = this.snapshot();

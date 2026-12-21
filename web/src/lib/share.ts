@@ -140,7 +140,7 @@ type TravellingInstance = [
 	number,
 	number,
 	Record<string, number | string>,
-	Instance['labels'] | null,
+	(Instance['labels'] | null)?,
 	boolean?
 ];
 
@@ -148,12 +148,14 @@ type TravellingInstance = [
 // their labels where they fall, and an empty slot on each would lengthen every
 // link. A flip is the same: absent for every part nobody flipped, and it has to
 // come after the labels so that a link written before flips existed still reads
-// its labels out of the slot they are in. `null` holds that place when a part is
-// flipped and its labels were never moved.
+// its labels out of the slot they are in. `null` holds that place only when the
+// mirrored slot follows it, so a flipped part with no moved labels still carries
+// its flip and a part nobody touched carries nothing extra.
 const packInstance = (n: Instance): TravellingInstance => {
-	const packed: TravellingInstance = [n.kind, n.name, n.x, n.y, n.rotation, n.params, n.labels ?? null];
-	if (n.mirrored) packed.push(true);
-	return packed;
+	if (n.mirrored) return [n.kind, n.name, n.x, n.y, n.rotation, n.params, n.labels ?? null, true];
+	return n.labels
+		? [n.kind, n.name, n.x, n.y, n.rotation, n.params, n.labels]
+		: [n.kind, n.name, n.x, n.y, n.rotation, n.params];
 };
 const packWire = (w: Wire): number[] => w.points.flatMap((p) => [p.x, p.y]);
 

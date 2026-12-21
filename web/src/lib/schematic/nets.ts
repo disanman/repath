@@ -459,6 +459,7 @@ export function buildConnectivity(
  * nets does not answer that: a tidy that splits one net in two and merges two
  * others arrives at the same total, and a tidy that shorts two nets together
  * arrives at a smaller one — which reads as an improvement.
+ *
  * Pins rather than points, because pins are what the circuit is made of and they
  * are exactly what tidying leaves alone. The points move: a junction gains one, a
  * redundant corner loses one, and comparing those would report a difference on

@@ -217,6 +217,21 @@ export interface Instance {
 /** The two things printed beside a part: its designator and its value. */
 export type LabelSlot = 'name' | 'value';
 
+/**
+ * Parts whose face is read rather than looked at: a display, a bar graph.
+ *
+ * Their live content is drawn in the part's own frame, so a mirrored display
+ * shows mirrored digits and backwards letters. They are left out of a flip —
+ * the drawing's symbols mirror, a readout must not.
+ */
+export const READS_ITS_FACE: ReadonlySet<string> = new Set([
+	'display7',
+	'display7x4',
+	'bargraph',
+	'lcd1602',
+	'max7219'
+]);
+
 export interface Point {
 	x: number;
 	y: number;
