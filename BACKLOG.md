@@ -410,7 +410,11 @@ because each step is what makes the next one worth having:
 - [ ] **Dark-mode-aware PNG export** — light background for printing.
 - [ ] **Engine as a published crate** on crates.io, and as an npm package, for
       people who want the solver without the editor.
-- [ ] **Headless CLI** — `repath run circuit.json` for scripting and CI.
+- [ ] **Headless CLI** — `repath run circuit.json` for scripting and CI. The
+      first half of the next one.
+- [ ] **Circuits by AI agents** — a local MCP server to describe a circuit by
+      names, check it, run it, look at it and hand it over. Designed in
+      [docs/design/agents.md](docs/design/agents.md).
 
 ---
 
