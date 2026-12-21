@@ -100,6 +100,8 @@
 	const run = new BoardRun();
 	/** Triangles the run adds to a frame: its glows, and a burnt LED's crack. */
 	let liveExtra = $state(0);
+	/** Counts the contexts that came back, so a paused run is drawn on the scene made again. */
+	let restores = $state(0);
 	const readout = $derived.by(() => {
 		if (!hovered || !compiled) return null;
 		const holder = app.schematic.instances.find((i) => i.id === hovered!.on);
@@ -251,6 +253,8 @@
 			clearTimeout(waiting);
 			const now = untrack(() => drawn);
 			if (now) created.setScene(now);
+			// The new scene has no run on it: the run effect puts it back.
+			restores += 1;
 			show();
 		};
 		element.addEventListener('webglcontextlost', lost);
@@ -297,6 +301,7 @@
 		const active = stage;
 		const shown = drawn;
 		const element = canvas;
+		void restores;
 		if (!active || !element || !shown) return;
 		const none = () => {
 			active.setLive(null);
@@ -316,11 +321,12 @@
 			const live = run.sample();
 			const board = app.compiledBreadboard;
 			if (live && board && app.breadboard) {
-				const key = [live.time, live.showVoltage, live.showLight, ...live.pressed].join('|');
+				const source = { schematic: app.schematic, breadboard: app.breadboard, scene: shown, holeNet: board.holeNet };
+				const now = liveLook(source, live);
+				// What is shown, not the instant: a stopped run seeks to a time, and the next sample of it settles to other values.
+				const key = [live.time, [...now.lit], [...now.holes.values()].join(',')].join('|') + [...live.pressed];
 				if (key !== last) {
 					last = key;
-					const source = { schematic: app.schematic, breadboard: app.breadboard, scene: shown, holeNet: board.holeNet };
-					const now = liveLook(source, live);
 					active.setLive(now);
 					element.dataset.lit = [...now.lit].map(([name, lit]) => `${name}=${lit.toFixed(2)}`).join(' ');
 					const extra = liveTriangles(now);
@@ -439,7 +445,10 @@
 		const onWheel = (event: WheelEvent) => {
 			event.preventDefault();
 			// A pot of a running circuit under the pointer turns, a notch a step.
-			if (!event.ctrlKey && look.wheel(at(event), event.deltaY, event.shiftKey)) return;
+			if (!event.ctrlKey && look.wheel(at(event), event.deltaY, event.shiftKey)) {
+				settle();
+				return;
+			}
 			settle();
 			if (event.shiftKey && !event.ctrlKey) {
 				// Sideways, by what the wheel's travel covers on the table at this distance.

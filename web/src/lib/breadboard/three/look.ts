@@ -153,7 +153,8 @@ export function createLookTool(source: LookSource): LookTool {
 			gesture = { mode: 'idle' };
 		},
 		wheel(screen, deltaY, fine) {
-			if (gesture.mode !== 'idle') return false;
+			// A held control keeps the wheel too: the camera is not moved under it.
+			if (gesture.mode !== 'idle') return true;
 			const part = controlAt(screen);
 			const knob = part && knobOf(part);
 			if (!part || !knob) return false;
