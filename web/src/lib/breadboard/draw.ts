@@ -13,7 +13,7 @@ import type { Painter } from '../canvas/painter';
 import { voltageColour } from '../schematic/animate';
 import { labelPlacement, labelPosition, symbolPaths, type Theme } from '../schematic/draw';
 import { CHAR, CRACK, drawBoardLights, drawLight } from '../schematic/dynamic';
-import { brightness, ledColour, ledInk, type Burnout } from '../schematic/led';
+import { ledColour, ledInk, lightLevel, type Burnout } from '../schematic/led';
 import { chipOf, type Instance, type Point, type Schematic } from '../schematic/model';
 import { symbolGeometry } from '../schematic/symbols';
 import { formatWithUnit } from '../units';
@@ -591,9 +591,8 @@ export function drawLive(painter: Painter, view: BreadboardView, live: LiveBoard
 			continue;
 		}
 		if (!live.showLight) continue;
-		const lit = brightness(live.instanceCurrent.get(instance.id) ?? 0);
-		// Below this it is a leakage current, not a light.
-		if (lit >= 0.05) drawLight(painter, at, ledColour(instance.params.colour).rgb, lit);
+		const lit = lightLevel(live.instanceCurrent.get(instance.id) ?? 0);
+		if (lit > 0) drawLight(painter, at, ledColour(instance.params.colour).rgb, lit);
 	}
 
 	if (!live.showLight) return;
