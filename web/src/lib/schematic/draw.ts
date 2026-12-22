@@ -149,7 +149,7 @@ export function readTheme(element: HTMLElement): Theme {
 // Symbol paths
 // ---------------------------------------------------------------------------
 
-interface SymbolPaths {
+export interface SymbolPaths {
 	stroke: Path2D;
 	fill: Path2D;
 	hasFill: boolean;

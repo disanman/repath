@@ -11,7 +11,8 @@
  * turning it a quarter turn on the board is the mistake it is on the bench.
  */
 
-import { chipOf, definitionFor, type Instance } from '../schematic/model';
+import { definitionFor, type Instance } from '../schematic/model';
+import { holderShape } from './modules';
 
 /** One place on the hole lattice, in pitches from a part's first leg; `row` grows down the board. */
 export interface LatticeStep {
@@ -109,17 +110,17 @@ export function footprintOf(kind: string): Footprint | undefined {
 }
 
 /**
- * The sockets of a part that holds them, as an Uno does: one per header pin,
+ * The sockets of a part that holds them, an Uno or a module: one per header pin,
  * by the catalog's pin name (`D13`, `GND`, `GND2`), never by its print. Three
  * sockets are printed `GND`, and by print two jumpers in two of them would be
  * in one socket. Empty for a part that is not a board.
  */
 export function socketsOf(instance: Instance): string[] {
-	if (!chipOf(instance.kind)?.board) return [];
+	if (!holderShape(instance.kind)) return [];
 	return definitionFor(instance).pins.map((pin) => pin.name);
 }
 
 /** What a socket has printed by it: `13` for `D13`, `GND` for `GND2`. */
 export function socketPrint(instance: Instance, socket: string): string {
-	return chipOf(instance.kind)?.board?.silkscreen[socket] ?? socket;
+	return holderShape(instance.kind)?.silkscreen[socket] ?? socket;
 }

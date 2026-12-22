@@ -250,11 +250,22 @@ export function drawDynamic(painter: Painter, view: DynamicView, visible: Rect):
 		else if (instance.kind === 'fuse') drawFuse(painter, view, instance);
 		else if (instance.kind === 'bargraph') drawBars(painter, view, instance);
 		else if (instance.kind === 'lamp') drawLamp(painter, view, instance);
-		else if (instance.kind === LCD_KIND) drawLcd(painter, view, instance);
-		else if (instance.kind === MATRIX_KIND) drawMatrix(painter, view, instance);
 		else if (instance.kind === BUZZER_KIND) drawBuzzer(painter, view, instance);
-		else if (instance.kind === SERVO_KIND) drawServo(painter, view, instance);
+		else drawFace(painter, view, instance);
 	}
+}
+
+/** What a module shows of a run: all its face needs, on the schematic or beside a breadboard. */
+export type FaceView = Pick<
+	DynamicView,
+	'displays' | 'matrices' | 'servos' | 'time' | 'ink' | 'selection' | 'selectionColour'
+>;
+
+/** What a module shows at the playback instant: an LCD's text, a matrix's dots, a servo's horn. */
+export function drawFace(painter: Painter, view: FaceView, instance: Instance): void {
+	if (instance.kind === LCD_KIND) drawLcd(painter, view, instance);
+	else if (instance.kind === MATRIX_KIND) drawMatrix(painter, view, instance);
+	else if (instance.kind === SERVO_KIND) drawServo(painter, view, instance);
 }
 
 /** Whether any of the segment from `a` to `b` can be inside `region`. */
@@ -639,7 +650,7 @@ const LIT = new Set([
  * Not gated on `showLight`, for the same reason as the LCD: what it shows is
  * the circuit's output.
  */
-function drawMatrix(painter: Painter, view: DynamicView, instance: Instance): void {
+function drawMatrix(painter: Painter, view: FaceView, instance: Instance): void {
 	const frame = frameAt(view.matrices?.get(instance.name) ?? [], view.time);
 	if (!frame) return;
 	const on = new Path2D();
@@ -672,7 +683,7 @@ function drawMatrix(painter: Painter, view: DynamicView, instance: Instance): vo
  * Not gated on `showLight`: what a display shows is its output, the thing
  * the circuit exists to produce, not a lighting effect over it.
  */
-function drawLcd(painter: Painter, view: DynamicView, instance: Instance): void {
+function drawLcd(painter: Painter, view: FaceView, instance: Instance): void {
 	const frame = frameAt(view.displays.get(instance.name) ?? [], view.time);
 	if (!frame) return;
 	const lit = frame.backlight;
@@ -744,7 +755,7 @@ function drawBuzzer(painter: Painter, view: DynamicView, instance: Instance): vo
  * servo starts. Not gated on `showLight`, for the reason the LCD is not: the
  * angle is what the part is for.
  */
-function drawServo(painter: Painter, view: DynamicView, instance: Instance): void {
+function drawServo(painter: Painter, view: FaceView, instance: Instance): void {
 	const frame = servoAt(view.servos.get(instance.name) ?? [], view.time);
 	const angle = frame?.angle ?? SERVO_START_ANGLE;
 	const colour = view.selection.has(instance.id) ? view.selectionColour : view.ink;
