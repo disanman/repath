@@ -45,6 +45,7 @@ import {
 } from './symbols';
 import { SERVO_KIND } from './servo';
 import { TEMPERATURE_KIND } from './temperature';
+import { MOTOR_KIND } from './motor';
 import { FARTHEST_CM, ULTRASONIC_KIND } from './ultrasonic';
 import { CANVAS_PALETTE, CANVAS_TOKENS } from '$lib/theme';
 
@@ -392,6 +393,8 @@ function valueLabel(instance: Instance): string | null {
 			return formatWithUnit(Number(p.inductance), 'H');
 		case 'potentiometer':
 			return formatWithUnit(Number(p.resistance), 'Ω');
+		case MOTOR_KIND:
+			return Number(p.load) > 0 ? `${p.load} mN·m` : null;
 		case ULTRASONIC_KIND: {
 			const cm = Number(p.distance ?? 50);
 			return cm > FARTHEST_CM ? `> ${FARTHEST_CM} cm` : `${cm} cm`;

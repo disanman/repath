@@ -26,6 +26,7 @@ import {
 	sensorOf,
 	sensorVoltage
 } from './temperature';
+import { MOTOR_KIND, motorComponents } from './motor';
 import { ULTRASONIC_KIND, ULTRASONIC_SUPPLY_CURRENT, ultrasonicDeviceName, VOLTS_PER_CM } from './ultrasonic';
 import {
 	analogTerminals,
@@ -2019,6 +2020,20 @@ function compileFresh(
 			// The engine's `ultrasonic` on TRIG and ECHO, its load on the supply under
 			// the part's own name, and what is in front as a source's level, which a
 			// hand can move during a run.
+			case MOTOR_KIND: {
+				const positive = (key: string, fallback: number) => Math.max(num(instance, key, fallback), 1e-9);
+				const rating = {
+					voltage: positive('voltage', 6),
+					speed: positive('speed', 9100),
+					current: positive('current', 0.07),
+					stall: positive('stall', 0.5),
+					inductance: positive('inductance', 5e-3),
+					spinUp: positive('spin_up', 0.06)
+				};
+				const load = Math.max(num(instance, 'load', 0), 0);
+				components.push(...motorComponents(name, analogOf(instance, 'plus'), analogOf(instance, 'minus'), rating, load));
+				break;
+			}
 			case ULTRASONIC_KIND: {
 				const unpowered = chipUnpowered(instance, schematic, connectivity);
 				if (unpowered) {

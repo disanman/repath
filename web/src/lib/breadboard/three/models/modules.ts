@@ -7,6 +7,7 @@
 
 import { LCD_BEZEL, LCD_GLASS, LCD_KIND } from '../../../schematic/lcd';
 import { MATRIX_FACE, MATRIX_KIND } from '../../../schematic/max7219';
+import { MOTOR_KIND } from '../../../schematic/motor';
 import { SERVO_BODY, SERVO_BOSS, SERVO_KIND, SERVO_SHAFT } from '../../../schematic/servo';
 import { ULTRASONIC_KIND } from '../../../schematic/ultrasonic';
 import { BOARD_COLOURS } from '../../colours';
@@ -88,5 +89,11 @@ export const MODULE_STANDING: Readonly<Record<string, readonly Standing[]>> = {
 		block('driver', { x: -116, y: 104, w: 232, h: 44 }, 0, 4 * MM, BOARD_COLOURS.chip)
 	],
 	[SERVO_KIND]: servo(),
-	[ULTRASONIC_KIND]: [can('T', -102), can('R', 102)]
+	[ULTRASONIC_KIND]: [can('T', -102), can('R', 102)],
+	// The can lies on the table, 15 mm high, with the shaft out of the middle of its end.
+	[MOTOR_KIND]: [
+		block('case', { x: -108, y: -79, w: 200, h: 130 }, TABLE, TABLE + 15 * MM, BOARD_COLOURS.shell, 'metal'),
+		block('shaft', { x: -171, y: -22, w: 63, h: 16 }, TABLE + 6.5 * MM, TABLE + 8.5 * MM, BOARD_COLOURS.shell, 'metal')
+	],
+	relay: [block('case', { x: -75, y: -61, w: 150, h: 92 }, 0, 15.5 * MM, '#2459a8')]
 };

@@ -11,6 +11,20 @@ early entries point at those instead.
 
 ---
 
+## 22 December 2026 — A DC motor, and a relay on the breadboard
+
+**The DC motor** is in the palette, from four figures of its datasheet: rated
+voltage, no-load speed, no-load current and stall current. It spins up, runs on
+when the supply opens, slows under a load, and stalls. The load is a knob on the
+part while it runs, and its speed is written beside it.
+
+**The motor and the relay lie beside the breadboard**, with jumpers to them. *Uno
+motor on a breadboard* and *Uno relay on a breadboard*, in the examples, drive
+each through a transistor. Take the diode out to see the spike.
+([#MOTOR](https://github.com/repath-sim/repath/pull/MOTOR))
+
+---
+
 ## 22 December 2026 — Diodes and transistors on the breadboard
 
 **The diode, the NPN, the PNP and the NMOS plug into the breadboard**, flat and

@@ -74,6 +74,7 @@ import {
 	ULTRASONIC_LEGS,
 	ultrasonicLegX
 } from './ultrasonic';
+import { MOTOR_RADIUS } from './motor';
 
 export type Shape =
 	| { kind: 'path'; d: string; fill?: boolean }
@@ -497,6 +498,12 @@ const STATIC: Record<string, SymbolGeometry> = {
 			path('M-7 -7 L7 7 M-7 7 L7 -7')
 		],
 		labels: []
+	},
+
+	// A circle with an M in it, as every standard draws a motor.
+	motor: {
+		shapes: [path('M-30 0 H-18 M18 0 H30'), { kind: 'circle', cx: 0, cy: 0, r: MOTOR_RADIUS }],
+		labels: [{ x: 0, y: 0.5, text: 'M', size: 14, anchor: 'middle' }]
 	},
 
 	// The usual buzzer: a dome on a flat base, its legs out of the bottom, and

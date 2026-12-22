@@ -6,7 +6,7 @@
  */
 
 import type { Instance, Point, Rotation, Schematic } from './schematic/model';
-import { defaultParams, definitionOf } from './schematic/model';
+import { defaultParams, definitionOf, DIODE_PRESETS } from './schematic/model';
 import { SEGMENTS } from './schematic/led';
 import { intelHex } from './schematic/firmware';
 import {
@@ -17,6 +17,7 @@ import {
 	KNOB_SKETCH,
 	MATRIX_SKETCH,
 	MELODY_SKETCH,
+	MOTOR_SKETCH,
 	POT_SKETCH,
 	THERMOMETER_SKETCH
 } from './example-sketches';
@@ -77,6 +78,11 @@ function build(parts: Placed[], wires: Array<[number, number, number, number]>):
 	};
 }
 
+/** A PN2222A, which takes the current of a small motor or a relay: its published SPICE figures. */
+const PN2222A = { is: 14.34e-15, bf: 255.9, vaf: 74.03, cjc: 7.306e-12, tf: 411e-12 };
+/** A 1N4007, across a coil. */
+const RECTIFIER = { model: 'rectifier', ...DIODE_PRESETS.rectifier };
+
 /** The one board a breadboard example is built on. */
 const BOARD = 'board';
 
@@ -122,6 +128,19 @@ const OVER_TO_TRIG: Point[] = [
 const OVER_TO_ECHO: Point[] = [
 	{ x: -380, y: -50 },
 	{ x: 140, y: -50 }
+];
+/** Pin 9 and the ground beside pin 13 to a transistor under a motor. */
+const OVER_D9_TO_3: Point[] = [
+	{ x: -360, y: -50 },
+	{ x: 40, y: -50 }
+];
+const OVER_GND_TO_4: Point[] = [
+	{ x: -460, y: -70 },
+	{ x: 60, y: -70 }
+];
+const OVER_D13_TO_10: Point[] = [
+	{ x: -440, y: -60 },
+	{ x: 180, y: -60 }
 ];
 /** Pin 9 to the signal socket of a servo, which is over the board. */
 const OVER_D9_TO_SERVO: Point[] = [
@@ -556,6 +575,37 @@ const POT_PROGRAM: ReadonlyArray<readonly [words: readonly number[], source: str
 	[[0xcffc], 'rjmp send'],
 	[[0x9300, 0x00c6], 'sts  UDR0, r16'],
 	[[0x9508], 'ret']
+];
+
+/**
+ * What the motor example runs, assembled by hand like the others and checked
+ * against the GNU assembler (`tests/fixtures/example/uno-motor.S`): the Fade
+ * sketch on pin 9, its PWM set up as the Arduino core does it.
+ */
+const MOTOR_PROGRAM: ReadonlyArray<readonly [words: readonly number[], source: string]> = [
+	[[0x9a21], 'start: sbi DDRB, 1    ; pin 9 is an output'],
+	[[0xe801], 'ldi  r16, 0x81        ; TCCR1A: OC1A clear on the way up, 8-bit phase-correct'],
+	[[0x9300, 0x0080], 'sts  TCCR1A, r16'],
+	[[0xe003], 'ldi  r16, 0x03        ; TCCR1B: clock / 64'],
+	[[0x9300, 0x0081], 'sts  TCCR1B, r16'],
+	[[0xe010], 'ldi  r17, 0           ; the duty'],
+	[[0xe025], 'ldi  r18, 5           ; and its step'],
+	[[0x2700], 'clr  r16'],
+	[[0x9300, 0x0089], 'loop: sts OCR1AH, r16 ; OCR1AH, then OCR1AL'],
+	[[0x9310, 0x0088], 'sts  OCR1AL, r17'],
+	[[0x0f12], 'add  r17, r18'],
+	[[0xf011], 'breq turn             ; at 0'],
+	[[0x3f1f], 'cpi  r17, 255'],
+	[[0xf409], 'brne wait'],
+	[[0x9521], 'turn: neg r18         ; the other way from here'],
+	[[0xe033], 'wait: ldi r19, 3'],
+	[[0xe4a0], 'pause: ldi r26, 0x40  ; 40000'],
+	[[0xe9bc], 'ldi  r27, 0x9C'],
+	[[0x9711], 'tick: sbiw r26, 1'],
+	[[0xf7f1], 'brne tick'],
+	[[0x953a], 'dec  r19'],
+	[[0xf7d1], 'brne pause'],
+	[[0xcfef], 'rjmp loop']
 ];
 
 /**
@@ -2920,6 +2970,105 @@ export const EXAMPLES: Example[] = [
 					['SV1.VCC', 'top+4', 'red'],
 					['U1.D9', 'SV1.SIG', 'orange', OVER_D9_TO_SERVO]
 				]
+			)
+	},
+	{
+		id: 'breadboard-uno-motor',
+		name: 'Uno motor on a breadboard',
+		description:
+			'The Fade sketch on a DC motor. Pin 9 switches an NPN through 270 Ω, 490 times a second, and the NPN switches the motor on a 6 V battery. The speed goes up and down with the duty. The diode takes the current of the winding when the NPN opens: take it out to see the spike. Turn the load on the motor while it runs.',
+		stopTime: 4,
+		build: () =>
+			build(
+				[
+					{
+						kind: 'ic:ArduinoUno',
+						name: 'U1',
+						x: 0,
+						y: 0,
+						params: { firmware: intelHex(MOTOR_PROGRAM.flatMap(([words]) => words)), sketch: MOTOR_SKETCH }
+					},
+					{ kind: 'motor', name: 'MT1', x: 0, y: 0 },
+					{ kind: 'battery', name: 'BT1', x: 0, y: 0, params: { voltage: 6, r_int: 0.4 } },
+					{ kind: 'resistor', name: 'R1', x: 0, y: 0, params: { resistance: 270, tolerance: 5 } },
+					{ kind: 'npn', name: 'Q1', x: 0, y: 0, params: PN2222A },
+					{ kind: 'diode', name: 'D1', x: 0, y: 0, params: RECTIFIER }
+				],
+				[]
+			),
+		breadboard: (schematic) =>
+			plugged(
+				schematic,
+				{
+					BT1: { plus: 'bottom+4', minus: 'bottom-9' },
+					R1: { a: 'h3', b: 'h7' },
+					Q1: { emitter: 'g6', base: 'g7', collector: 'g8' },
+					D1: { anode: 'i8', cathode: 'i12' }
+				},
+				[
+					['U1.D9', 'j3', 'orange', OVER_D9_TO_3],
+					['U1.GND3', 'top-2', 'black', OVER_GND_TO_4],
+					['j6', 'top-4', 'black'],
+					['MT1.plus', 'top+5', 'red'],
+					['MT1.minus', 'j8', 'blue'],
+					['j12', 'top+9', 'red'],
+					// The rails along the top get theirs from the ones along the bottom.
+					['bottom+13', 'top+13', 'red'],
+					['bottom-14', 'top-14', 'black']
+				]
+			)
+	},
+	{
+		id: 'breadboard-uno-relay',
+		name: 'Uno relay on a breadboard',
+		description:
+			'The blink program works a 5 V relay. Pin 13 gives 15 mA through 270 Ω to an NPN, and the NPN the 70 mA that the coil needs. The contact lights the LED once a second. The diode takes the current of the coil when the NPN opens: take it out to see the spike.',
+		stopTime: 4,
+		build: () =>
+			build(
+				[
+					{
+						kind: 'ic:ArduinoUno',
+						name: 'U1',
+						x: 0,
+						y: 0,
+						params: { firmware: intelHex(BLINK_PROGRAM.flatMap(([words]) => words)), sketch: BLINK_SKETCH }
+					},
+					{ kind: 'relay', name: 'K1', x: 0, y: 0 },
+					{ kind: 'resistor', name: 'R1', x: 0, y: 0, params: { resistance: 270, tolerance: 5 } },
+					{ kind: 'npn', name: 'Q1', x: 0, y: 0, params: PN2222A },
+					{ kind: 'diode', name: 'D1', x: 0, y: 0, params: RECTIFIER },
+					{ kind: 'resistor', name: 'R2', x: 0, y: 0, params: { resistance: 330, tolerance: 5 } },
+					{ kind: 'led', name: 'D2', x: 0, y: 0, params: { colour: 'green' } }
+				],
+				[]
+			),
+		breadboard: (schematic) =>
+			plugged(
+				schematic,
+				{
+					R1: { a: 'h10', b: 'h6' },
+					Q1: { emitter: 'g7', base: 'g6', collector: 'g5' },
+					D1: { anode: 'i5', cathode: 'i9' },
+					R2: { a: 'f1', b: 'e1' },
+					D2: { anode: 'c1', cathode: 'c4' }
+				},
+				[
+					['U1.D13', 'j10', 'yellow', OVER_D13_TO_10],
+					['U1.5V', 'bottom+8', 'red', UNDER_5V],
+					['U1.GND', 'bottom-6', 'black', UNDER_GND],
+					['K1.no', 'j1', 'green'],
+					['K1.com', 'top+1', 'red'],
+					['K1.a', 'top+2', 'red'],
+					['K1.b', 'j5', 'blue'],
+					['j7', 'top-5', 'black'],
+					['j9', 'top+6', 'red'],
+					['a4', 'bottom-2', 'black'],
+					// The rails along the top get theirs from the ones along the bottom.
+					['bottom+13', 'top+13', 'red'],
+					['bottom-14', 'top-14', 'black']
+				],
+				{ Q1: 180 }
 			)
 	},
 	{

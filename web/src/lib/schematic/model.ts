@@ -40,6 +40,7 @@ import {
 	matrixLegY
 } from './max7219';
 import { COLDEST, HOTTEST, TEMPERATURE_KIND } from './temperature';
+import { LOAD_MOST, MOTOR_KIND, MOTOR_RADIUS } from './motor';
 import {
 	DISTANCE_MOST_CM,
 	NEAREST_CM,
@@ -2132,6 +2133,41 @@ export const CATALOG: ComponentDef[] = [
 			leg === 'SIG' ? digitalIn(leg, SERVO_LEG_X, servoLegY(i)) : analog(leg, SERVO_LEG_X, servoLegY(i))
 		),
 		params: []
+	},
+	{
+		/**
+		 * A small brushed DC motor, from four figures of its datasheet: see
+		 * `motor.ts`. The defaults are the "130" motor of the Arduino kits, as
+		 * Adafruit gives it (product 711), at its rated 6 V.
+		 *
+		 * No commutator: a real one's brushes make its current ripple and spark.
+		 */
+		kind: MOTOR_KIND,
+		box: { x: -30, y: -MOTOR_RADIUS, w: 60, h: 2 * MOTOR_RADIUS },
+		label: 'DC motor',
+		group: 'modules',
+		prefix: 'MT',
+		pins: [analog('plus', -30, 0), analog('minus', 30, 0)],
+		params: [
+			{
+				key: 'load',
+				label: 'Load',
+				unit: 'mN·m',
+				default: 0,
+				min: 0,
+				max: LOAD_MOST,
+				plain: true,
+				step: 0.1,
+				knob: true,
+				description: 'The torque that holds it back.'
+			},
+			{ key: 'voltage', label: 'Rated voltage', unit: 'V', default: 6, min: 0, nonZero: true },
+			{ key: 'speed', label: 'No-load speed', unit: 'r/min', default: 9100, min: 0, nonZero: true, plain: true },
+			{ key: 'current', label: 'No-load current', unit: 'A', default: 0.07, min: 0, nonZero: true },
+			{ key: 'stall', label: 'Stall current', unit: 'A', default: 0.5, min: 0, nonZero: true },
+			{ key: 'inductance', label: 'Inductance', unit: 'H', default: 5e-3, min: 0, nonZero: true, advanced: true, description: 'Not on most datasheets. About 5 mH for this size.' },
+			{ key: 'spin_up', label: 'Spin-up time', unit: 's', default: 0.06, min: 0, nonZero: true, advanced: true, description: 'To 63% of its speed. About 60 ms for this size.' }
+		]
 	},
 	{
 		kind: 'nmos',

@@ -270,6 +270,7 @@ export function drawModules(painter: Painter, view: BreadboardView, live: LiveBo
 			displays: live?.displays ?? new Map(),
 			matrices: live?.matrices,
 			servos: live?.servos ?? new Map(),
+			segmentCurrent: live?.segmentCurrent,
 			time: live?.time ?? 0,
 			ink: view.theme.symbol,
 			selection: new Set<string>(),

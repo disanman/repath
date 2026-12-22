@@ -36,7 +36,8 @@ const TUNABLE: Record<string, string> = {
 	capacitor: 'capacitance',
 	inductor: 'inductance',
 	voltage_source: 'waveform',
-	current_source: 'waveform'
+	current_source: 'waveform',
+	supply_current: 'current'
 };
 
 /**
@@ -115,7 +116,8 @@ export function liveChanges(from: unknown, to: unknown): ElementRetune[] | null 
 			continue;
 		}
 		const value = b[key];
-		if (typeof value !== 'number' || !(value > 0) || !Number.isFinite(value)) return null;
+		// A draw may be turned down to nothing; the rest are never zero.
+		if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || (value === 0 && key !== 'current')) return null;
 		changes.push({ element: String(b.name), change: { [key]: value } as Retune });
 	}
 	return changes;
