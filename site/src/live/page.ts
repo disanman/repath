@@ -38,6 +38,12 @@ const wide = window.matchMedia('(min-width: 800px)');
 const ohmsAt = (place: number) => Number((R1.least * (R1.most / R1.least) ** (place / 100)).toPrecision(2));
 const placeOf = (ohms: number) => Math.round((100 * Math.log(ohms / R1.least)) / Math.log(R1.most / R1.least));
 
+/** Kept: making one takes longer than all else the text does in a frame. */
+const figures = new Intl.NumberFormat('en');
+
+/** Starting is a second's work on a slow phone: a tap or a scroll gets in between its steps. */
+const breathe = () => new Promise((resolve) => setTimeout(resolve));
+
 export async function runPage(say: (message: string) => void): Promise<void> {
 	let ohms: number = R1.start;
 	let program: { sketch: string; hex: string } = PRESETS.edges;
@@ -60,6 +66,9 @@ export async function runPage(say: (message: string) => void): Promise<void> {
 	const layOut = () => {
 		layout = readLayout(sheetElement);
 		run.redraw(draw());
+		arrange();
+	};
+	const arrange = () => {
 		sheet.layOut(layout.scale, layout.size, window.innerHeight);
 		if (wide.matches) {
 			// The trace leaves the drawing where the wire does: its 0 V is the wire at rest.
@@ -77,7 +86,10 @@ export async function runPage(say: (message: string) => void): Promise<void> {
 		trace.resize();
 		look();
 	};
-	layOut();
+	await breathe();
+	// The run was made with this layout, so only the drawing has to be put in its place.
+	arrange();
+	await breathe();
 	window.addEventListener('scroll', look, { passive: true });
 	new ResizeObserver(() => {
 		const box = sheetElement.getBoundingClientRect();
@@ -110,7 +122,7 @@ export async function runPage(say: (message: string) => void): Promise<void> {
 		}
 		const lines = run.serial.trimEnd().split(/\s+/).filter(Boolean);
 		put(serial, run.fault ?? lines.slice(-12).join(' '));
-		put(total, (run.steps + compared).toLocaleString('en'));
+		put(total, figures.format(run.steps + compared));
 	};
 	run.onChange = () => {
 		if (stale) return;
@@ -259,7 +271,7 @@ export async function runPage(say: (message: string) => void): Promise<void> {
 				drawChart(chart, shown);
 				put($('#gap'), volts(shown.worst));
 				put($('#peak'), volts(shown.peak.formula));
-				put($('#solved'), `This device solved ${shown.steps.toLocaleString('en')} points in ${Math.max(shown.ms, 1).toFixed(0)} ms.`);
+				put($('#solved'), `This device solved ${figures.format(shown.steps)} points in ${Math.max(shown.ms, 1).toFixed(0)} ms.`);
 				tell();
 			} finally {
 				busy = false;
@@ -357,7 +369,7 @@ export async function runPage(say: (message: string) => void): Promise<void> {
 			pageLink = await shareUrl(await circuits.page(), app);
 			for (const a of all<HTMLAnchorElement>('[data-open="page"]')) a.href = pageLink;
 			put($('#address'), pageLink);
-			put($('#link-size'), ` of ${pageLink.length.toLocaleString('en')} characters`);
+			put($('#link-size'), ` of ${figures.format(pageLink.length)} characters`);
 			const checkLink = await shareUrl(await circuits.check(), app);
 			for (const a of all<HTMLAnchorElement>('[data-open="check"]')) a.href = checkLink;
 		}, 200);
@@ -389,7 +401,9 @@ export async function runPage(say: (message: string) => void): Promise<void> {
 		sheet.repaint();
 		trace.resize();
 	});
+	await breathe();
 	await run.start();
+	await breathe();
 	stale = false;
 	run.onChange();
 	$('#bench').hidden = false;

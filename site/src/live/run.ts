@@ -85,6 +85,8 @@ export class PageRun {
 
 	async start(): Promise<void> {
 		await ensureEngine();
+		// Compiling the engine and starting it are each long enough to be a task of their own.
+		await new Promise((resolve) => setTimeout(resolve));
 		this.begin();
 	}
 
