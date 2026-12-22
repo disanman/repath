@@ -164,6 +164,8 @@ pub struct Capacitor {
     /// the run with the current the short draws from it. To start a tank with a
     /// charged capacitor and no current, run from initial conditions.
     pub ic: Option<f64>,
+    /// The operating point is being solved as though `ic` were not there.
+    discharged: bool,
     v_prev: f64,
     i_prev: f64,
     /// Mean current over the step just accepted — what the branch carried.
@@ -186,6 +188,7 @@ impl Capacitor {
             m,
             c: c.abs().max(1e-18),
             ic: None,
+            discharged: false,
             v_prev: 0.0,
             i_prev: 0.0,
             i_mean: 0.0,
@@ -250,6 +253,7 @@ impl Element for Capacitor {
             // point entirely.
             Mode::OperatingPoint | Mode::InitialConditions => {
                 let pinned = match (ctx.mode, self.ic) {
+                    (Mode::OperatingPoint, Some(_)) if self.discharged => None,
                     (_, Some(v0)) => Some(v0),
                     (Mode::InitialConditions, None) => Some(0.0),
                     _ => None,
@@ -318,6 +322,14 @@ impl Element for Capacitor {
         self.charge.restart(self.i_prev);
     }
 
+    fn starts_charged(&self) -> bool {
+        self.ic.is_some()
+    }
+
+    fn discharge(&mut self, discharged: bool) {
+        self.discharged = discharged;
+    }
+
     fn ac_stamp(&self, sys: &mut ComplexSystem, ctx: &AcCtx) {
         // Y = j*omega*C. At DC this is zero, which is an open circuit — correct.
         sys.add_admittance(
@@ -341,6 +353,9 @@ pub struct Inductor {
     pub l: f64,
     /// Initial current through the inductor, p -> m.
     pub ic: Option<f64>,
+    /// The current an operating point is to be solved around, where no initial
+    /// one is given. See [`Element::hold_current`].
+    held: Option<f64>,
     branch: usize,
     i_prev: f64,
     v_prev: f64,
@@ -364,6 +379,7 @@ impl Inductor {
             m,
             l: l.abs().max(1e-15),
             ic: None,
+            held: None,
             branch: 0,
             i_prev: 0.0,
             v_prev: 0.0,
@@ -421,6 +437,7 @@ impl Element for Inductor {
                 // pinned instead, replace that equation with `i = i0`.
                 let pinned = match (ctx.mode, self.ic) {
                     (_, Some(i0)) => Some(i0),
+                    (Mode::OperatingPoint, None) => self.held,
                     (Mode::InitialConditions, None) => Some(0.0),
                     _ => None,
                 };
@@ -485,6 +502,11 @@ impl Element for Inductor {
 
     fn corner(&mut self) {
         self.flux.restart(self.v_prev);
+    }
+
+    fn hold_current(&mut self, x: Option<&[f64]>) -> bool {
+        self.held = x.map(|x| x[self.branch]);
+        self.ic.is_none()
     }
 
     fn ac_stamp(&self, sys: &mut ComplexSystem, ctx: &AcCtx) {
@@ -746,6 +768,8 @@ pub struct Transformer {
     /// Winding resistances.
     pub r1: f64,
     pub r2: f64,
+    /// See [`Element::hold_current`].
+    held: Option<[f64; 2]>,
     branch: usize,
     i_prev: [f64; 2],
     v_prev: [f64; 2],
@@ -777,6 +801,7 @@ impl Transformer {
             k: k.clamp(0.0, 0.999_999),
             r1: 0.0,
             r2: 0.0,
+            held: None,
             branch: 0,
             i_prev: [0.0; 2],
             v_prev: [0.0; 2],
@@ -835,6 +860,10 @@ impl Element for Transformer {
             sys.add(p, k, 1.0);
             sys.add(m, k, -1.0);
             match ctx.mode {
+                Mode::OperatingPoint if self.held.is_some() => {
+                    sys.add(k, k, 1.0);
+                    sys.add_rhs(k, self.held.map_or(0.0, |held| held[w]));
+                }
                 // At DC the windings are their resistances and nothing more.
                 Mode::OperatingPoint => {
                     sys.add(k, p, 1.0);
@@ -895,6 +924,11 @@ impl Element for Transformer {
     fn corner(&mut self) {
         // The primary's, the one the trace follows, less what its copper drops.
         self.flux.restart(self.v_prev[0] - self.r1 * self.i_prev[0]);
+    }
+
+    fn hold_current(&mut self, x: Option<&[f64]>) -> bool {
+        self.held = x.map(|x| [x[self.branch], x[self.branch + 1]]);
+        true
     }
 
     fn ac_stamp(&self, sys: &mut ComplexSystem, ctx: &AcCtx) {
