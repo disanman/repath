@@ -11,6 +11,16 @@ early entries point at those instead.
 
 ---
 
+## 22 December 2026 — A charged capacitor across a coil starts with no current
+
+**A capacitor's initial voltage no longer starts a current in the inductor
+across it.** 1 µF charged to 1 V, across 1 mH and 1 Ω, started with 1 A already
+flowing and swung to 31 V. An inductor now starts with the current it has at
+rest, and that circuit rings down from 1 V as it does on a bench.
+([#176](https://github.com/repath-sim/repath/pull/176))
+
+---
+
 ## 22 December 2026 — What follows an edge is drawn right
 
 **A circuit that answers an edge in a few steps no longer reads low.** The
