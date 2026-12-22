@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { EXAMPLES, exampleDomain, type Example, type ExampleDomain } from '$lib/examples';
-	import { t } from '$lib/i18n';
+	import { t, tr } from '$lib/i18n';
 	import { search } from '$lib/search';
 	import { app } from '$lib/state.svelte';
 	import { Pressable, SearchField } from '$lib/ui';
@@ -68,7 +68,7 @@
 				<h3
 					class="m-0 flex items-center px-0.5 py-1 eyebrow"
 				>
-					{shelf}
+					{tr(shelf)}
 					<span class="ml-auto font-mono text-3xs font-normal tracking-normal opacity-60">
 						{examples.length}
 					</span>
@@ -83,16 +83,16 @@
 								class="flex w-full cursor-pointer flex-col gap-0.5 rounded-md border-0 bg-transparent px-1.5 py-1.5 text-left hover:bg-hover"
 							>
 								<span class="flex items-center gap-1.5 text-ui text-fg">
-									<span class="min-w-0 truncate">{example.name}</span>
+									<span class="min-w-0 truncate">{tr(example.name)}</span>
 									{#if example.analysis === 'frequency' || example.analysis === 'dc'}
 										<span
 											class="ml-auto shrink-0 rounded bg-control px-1 font-mono text-3xs leading-4 text-muted"
-											>{example.analysis === 'dc' ? t('DC') : t('AC')}</span
+											>{example.analysis === 'dc' ? 'DC' : 'AC'}</span
 										>
 									{/if}
 								</span>
 								<span class="line-clamp-2 text-3xs leading-snug text-muted">
-									{example.description}
+									{tr(example.description)}
 								</span>
 							</Pressable>
 						</li>
@@ -100,7 +100,7 @@
 				</ul>
 			</section>
 		{:else}
-			<p class="m-0 px-1 py-4 text-center text-2xs text-muted">No match for “{query.trim()}”.</p>
+			<p class="m-0 px-1 py-4 text-center text-2xs text-muted">{t('No match for “{query}”.', { query: query.trim() })}</p>
 		{/each}
 	</div>
 </div>

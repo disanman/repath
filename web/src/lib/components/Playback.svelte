@@ -120,7 +120,7 @@
 				class="whitespace-nowrap text-(--warn-text) narrow:hidden"
 				title={t('The solver is slower than the selected speed')}
 			>
-				{Math.round(keeping * 100)}% speed
+				{t('{percent}% speed', { percent: Math.round(keeping * 100) })}
 			</span>
 		{:else if started && !app.playing}
 			<span class="whitespace-nowrap text-muted narrow:hidden">

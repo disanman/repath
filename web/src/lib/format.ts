@@ -113,9 +113,19 @@ export class NewerFormatError extends Error {
 		what: string
 	) {
 		super(
-			`That ${what} was made by a newer version of repath (format ${found}). This version can read up to format ${FORMAT_VERSION}. Reload the page and open it again.`
+			t(
+				'This was made by a newer version of repath (format {found}). This version can read up to format {known}. Reload the page and open it again.',
+				{ found, known: FORMAT_VERSION }
+			)
 		);
 	}
+}
+
+/** Written out for each, since the article and the verb go with the noun in most languages. */
+function notACircuit(what: string): Error {
+	if (what === 'link') return new Error(t('That link is not a repath circuit.'));
+	if (what === 'draft') return new Error(t('That draft is not a repath circuit.'));
+	return new Error(what === 'file' ? t('That file is not a repath circuit.') : `That ${what} is not a repath circuit.`);
 }
 
 type Raw = Record<string, unknown>;
@@ -217,9 +227,9 @@ export function versionOf(raw: Raw): number {
  * the error, the way the person handed it over: a file, a link, a draft.
  */
 export function migrate(raw: unknown, what = 'file'): RepathDocument {
-	if (!isObject(raw)) throw new Error(`That ${what} is not a repath circuit.`);
+	if (!isObject(raw)) throw notACircuit(what);
 	if (raw.format !== undefined && raw.format !== FORMAT) {
-		throw new Error(`That ${what} is not a repath circuit.`);
+		throw notACircuit(what);
 	}
 	const found = versionOf(raw);
 	if (found > FORMAT_VERSION) throw new NewerFormatError(found, what);
@@ -227,7 +237,7 @@ export function migrate(raw: unknown, what = 'file'): RepathDocument {
 	for (let v = found; v < FORMAT_VERSION; v++) doc = MIGRATIONS[v](doc);
 	const schematic = doc.schematic as Schematic | undefined;
 	if (!isObject(schematic) || !Array.isArray(schematic.instances)) {
-		throw new Error(`That ${what} is not a repath circuit.`);
+		throw notACircuit(what);
 	}
 	const stopTime = doc.stopTime;
 	return {
@@ -277,7 +287,7 @@ export function parseDocument(text: string, what = 'file'): RepathDocument {
 	try {
 		raw = JSON.parse(text);
 	} catch {
-		throw new Error(`That ${what} is not a repath circuit.`);
+		throw notACircuit(what);
 	}
 	return migrate(raw, what);
 }

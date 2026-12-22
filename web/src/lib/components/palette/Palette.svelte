@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { ChevronRight, Plus } from '@lucide/svelte';
-	import { t } from '$lib/i18n';
-	import { SECTIONS, searchParts, sectionLabel, type PartEntry, type SectionId } from '$lib/parts/library';
+	import { t, tr } from '$lib/i18n';
+	import { partName, SECTIONS, searchParts, sectionLabel, type PartEntry, type SectionId } from '$lib/parts/library';
 	import { SUBCIRCUIT_PREFIX } from '$lib/schematic/model';
 	import { allParts, isArmed, pickPart, removeDrawingPart } from '$lib/parts/drawing';
 	import { Disclosure, SearchField, toasts } from '$lib/ui';
@@ -142,7 +142,7 @@
 	}
 
 	const tip = (part: PartEntry) =>
-		[part.label, part.description, part.caveat, removable(part) ? 'Right-click to delete' : '']
+		[partName(part), tr(part.description), part.caveat && tr(part.caveat), removable(part) && t('Right-click to delete')]
 			.filter(Boolean)
 			.join(' — ');
 </script>
@@ -210,15 +210,15 @@
 					>
 						<PartIcon kind={part.kind} class="h-[26px] w-[34px]" />
 						<div class="flex min-w-0 flex-col">
-							<span class="truncate text-ui">{part.label}</span>
+							<span class="truncate text-ui">{partName(part)}</span>
 							<span class="truncate text-3xs text-muted">
-								{sectionLabel(part.section)}{part.description ? ` · ${part.description}` : ''}
+								{tr(sectionLabel(part.section))}{part.description ? ` · ${tr(part.description)}` : ''}
 							</span>
 						</div>
 					</div>
 				{:else}
 					<p class="m-0 px-1 py-4 text-center text-2xs text-muted">
-						No match for “{query.trim()}”.
+						{t('No match for “{query}”.', { query: query.trim() })}
 					</p>
 				{/each}
 			</div>
@@ -302,14 +302,14 @@
 							triggerClass="group flex w-full cursor-pointer items-center gap-1 rounded border-0 bg-transparent px-0.5 py-1 text-left eyebrow hover:text-fg"
 						>
 							{#snippet trigger()}
-								{@render shelfHeading(section.id, section.label, shelf.length)}
+								{@render shelfHeading(section.id, tr(section.label), shelf.length)}
 							{/snippet}
 							<div class="grid grid-cols-[repeat(auto-fill,minmax(58px,1fr))] gap-1">
 								{#each shelf as part, i (part.kind + ':' + part.label + ':' + part.description)}
 									<!-- A long shelf is filed under headings of its own: chips by what they do. -->
 									{#if part.shelf && part.shelf !== shelf[i - 1]?.shelf}
 										<h4 class="col-span-full m-0 mt-1 px-0.5 text-3xs font-medium text-muted first:mt-0">
-											{part.shelf}
+											{tr(part.shelf)}
 										</h4>
 									{/if}
 									{@render tile(part)}

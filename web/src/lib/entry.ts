@@ -37,13 +37,13 @@ const UNITS = ['Ω', 'F', 'H', 'V', 'A', 'Hz', 's', 'W'];
 /** Why `raw` was not taken as a value of `unit`, in the field's words. */
 export function entryRefusal(raw: string, unit: string): string {
 	const text = raw.trim();
-	if (unit === '') return `“${text}” is not a number.`;
+	if (unit === '') return t('“{text}” is not a number.', { text });
 	// Something that would parse as some other quantity is the wrong unit,
 	// which is a different mistake from a typo and is worth naming as one.
 	if (UNITS.some((other) => other !== unit && parseQuantity(raw, other) !== null)) {
-		return `“${text}” is not in ${unit}.`;
+		return t('“{text}” is not in {unit}.', { text, unit });
 	}
-	return `“${text}” is not a number.`;
+	return t('“{text}” is not a number.', { text });
 }
 
 /**
@@ -84,10 +84,10 @@ export function draftChanged(draft: string, shown: string): boolean {
  * a part renamed `my part` replayed as `my`.
  */
 export function nameRefusal(name: string): string | null {
-	if (/\s/.test(name)) return 'A name cannot have spaces in it.';
+	if (/\s/.test(name)) return t('A name cannot have spaces in it.');
 	const reserved = /[.:,]/.exec(name);
 	if (reserved) {
-		return `A name cannot contain “${reserved[0]}”: repath uses it to build other names.`;
+		return t('A name cannot contain “{character}”: repath uses it to build other names.', { character: reserved[0] });
 	}
 	return null;
 }

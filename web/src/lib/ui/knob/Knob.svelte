@@ -150,7 +150,7 @@
 			<TextInput
 				class="h-6 w-20 rounded-control border border-accent bg-control px-1.5 font-mono text-ui text-fg outline-none"
 				value={shown.replace(' %', '')}
-				aria-label="{label} in percent"
+				aria-label={t('{name} in percent', { name: label })}
 				inputmode="decimal"
 				autofocus
 				onfocus={(e) => e.currentTarget.select()}

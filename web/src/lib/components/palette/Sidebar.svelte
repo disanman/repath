@@ -50,15 +50,15 @@
 		choose('parts');
 	}
 
-	const TABS: Array<{ id: Tab; label: string }> = [
-		{ id: 'parts', label: 'Parts' },
-		{ id: 'examples', label: 'Examples' }
-	];
+	const tabs = $derived<Array<{ id: Tab; label: string }>>([
+		{ id: 'parts', label: t('Parts') },
+		{ id: 'examples', label: t('Examples') }
+	]);
 </script>
 
 <svelte:window onkeydown={onWindowKey} />
 
-<Tabs items={TABS} value={tab} onChange={choose} aria-label={t('Sidebar')} class="h-full w-full">
+<Tabs items={tabs} value={tab} onChange={choose} aria-label={t('Sidebar')} class="h-full w-full">
 	{#snippet panel(id)}
 		{#if id === 'parts'}
 			<Palette focusSearch={searching} />

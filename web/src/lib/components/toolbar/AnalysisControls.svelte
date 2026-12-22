@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { t } from '$lib/i18n';
+	import { t, tc, tn } from '$lib/i18n';
 	import { Button, Select, UnitField } from '$lib/ui';
 	import { definitionFor } from '$lib/schematic/model';
 	import { LOGIC_FAMILIES } from '$lib/schematic/logic';
@@ -7,11 +7,11 @@
 	import { formatValue, parseValue } from '$lib/units';
 	import type { Analysis } from '$lib/format';
 
-	const ANALYSES = [
-		{ value: 'transient', label: 'Transient' },
-		{ value: 'frequency', label: 'Frequency' },
-		{ value: 'dc', label: 'DC sweep' }
-	];
+	const analyses = $derived([
+		{ value: 'transient', label: t('Transient') },
+		{ value: 'frequency', label: t('Frequency') },
+		{ value: 'dc', label: t('DC sweep') }
+	]);
 
 	/** The sources the sweep can turn, for the picker. */
 	const sourceItems = $derived(app.dcSources.map((s) => ({ value: s.name, label: s.name })));
@@ -32,7 +32,7 @@
 </script>
 
 <Select
-	items={ANALYSES}
+	items={analyses}
 	value={app.analysis}
 	onChange={(value) => app.setAnalysis(value as Analysis)}
 	aria-label={t('Analysis')}
@@ -40,7 +40,7 @@
 
 {#if app.analysis === 'frequency'}
 	<UnitField
-		prefix="from"
+		prefix={tc('range', 'from')}
 		unit="Hz"
 		value={formatValue(app.acStart, 3)}
 		commit={(text) => {
@@ -50,7 +50,7 @@
 		aria-label={t('Sweep start frequency')}
 	/>
 	<UnitField
-		prefix="to"
+		prefix={tc('range', 'to')}
 		unit="Hz"
 		value={formatValue(app.acStop, 3)}
 		commit={(text) => {
@@ -77,7 +77,7 @@
 		</span>
 	{/if}
 	<UnitField
-		prefix="from"
+		prefix={tc('range', 'from')}
 		unit={sweptUnit}
 		width="3.5rem"
 		value={formatValue(app.dcStart, 4)}
@@ -88,7 +88,7 @@
 		aria-label={t('Sweep start value')}
 	/>
 	<UnitField
-		prefix="to"
+		prefix={tc('range', 'to')}
 		unit={sweptUnit}
 		width="3.5rem"
 		value={formatValue(app.dcStop, 4)}
@@ -99,7 +99,7 @@
 		aria-label={t('Sweep stop value')}
 	/>
 	<UnitField
-		prefix="step"
+		prefix={tc('range', 'step')}
 		unit={sweptUnit}
 		width="3.5rem"
 		value={formatValue(app.dcStep, 4)}
@@ -116,7 +116,7 @@
 		</span>
 	{:else}
 		<span class="shrink-0 font-mono text-2xs text-muted" title={t('Points in the sweep')}>
-			{app.dcPlan.values.length} pts
+			{tn(app.dcPlan.values.length, '{count} pt', '{count} pts')}
 		</span>
 	{/if}
 {:else}
@@ -126,7 +126,7 @@
 		is watched through, and what Single captures one of.
 	-->
 	<UnitField
-		prefix="window"
+		prefix={tc('time', 'window')}
 		unit="s"
 		title={t('Simulated time across the screen')}
 		value={formatValue(app.stopTime, 3)}
@@ -145,7 +145,7 @@
 	with it.
 -->
 <UnitField
-	prefix="at"
+	prefix={tc('temperature', 'at')}
 	unit="°C"
 	width="2.5rem"
 	value={String(app.temperature)}
@@ -185,10 +185,10 @@
 		app.setSample(0);
 	}}
 	title={app.sample > 0
-		? `Sample #${app.sample}. Click: new sample. Right-click: nominal values.`
+		? t('Sample #{number}. Click: new sample. Right-click: nominal values.', { number: app.sample })
 		: t('Use random part values within each tolerance')}
 >
-	{app.sample > 0 ? `sample #${app.sample}` : t('nominal')}
+	{app.sample > 0 ? t('sample #{number}', { number: app.sample }) : tc('part values', 'nominal')}
 </Button>
 
 <!--
@@ -201,8 +201,8 @@
 	class="tabular-nums"
 	onclick={() => app.setSweep(app.sweepCount > 0 ? 0 : 25)}
 	title={app.sweepCount > 0
-		? `${app.sweepCount} samples. The band shows their spread.`
+		? tn(app.sweepCount, '{count} sample. The band shows its spread.', '{count} samples. The band shows their spread.')
 		: t('Run 25 samples and shade their spread')}
 >
-	{app.sweepCount > 0 ? `×${app.sweepCount}` : t('sweep')}
+	{app.sweepCount > 0 ? `×${app.sweepCount}` : tc('button', 'sweep')}
 </Button>
