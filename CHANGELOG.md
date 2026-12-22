@@ -32,6 +32,7 @@ in 3D. A diode is glass or black by its preset, with the band at its cathode. Th
 transistors are in the TO-92 case, with the legs in the order of a 2N3904, a
 2N3906 and a 2N7000: from the left, with the flat side to you, emitter, base,
 collector, and source, gate, drain.
+An embedded circuit no longer downloads the examples, which it never shows.
 ([#172](https://github.com/repath-sim/repath/pull/172))
 
 ---

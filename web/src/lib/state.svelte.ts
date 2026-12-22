@@ -21,7 +21,7 @@ import {
 	type TransientRun
 } from './engine';
 import { locateFailure, type LocatedFailure } from './schematic/culprits';
-import { EXAMPLES, exampleById } from './examples';
+import { exampleFor } from './example-shelf';
 import { sampleIndexAt } from './schematic/flow';
 import { contactControlFrom, isHighAt, keptOperations } from './schematic/contacts';
 import { Acquisition } from './acquire';
@@ -4659,7 +4659,7 @@ class AppState {
 	 * left first, so the step being undone is the drawing's and not a block's.
 	 */
 	loadExample(id: string): void {
-		const example = exampleById(id);
+		const example = exampleFor(id);
 		this.trace.record({ op: 'example', id: example.id });
 		while (this.depth > 0) this.leaveBlock();
 		this.replaceDocument(() => {
