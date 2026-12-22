@@ -175,6 +175,9 @@ The first set, chosen for a first Arduino lesson:
 | Push button | `pushbutton` | 1, 2 to a; 3, 4 to b | Rigid, 0.3 in by 0.2 in, made to straddle the channel |
 | Potentiometer | `potentiometer` | a, wiper, b | Rigid, in a row, 0.2 in apart |
 | Battery | `battery` | plus (red lead), minus (black lead) | Two flying leads, each end plugged anywhere |
+| Diode | `diode` | anode, cathode (the band) | Flexible, 0.3 in to 1 in. Its case, DO-35 or DO-41, from its preset |
+| NPN, PNP | `npn`, `pnp` | emitter, base, collector | Rigid, in a row, 0.1 in apart: TO-92, as a 2N3904 and a 2N3906 |
+| NMOS | `nmos` | source, gate, drain | The same, as a 2N7000 |
 | Arduino Uno | `ic:ArduinoUno` | none: it holds sockets, see below | Off the board |
 
 Jumpers are not parts; see below.

@@ -720,7 +720,8 @@ export function arrangeSchematic(
 							cursor += 80;
 							attachSpread(copy);
 						} else attachRest(copy, []);
-						cursor += bounds.w + 40;
+						// A transistor is 42 wide, and what comes after it is on the grid.
+						cursor += onLattice(bounds.w) + 40;
 					}
 					cursor += SLOT;
 					break;

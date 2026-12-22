@@ -24,6 +24,10 @@ export const BOARD_COLOURS = {
 	ink: '#2c3038',
 	resistor: '#d8c39a',
 	capacitor: '#d9902f',
+	/** A glass diode, and the band at a diode's cathode: black on glass, silver on black. */
+	glass: '#c9713a',
+	bandOnGlass: '#17181b',
+	bandOnBlack: '#d5d9df',
 	battery: '#2d3138',
 	button: '#2a2d33',
 	cap: '#5a606a',

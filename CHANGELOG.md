@@ -11,6 +11,17 @@ early entries point at those instead.
 
 ---
 
+## 22 December 2026 — Diodes and transistors on the breadboard
+
+**The diode, the NPN, the PNP and the NMOS plug into the breadboard**, flat and
+in 3D. A diode is glass or black by its preset, with the band at its cathode. The
+transistors are in the TO-92 case, with the legs in the order of a 2N3904, a
+2N3906 and a 2N7000: from the left, with the flat side to you, emitter, base,
+collector, and source, gate, drain.
+([#TRANS](https://github.com/repath-sim/repath/pull/TRANS))
+
+---
+
 ## 22 December 2026 — A servo, an LCD and an LED matrix beside the breadboard
 
 **The modules go on the breadboard's table.** The servo, the 16×2 LCD and the
