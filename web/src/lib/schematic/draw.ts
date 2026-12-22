@@ -116,6 +116,8 @@ export function leadAxis(def: ComponentDef, rotation: Rotation): 'x' | 'y' {
 		const only = turned[0] ?? { x: 0, y: 0 };
 		return Math.abs(only.x) >= Math.abs(only.y) ? 'x' : 'y';
 	}
+	// A module's row of legs below it: they leave downwards, however wide the row.
+	if (spreadY === 0 && turned.length > 2) return 'y';
 	return spreadX >= spreadY ? 'x' : 'y';
 }
 
