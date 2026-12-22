@@ -17,12 +17,14 @@ import { boardHoles, boardPieces } from './models/board';
 import { holderHoles, holderPieces } from './models/holder';
 import { jumperPieces } from './models/jumper';
 import { partPieces, type LegPoint } from './models/parts';
-import { pieceTriangles, type HoleSet, type SceneItem } from './pieces';
-import { endScenePoint, surfaceHeight } from './space';
+import { pieceTriangles, type HoleSet, type Piece, type SceneItem } from './pieces';
+import { MM, endScenePoint, surfaceHeight } from './space';
 
 export interface BoardScene {
 	items: SceneItem[];
 	holes: HoleSet[];
+	/** What it all stands on: a flat face, lit in its middle and gone at its edge. Null with nothing on it. */
+	table: Piece | null;
 	/** What a fit takes in: the table's bounds. */
 	bounds: Rect | null;
 }
@@ -31,6 +33,20 @@ export interface BoardSceneSource {
 	schematic: Schematic;
 	breadboard: Breadboard;
 	table: Table;
+}
+
+/** How far the light on the table reaches past what is on it. */
+const TABLE_MARGIN = 160 * MM;
+
+function tablePiece(bounds: Rect): Piece {
+	const size = Math.max(bounds.w, bounds.h * 1.25) + 2 * TABLE_MARGIN;
+	return {
+		shape: 'quad',
+		geometry: { width: size, depth: size },
+		at: { position: [bounds.x + bounds.w / 2, 0, bounds.y + bounds.h / 2] },
+		material: 'table',
+		colour: '#2b323d'
+	};
 }
 
 export function boardScene({ schematic, breadboard, table }: BoardSceneSource): BoardScene {
@@ -69,12 +85,12 @@ export function boardScene({ schematic, breadboard, table }: BoardSceneSource): 
 		const pieces = partPieces(instance, legs, { body: table.batteries.get(instance.id), ground });
 		if (pieces.length > 0) items.push({ id: instance.id, kind: 'part', pieces });
 	}
-	return { items, holes, bounds: table.bounds };
+	return { items, holes, table: table.bounds && tablePiece(table.bounds), bounds: table.bounds };
 }
 
-/** How many triangles the scene is drawn with: its pieces, and two for each hole. */
+/** How many triangles the scene is drawn with: its pieces, the table, and two for each hole. */
 export function sceneTriangles(scene: BoardScene): number {
-	let count = 0;
+	let count = scene.table ? pieceTriangles(scene.table) : 0;
 	for (const item of scene.items) for (const piece of item.pieces) count += pieceTriangles(piece);
 	for (const set of scene.holes) count += 2 * set.points.length;
 	return count;
