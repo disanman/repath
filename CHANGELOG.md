@@ -28,7 +28,7 @@ angle it hides the ones behind it too.
 
 **A narrow window opens from above.** Where a hole is smallest the board opens on Top.
 
-[#PR](https://github.com/repath-sim/repath/pull/PR)
+([#173](https://github.com/repath-sim/repath/pull/173))
 
 ---
 

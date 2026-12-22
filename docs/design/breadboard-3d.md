@@ -1045,7 +1045,7 @@ Flat is the default.
    top-down inset.
    *Checked by:* the gesture decisions as pure functions in Node; browser
    checks with touch at the three widths.
-   *Done in #PR.* What step 7 built is what a finger uses: `Editor3D` already
+   *Done in #173.* What step 7 built is what a finger uses: `Editor3D` already
    gave a finger the tool's presses and a wider reach (14 px against 6) and
    held a press on bare table back. What this adds:
    - `three/touch.ts` decides what two fingers ask of the camera, as pure
