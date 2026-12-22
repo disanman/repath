@@ -100,8 +100,16 @@ function text(
 	}
 ): string {
 	const anchor = options.align ?? 'middle';
+	// The canvas names the edge of the text box that sits on the point, and so
+	// does SVG: bottom and top are the box's edges, not a baseline of the letters.
 	const baseline =
-		options.baseline === 'middle' ? 'central' : options.baseline === 'top' ? 'hanging' : 'auto';
+		options.baseline === 'middle'
+			? 'central'
+			: options.baseline === 'top'
+				? 'text-before-edge'
+				: options.baseline === 'bottom'
+					? 'text-after-edge'
+					: 'auto';
 	const weight = options.weight ? ` font-weight="${options.weight}"` : '';
 	return `<text x="${n(at.x)}" y="${n(at.y)}" text-anchor="${anchor}" dominant-baseline="${baseline}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="${n(options.size)}"${weight} fill="${xml(options.ink)}">${xml(content)}</text>`;
 }
