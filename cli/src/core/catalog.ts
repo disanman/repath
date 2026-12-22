@@ -18,6 +18,7 @@ import {
 } from '$lib/schematic/model';
 import { formatWithUnit, parseQuantity, parseValue } from '$lib/units';
 import { choices, nearest, type Fault } from './faults';
+import { sitting } from './holes';
 
 export type Params = Record<string, number | string>;
 
@@ -65,7 +66,12 @@ export function resolveType(text: string, at: string, faults: Fault[]): string |
 	if (isKnownKind(text) && !BUILT_IN.some((entry) => entry.kind === text)) return text;
 
 	const similar = searchParts(PARTS, text).slice(0, 5).map((entry) => entry.kind);
-	const near = nearest(text, PARTS.map((entry) => entry.kind)) ?? similar[0];
+	// What the words find says more than how they are spelt: a transistor is not a resistor.
+	const near =
+		similar.length === 1
+			? similar[0]
+			: (nearest(text, similar.length > 0 ? similar : PARTS.map((entry) => entry.kind)) ??
+				similar.find((kind) => kind.toLowerCase().includes(folded)));
 	faults.push({
 		code: 'unknown_type',
 		at,
@@ -216,6 +222,8 @@ export interface PartDetail extends PartSummary {
 	pins: PinDetail[];
 	params: ParamDetail[];
 	/** What the model leaves out. */
+	/** How it goes on a breadboard, in words. */
+	breadboard: string;
 	caveat?: string;
 }
 
@@ -259,6 +267,7 @@ export function describeType(kind: string): PartDetail {
 			...(param.description ? { description: param.description } : {}),
 			...(isAdvanced(param) ? { advanced: true as const } : {})
 		})),
+		breadboard: sitting(kind),
 		...(entry?.caveat ? { caveat: entry.caveat } : {})
 	};
 }

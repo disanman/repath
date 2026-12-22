@@ -161,6 +161,14 @@ cut, as the app cuts any long label.
 The last one is for a board that must be a certain way, a wrong one included:
 "build this mistake" is a thing a teacher asks for.
 
+The placer is the one thing here the app does not have, since there a person does
+it. It only chooses. How far a leg bends, what a hole is and what a board joins
+are the app's to say, and every board it makes is compiled by the app and compared
+with what was asked: one that differs is a fault of ours and is never saved. It is
+greedy and deterministic. It follows the current from the Uno or the battery, puts
+each part where it needs the fewest jumpers, and gives 0 V and the supply a rail
+once three things hang from them. It does not search for the shortest wiring.
+
 ### Whole or in pieces
 
 **One shape, applied whole or as a patch, and always checked as a whole.**
@@ -211,15 +219,16 @@ to redraw one is refused, saying so.
 
 ## Tools
 
-Nine. A test of the list was whether two of them could be confused.
+Ten. A test of the list was whether two of them could be confused.
 
 | Tool | What it does |
 |---|---|
 | `search_parts` | Find part types by what they are called or for |
 | `describe_part` | One type in full: pins, parameters with units, defaults and ranges, breadboard legs |
+| `list_circuits` | The files in the folder |
 | `write_circuit` | Create a circuit, or replace one whole |
 | `edit_circuit` | Change part of one |
-| `read_circuit` | The circuit as its description, with its nets, checks and revision |
+| `read_circuit` | The circuit as its description, with its checks and revision |
 | `program_chip` | Put a sketch or a HEX file on an Uno or an ATmega328P |
 | `simulate` | Run it and measure: `transient` or `ac` |
 | `render_circuit` | A PNG of the schematic or the breadboard |
@@ -232,6 +241,8 @@ Nine. A test of the list was whether two of them could be confused.
   to the person and not to the model. The language reference is a resource
   (`repath://guide`) for those that can use it, and its essentials are in the
   tool descriptions for the rest.
+- **`list_circuits` came from trying it.** Asked to change a circuit it did not
+  make, an agent has no other way to learn what the file is called.
 - **No prompts yet.** A prompt is a shortcut for a person. Worth adding once it
   is known what people ask for.
 
@@ -456,14 +467,14 @@ tools. It brings no web server; the old package brings Express and Hono.
 ## PR by PR
 
 1. This document. **Merged.**
-2. **The core and the CLI.** `cli/`, the schematic layout opened to any
+2. **The core and the CLI. Merged.** `cli/`, the schematic layout opened to any
    connectivity, the language for schematics, `repath check` and `repath run`.
-3. **The MCP server.** The folder, revisions, the worker; `search_parts`,
+3. **The MCP server. Merged.** The folder, revisions, the worker; `search_parts`,
    `describe_part`, `write_circuit`, `edit_circuit`, `read_circuit`, `simulate`,
    `share_link`. An RC filter from end to end.
-4. **Breadboards, programs, pictures.** The placer, `program_chip`,
-   `render_circuit`. A blinking LED from end to end.
-5. Timed actions, DC sweeps, holding a circuit to limits.
-6. The task set grown and tried with several models; tool text changed from what
+4. **Breadboards and pictures. Merged.** The placer, `render_circuit`.
+5. **Programs.** `program_chip`, serial output. A blinking LED from end to end.
+6. Timed actions, DC sweeps, holding a circuit to limits.
+7. The task set grown and tried with several models; tool text changed from what
    they get wrong.
-7. Packaging for people without a checkout, if the owner decides to publish.
+8. Packaging for people without a checkout, if the owner decides to publish.

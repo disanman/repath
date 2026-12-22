@@ -16,11 +16,16 @@
 		"check": "tsc",
 		"test": "vitest run"
 	},
+	"optionalDependencies": {
+		"@napi-rs/canvas": "1.2.1"
+	},
 	"devDependencies": {
+		"@modelcontextprotocol/client": "2.6.0",
+		"@modelcontextprotocol/server": "2.6.0",
 		"@types/node": "26.2.0",
 		"typescript": "6.0.3",
-		"vite": "8.2.0",
-		"vitest": "4.1.10",
+		"vite": "8.4.5",
+		"vitest": "4.1.12",
 		"zod": "4.6.7"
 	}
 }

@@ -11,7 +11,7 @@ early entries point at those instead.
 
 ---
 
-## 21 December 2026 — Take the drawing out as an SVG
+## 22 December 2026 — Take the drawing out as an SVG
 
 **File → Export as SVG** writes the schematic as a file that opens as a picture
 and reads as text: every part, wire, designator and value in it by name. The
@@ -23,6 +23,18 @@ see; a drawing in plain text can be read, diffed, and checked against a netlist
 by anything that can read a file.
 
 [#114](https://github.com/repath-sim/repath/pull/114)
+
+---
+
+## 22 December 2026 — An AI agent can build a breadboard, and look at it
+
+**Ask an AI agent for a circuit on a breadboard.** It says what is joined, and
+repath chooses the holes and the jumpers: parts along the current, 0 V and the
+supply on the rails. It can also put a leg in a hole you name, or copy a board
+you have in front of you, jumper by jumper. A later change moves only the parts
+it must. The agent can now also see a picture of any circuit, schematic or
+breadboard, as the app draws it. `repath draw` saves one from a terminal.
+([#146](https://github.com/repath-sim/repath/pull/146))
 
 ---
 
@@ -49,6 +61,19 @@ one part that cannot be flipped on its own yet; that limitation is in
 `BACKLOG.md`.
 
 [#113](https://github.com/repath-sim/repath/pull/113)
+
+---
+
+## 21 December 2026 — Circuits by an AI agent
+
+**An AI agent can make, check, run and share a circuit.** repath is now also an
+MCP server, for Claude, Cursor and others. The agent names the parts and what
+each pin is on, and repath draws the circuit. It measures the run in numbers,
+changes values, and gives you a link or a file to open in the app. For now it
+makes schematics. Breadboards it can read, run and measure.
+
+It is run from a checkout, and works in one folder that you name. See the README.
+([#144](https://github.com/repath-sim/repath/pull/144))
 
 ---
 

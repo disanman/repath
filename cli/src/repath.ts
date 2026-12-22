@@ -8,6 +8,9 @@ import { Refusal, sentence, type Fault } from './core/faults';
 import { Description, readAs } from './core/language';
 import { simulateAc, simulateTransient, type AcAnswer, type TransientAnswer } from './core/simulate';
 import { loadEngine } from './host/engine';
+import { draw } from './host/picture';
+import { isRun, serveRun } from './host/runner';
+import { serve } from './mcp/server';
 
 const USAGE = `repath <command>
 
@@ -15,6 +18,8 @@ const USAGE = `repath <command>
   show <file>                  Print a circuit as its description
   build <description> <file>   Make a circuit from a description (- reads it from the input)
   run <file>                   Simulate a circuit and measure it
+  draw <file> <picture>        Draw a circuit as a PNG
+  mcp --dir <folder>           Serve the circuits in a folder to an AI agent, over stdio
 
 Options for run
   -s, --signal <signal>        V(net), V(R1.a), V(a,b) or I(R1). Repeat for more
@@ -39,6 +44,7 @@ async function main(args: string[]): Promise<number> {
 			from: { type: 'string' },
 			ac: { type: 'boolean' },
 			json: { type: 'boolean' },
+			dir: { type: 'string' },
 			help: { type: 'boolean', short: 'h' }
 		}
 	});
@@ -76,6 +82,12 @@ async function main(args: string[]): Promise<number> {
 			report([...readCircuit(text).checks, ...notes]);
 			return EXIT.fine;
 		}
+		case 'draw': {
+			const picture = file(1, 'picture to write');
+			const { png } = await draw(readCircuit(readFileSync(file(0, 'file'), 'utf8')), { width: 1600, height: 1600 });
+			writeFileSync(picture, png);
+			return EXIT.fine;
+		}
 		case 'run': {
 			const circuit = readCircuit(readFileSync(file(0, 'file'), 'utf8'));
 			const faults: Fault[] = [];
@@ -94,6 +106,10 @@ async function main(args: string[]): Promise<number> {
 			console.log(values.json ? JSON.stringify(answer, null, 2) : table(answer));
 			return EXIT.fine;
 		}
+		case 'mcp':
+			if (!values.dir) throw new UsageError('Name the folder of circuits with --dir.');
+			serve(values.dir);
+			return EXIT.fine;
 		case undefined:
 			throw new UsageError('Name a command.');
 		default:
@@ -123,11 +139,15 @@ function table(answer: TransientAnswer | AcAnswer): string {
 	return lines.join('\n');
 }
 
-try {
-	process.exitCode = await main(process.argv.slice(2));
-} catch (cause) {
-	const usage = cause instanceof UsageError || (cause as { code?: string }).code?.startsWith('ERR_PARSE_ARGS');
-	if (cause instanceof Refusal) for (const fault of cause.faults) console.error(`error: ${sentence(fault)}`);
-	else console.error(usage ? `${(cause as Error).message}\n\n${USAGE}` : `error: ${(cause as Error).message}`);
-	process.exitCode = usage ? EXIT.usage : EXIT.wrong;
+// A run is a thread of this same file. See host/runner.ts.
+if (isRun()) await serveRun();
+else {
+	try {
+		process.exitCode = await main(process.argv.slice(2));
+	} catch (cause) {
+		const usage = cause instanceof UsageError || (cause as { code?: string }).code?.startsWith('ERR_PARSE_ARGS');
+		if (cause instanceof Refusal) for (const fault of cause.faults) console.error(`error: ${sentence(fault)}`);
+		else console.error(usage ? `${(cause as Error).message}\n\n${USAGE}` : `error: ${(cause as Error).message}`);
+		process.exitCode = usage ? EXIT.usage : EXIT.wrong;
+	}
 }
