@@ -27,6 +27,27 @@ gives a pulse of half the supply first.
 
 ---
 
+## 22 December 2026 — Build on the 3D board by finger
+
+**One finger builds, two move the view.** A finger on a part, a leg or a jumper edits,
+as a mouse does, and a finger on a hole with the jumper tool in hand starts a jumper.
+On bare table it pans, once it moves. Two fingers pinch to zoom about the middle of
+them, turn to turn the view about the point under that middle, and move together:
+up and down tilts the view, sideways pans it. Whether it is a tilt or a pinch is
+decided on the first 12 px and holds until the fingers lift. A second finger that
+lands during an edit calls the edit off.
+
+**A magnified view above the finger.** While a finger drags a leg or a jumper end, a
+square above it shows the same board from straight above, larger, centred on the end,
+with the holes it would take framed. A fingertip hides the hole under it, and at an
+angle it hides the ones behind it too.
+
+**A narrow window opens from above.** Where a hole is smallest the board opens on Top.
+
+([#173](https://github.com/repath-sim/repath/pull/173))
+
+---
+
 ## 22 December 2026 — An AI agent can work the circuit and hold it to a limit
 
 **Ask an AI agent if the button works, and it presses it.** While a circuit
