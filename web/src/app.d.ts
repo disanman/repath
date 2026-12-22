@@ -8,6 +8,10 @@ declare global {
 		// interface PageState {}
 		// interface Platform {}
 	}
+
+	/** Set at build time by `define` in vite.config.ts; absent under other configs. */
+	const __APP_VERSION__: string | undefined;
+	const __APP_COMMIT__: string | undefined;
 }
 
 export {};

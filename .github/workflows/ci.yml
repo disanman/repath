@@ -133,12 +133,22 @@ jobs:
       - run: npm test -- --reporter=dot
         working-directory: web
         if: env.TESTS_MOUNTED == '1'
+      # The app shows the commit it was built from. On a pull request
+      # `GITHUB_SHA` is a merge commit that exists nowhere else, so it is the
+      # branch's head that gets named; on a push to `main` it is the commit
+      # being deployed, because this is the build the deploy publishes.
       - run: npm run build
         working-directory: web
+        env:
+          BUILD_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
       # The 3D board and three.js are a download of their own. This reads the
       # build and fails if a first visit would fetch any of it, or if it has
       # grown past its budget.
       - run: npm run check:bundle
+        working-directory: web
+      # One version for the whole project: a release that bumped some of the
+      # files and not the rest is caught here, before anybody tags it.
+      - run: npm run check:version
         working-directory: web
 
       # The command line is the app's own modules without the browser, so a

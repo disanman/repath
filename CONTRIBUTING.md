@@ -47,7 +47,7 @@ cd web && npm install && npm run dev
 
 ## Before you open a pull request
 
-If a user would notice the change, give it an entry at the top of
+If a user would notice the change, give it an entry at the top of the newest version in
 [CHANGELOG.md](CHANGELOG.md): what they can do now, or what stopped going wrong,
 in their words rather than the code's, with a link to the pull request. The
 mechanism goes in the pull request; the changelog is the tour.
@@ -193,6 +193,31 @@ weight:
 Match the surrounding code. Comments explain *why*, not *what* — the reader can
 see what a line does, and a comment that restates it is noise that goes stale.
 Where a constant was chosen rather than derived, say what it is trading off.
+
+## Versions
+
+The whole project has one version number, in `X.Y.Z`: the app, the command line,
+the MCP server (which reports it) and the engine. It is written in the workspace's
+`Cargo.toml`, `web/package.json` and `cli/package.json`, with their lock files,
+and `npm run check:version` in `web` fails if they differ. The app shows it, and
+the commit it was built from, at the bottom of its language menu. The saved
+circuit's file format has a version of its own, in `web/src/lib/format.ts`, which
+this one does not touch.
+
+A release is not a deploy. Every green merge to `main` is published, as before,
+whether or not anybody cuts a release. To cut one, in a pull request:
+
+1. Bump the number in the files above, lock files included.
+2. In [CHANGELOG.md](CHANGELOG.md), put a `## X.Y.Z — date` heading above the
+   entries since the last release.
+
+After it is merged, tag that commit on `main` as `vX.Y.Z` and make a GitHub
+release from the tag, with that changelog section as its notes.
+
+Before 1.0 a minor, `0.N.0`, is a group of features, and a patch, `0.N.P`, is
+fixes only. The versions 0.1.0 to 0.5.0 were assigned afterwards, from the dates of
+the changelog's entries, and their tags exist at the commit where each group's last
+entry reached `main`.
 
 ## Licence
 

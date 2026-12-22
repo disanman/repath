@@ -1,7 +1,7 @@
 {
 	"name": "web",
 	"private": true,
-	"version": "0.0.1",
+	"version": "0.6.0",
 	"type": "module",
 	"scripts": {
 		"wasm": "wasm-pack build ../crates/repath-wasm --release --target web --out-dir ../../web/src/lib/wasm --out-name repath",
@@ -13,6 +13,7 @@
 		"dev:site": "vite --config site.vite.config.ts",
 		"build:site": "vite build --config site.vite.config.ts",
 		"check:bundle": "node scripts/check-bundle.mjs",
+		"check:version": "node scripts/check-version.mjs",
 		"i18n": "node scripts/i18n.mjs",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
