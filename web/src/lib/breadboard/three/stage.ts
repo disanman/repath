@@ -217,6 +217,9 @@ export class Stage {
 	/** What the editor marks: frames, drawn over the board, and the holes in another colour. */
 	private readonly marks = new Group();
 	private markOwned: Array<{ dispose(): void }> = [];
+	/** What is held in the hand while an edit is under way: drawn lit, as the board's own parts are. */
+	private readonly ghost = new Group();
+	private ghostOwned: Array<{ dispose(): void }> = [];
 	private marked: { pieces: readonly Piece[]; holes: ReadonlyMap<string, string> } = { pieces: [], holes: new Map() };
 	/** Whether any hole is in a colour that is not its own. */
 	private tinted = false;
@@ -240,7 +243,7 @@ export class Stage {
 		const sky = new HemisphereLight('#ffffff', '#8c919b', 2.1);
 		const sun = new DirectionalLight('#ffffff', 1.5);
 		sun.position.set(-0.45, 1, 0.55);
-		this.scene.add(sky, sun, this.content, this.marks, this.extras, this.lights);
+		this.scene.add(sky, sun, this.content, this.ghost, this.marks, this.extras, this.lights);
 	}
 
 	/** The colour of the table, which is everything the board does not cover. */
@@ -303,6 +306,19 @@ export class Stage {
 	setMarks(pieces: readonly Piece[], holes: ReadonlyMap<string, string>): void {
 		this.marked = { pieces, holes };
 		this.drawMarks();
+		this.invalidate();
+	}
+
+	/**
+	 * Draw `pieces` over the board, each as it is: the part or the jumper in the
+	 * hand, lifted from where it will land. A few pieces, made again at each
+	 * change; the board is not.
+	 */
+	setGhost(pieces: readonly Piece[]): void {
+		this.ghost.clear();
+		for (const thing of this.ghostOwned) thing.dispose();
+		this.ghostOwned = [];
+		for (const piece of pieces) this.ghost.add(this.single(piece, this.ghostOwned));
 		this.invalidate();
 	}
 
@@ -483,9 +499,11 @@ export class Stage {
 	private clear(): void {
 		this.content.clear();
 		this.marks.clear();
-		for (const thing of [...this.owned, ...this.markOwned]) thing.dispose();
+		this.ghost.clear();
+		for (const thing of [...this.owned, ...this.markOwned, ...this.ghostOwned]) thing.dispose();
 		this.owned = [];
 		this.markOwned = [];
+		this.ghostOwned = [];
 		this.holeMeshes.clear();
 		// The run is shown on what is drawn: with that gone it is shown on nothing until it is given again.
 		this.moving = [];

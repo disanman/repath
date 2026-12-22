@@ -106,7 +106,9 @@
 				{#if app.onDrawing}
 					<li>Click a part: select · in a run: operate</li>
 				{:else if app.onBoard && app.board3d}
-					<li>Drag: move · right drag: turn · wheel: zoom</li>
+					<li>Drag from a hole: jumper · drag a part or a leg end: move</li>
+					<li>Right drag, <kbd class={kbd}>Ctrl</kbd> drag: turn · middle drag, <kbd class={kbd}>Alt</kbd> drag: pan</li>
+					<li><kbd class={kbd}>R</kbd> rotate · <kbd class={kbd}>Del</kbd> delete</li>
 					<li><kbd class={kbd}>1</kbd> top · <kbd class={kbd}>2</kbd> angle · <kbd class={kbd}>3</kbd> low · <kbd class={kbd}>0</kbd> fit</li>
 				{:else if app.onBoard}
 					<li>Drag from a hole: jumper</li>

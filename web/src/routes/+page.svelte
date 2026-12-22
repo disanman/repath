@@ -493,11 +493,10 @@
 				</div>
 				{#if app.boardView === 'board'}
 					<!--
-						How the board is drawn. "3D preview" until it can be built in; Flat is
-						the one that always works, so it is a choice and not a camera preset.
+						How the board is drawn. Flat is the one that always works, so it is a choice and not a camera preset.
 					-->
 					<div class="flex" role="group" aria-label="Board drawing">
-						{#each [{ render: '3d', label: '3D preview' }, { render: 'flat', label: 'Flat' }] as const as choice, i (choice.render)}
+						{#each [{ render: '3d', label: '3D' }, { render: 'flat', label: 'Flat' }] as const as choice, i (choice.render)}
 							<Button
 								size="sm"
 								active={app.boardRender === choice.render}

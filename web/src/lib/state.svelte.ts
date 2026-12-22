@@ -1231,13 +1231,9 @@ class AppState {
 		return this.onBoard && this.boardView === 'schematic';
 	}
 
-	/**
-	 * Whether what is on screen is only looked at: the schematic drawn from
-	 * the board, or the board in 3D, which is a preview until it can be built
-	 * in.
-	 */
+	/** Whether what is on screen is only looked at: the schematic drawn from the board. */
 	get viewOnly(): boolean {
-		return this.onDrawing || (this.onBoard && this.board3d);
+		return this.onDrawing;
 	}
 
 	compiled = $derived(
