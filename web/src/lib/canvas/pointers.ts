@@ -32,8 +32,14 @@ export interface Navigator {
 	orbitBy?(dx: number, dy: number): void;
 	/** Zoom by a factor above one to magnify, keeping what is under `anchor` under it. */
 	zoomAt(anchor: Vec2, factor: number): void;
-	/** Follow two fingers: what was under each stays under it. */
+	/**
+	 * Follow two fingers: what was under each stays under it. The fingers are
+	 * always in the same order, the one that landed first first, so a view that
+	 * turns with them can tell which way they went round.
+	 */
 	pinch(before: Pair, after: Pair): void;
+	/** The two fingers are no longer two: whatever a pinch kept from one move to the next is done with. */
+	pinchEnd?(): void;
 }
 
 /**
@@ -304,7 +310,9 @@ export class Pointers {
 				this.touches.set(event.pointerId, screen);
 				const other = this.touches.get(event.pointerId === a ? b : a);
 				if (other) {
-					this.owner.navigator.pinch([previous, other], [screen, other]);
+					const [before, after]: [Pair, Pair] =
+						event.pointerId === a ? [[previous, other], [screen, other]] : [[other, previous], [other, screen]];
+					this.owner.navigator.pinch(before, after);
 					this.owner.viewChanged();
 					// What is under the pointer now that the view has moved.
 					this.world = this.owner.toWorld(screen);
@@ -366,7 +374,10 @@ export class Pointers {
 		if (this.pinch) {
 			// The pinch ends when either finger lifts. The one still down is not
 			// handed to the tool as a fresh press: it did not land where it is now.
-			if (this.touches.size < 2) this.pinch = null;
+			if (this.touches.size < 2) {
+				this.pinch = null;
+				this.owner.navigator.pinchEnd?.();
+			}
 			return;
 		}
 		// A finger left over from a pinch, or a third one, has no gesture.
