@@ -527,6 +527,7 @@ export function arrangeSchematic(
 	 * so none crosses another.
 	 */
 	const attachSpread = (copy: Instance) => {
+		const joined = (net: number) => net >= 0 && (isGround(net) || (connectivity.nets[net]?.pins.length ?? 0) > 1);
 		for (const side of ['left', 'right'] as const) {
 			const pins = pinsOf(copy)
 				.filter((pin) => facing(copy, pin) === side)
@@ -537,7 +538,7 @@ export function arrangeSchematic(
 			for (const [i, pin] of pins.entries()) {
 				const at = pinPosition(copy, pin);
 				const net = netOf(copy, pin);
-				if (net < 0 || (!isGround(net) && (connectivity.nets[net]?.pins.length ?? 0) < 2)) continue;
+				if (!joined(net)) continue;
 				if (!close) {
 					attach(at, side, net);
 					continue;
@@ -548,7 +549,23 @@ export function arrangeSchematic(
 				attach(end, side, net);
 			}
 		}
-		attachRest(copy, pinsOf(copy).filter((pin) => ['left', 'right'].includes(facing(copy, pin))));
+		// A row of legs below goes half to each side, the outermost turning first.
+		const below = pinsOf(copy)
+			.filter((pin) => facing(copy, pin) === 'down')
+			.sort((a, b) => a.x - b.x);
+		const half = Math.ceil(below.length / 2);
+		for (const [i, pin] of below.entries()) {
+			const net = netOf(copy, pin);
+			if (!joined(net)) continue;
+			const side = i < half ? 'left' : 'right';
+			const outermost = side === 'left' ? below[0] : below[below.length - 1];
+			const at = pinPosition(copy, pin);
+			const turn = { x: at.x, y: at.y + 20 * (1 + (side === 'left' ? i : below.length - 1 - i)) };
+			const end = { x: copy.x + outermost.x + (side === 'left' ? -20 : 20), y: turn.y };
+			wire([at, turn, end]);
+			attach(end, side, net);
+		}
+		attachRest(copy, pinsOf(copy).filter((pin) => facing(copy, pin) !== 'up'));
 	};
 
 	// The parts on the left: boards one under another, then batteries beside them.
