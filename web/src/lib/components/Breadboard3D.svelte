@@ -29,11 +29,12 @@
 	import { OrbitRig, mixPose, type Pose, type Preset } from '$lib/breadboard/three/camera';
 	import { Editor3D } from '$lib/breadboard/three/editor';
 	import { NO_GHOST, ghostOf } from '$lib/breadboard/three/ghost';
+	import { insetBox } from '$lib/breadboard/three/inset';
 	import { liveLook, liveTriangles } from '$lib/breadboard/three/live';
 	import { bodyFrame, markScene, netFrames, netHoles } from '$lib/breadboard/three/marks';
 	import { pieceTriangles, type Piece } from '$lib/breadboard/three/pieces';
 	import { boardScene, sceneTriangles } from '$lib/breadboard/three/scene';
-	import { surfaceHeight } from '$lib/breadboard/three/space';
+	import { surfaceHeight, toScene } from '$lib/breadboard/three/space';
 	import { Stage } from '$lib/breadboard/three/stage';
 	import { DRAWER_QUERY } from '$lib/drawers';
 	import { readTheme, type Theme } from '$lib/schematic/draw';
@@ -91,6 +92,9 @@
 		const away = new Set(hidden.split('|'));
 		return { ...marked, items: marked.items.filter((item) => !away.has(item.id)) };
 	});
+
+	/** The magnified square above a finger that drags an end: where it is on the screen, null when there is none. */
+	const inset = $derived(ghost.inset ? insetBox(ghost.inset.finger, rig.size) : null);
 
 	/** What is drawn over the board: a frame round each strip of the hovered net, and round each selected part. */
 	const marks = $derived.by((): { pieces: Piece[]; holes: Map<string, string> } => {
@@ -378,6 +382,7 @@
 		if (!active || !canvas || !shown) return;
 		active.setMarks(marks.pieces, marks.holes);
 		active.setGhost(ghost.pieces);
+		active.setInset(ghost.inset && inset ? { at: toScene(ghost.inset.at), box: inset } : null);
 		const marked = [...marks.pieces, ...ghost.pieces].reduce((sum, piece) => sum + pieceTriangles(piece), 0);
 		canvas.dataset.budget = String(sceneTriangles(shown) + marked + liveExtra);
 		canvas.dataset.marks = String(marks.pieces.length);
@@ -539,6 +544,9 @@
 			}}
 		></canvas>
 	</div>
+	{#if inset}
+		<div class="inset" data-testid="touch-inset" style="left: {inset.x}px; top: {inset.y}px; width: {inset.size}px; height: {inset.size}px"></div>
+	{/if}
 	{#if app.locked}
 		<p class="note" role="status" data-nudged={nudged ? '' : undefined}>Running. Stop to edit.</p>
 	{:else if note}
@@ -604,6 +612,14 @@
 	}
 
 	/* At the foot of the board, out of the way of the parts: the run, or what was refused. */
+	.inset {
+		position: absolute;
+		box-sizing: border-box;
+		border: 1.5px solid var(--accent);
+		border-radius: 0.35rem;
+		pointer-events: none;
+	}
+
 	.note {
 		position: absolute;
 		left: 50%;

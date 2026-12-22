@@ -26,6 +26,7 @@ import {
 	sensorOf,
 	sensorVoltage
 } from './temperature';
+import { ULTRASONIC_KIND, ULTRASONIC_SUPPLY_CURRENT, ultrasonicDeviceName, VOLTS_PER_CM } from './ultrasonic';
 import {
 	analogTerminals,
 	mcuBlock,
@@ -377,7 +378,8 @@ const NO_DC_PATH = new Set([
 	LCD_KIND,
 	MATRIX_KIND,
 	SERVO_KIND,
-	TEMPERATURE_KIND
+	TEMPERATURE_KIND,
+	ULTRASONIC_KIND
 ]);
 
 /** The last compile, and what it was a compile of. */
@@ -469,6 +471,10 @@ export const NO_GROUND = later('No ground. Add a ground symbol as the 0 V refere
 /** What is said of a microcontroller with nothing to run. */
 export const noProgram = (name: string) =>
 	later('{name} has no program loaded. Load a .hex file in the inspector.', { name });
+
+/** What is said of a net label with no other of its name. */
+export const onlyPoint = (name: string, net: string) =>
+	later('{name} is the only point named {net}, so it joins nothing.', { name, net });
 
 /**
  * `ties` are conductors the drawing does not show, joined to the ones the
@@ -698,7 +704,7 @@ function compileFresh(
 		const net = netNameOf(instance);
 		if (net === null) warnings.push(later('{name} has no name, so it joins nothing.', { name: instance.name }));
 		else if (!isGroundName(net) && namesakes.get(named(instance)) === 1 && !joins(instance)) {
-			warnings.push(later('{name} is the only point named {net}, so it joins nothing.', { name: instance.name, net }));
+			warnings.push(onlyPoint(instance.name, net));
 		}
 	}
 
@@ -2011,6 +2017,45 @@ function compileFresh(
 					type: 'servo',
 					name: servoDeviceName(name),
 					signal: digitalOf(instance, 'SIG')
+				});
+				break;
+			}
+			// The engine's `ultrasonic` on TRIG and ECHO, its load on the supply under
+			// the part's own name, and what is in front as a source's level, which a
+			// hand can move during a run.
+			case ULTRASONIC_KIND: {
+				const unpowered = chipUnpowered(instance, schematic, connectivity);
+				if (unpowered) {
+					unpoweredChips++;
+					warnings.push(later('{name} is not powered: {reason} There is no echo.', { name, reason: unpowered }));
+					break;
+				}
+				const distance = `${name}__distance`;
+				components.push(
+					{
+						type: 'supply_current',
+						name,
+						plus: analogOf(instance, 'VCC'),
+						minus: analogOf(instance, 'GND'),
+						current: ULTRASONIC_SUPPLY_CURRENT
+					},
+					{
+						type: 'voltage_source',
+						name: `${name}:distance`,
+						plus: distance,
+						minus: 'gnd',
+						waveform: { type: 'dc', value: num(instance, 'distance', 50) * VOLTS_PER_CM },
+						ac_magnitude: 0,
+						ac_phase: 0
+					}
+				);
+				devices.push({
+					type: 'ultrasonic',
+					name: ultrasonicDeviceName(name),
+					trigger: digitalOf(instance, 'TRIG'),
+					echo: digitalOf(instance, 'ECHO'),
+					distance,
+					wake: `wake_${instance.id}`
 				});
 				break;
 			}

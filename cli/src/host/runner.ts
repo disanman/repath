@@ -11,18 +11,16 @@ import { fileURLToPath } from 'node:url';
 import { parentPort, Worker, workerData } from 'node:worker_threads';
 import { readCircuit } from '../core/circuit';
 import { Refusal, refuse, type Fault } from '../core/faults';
-import { simulateAc, simulateTransient, type AcAnswer, type Question, type TransientAnswer } from '../core/simulate';
+import type { Asked } from '../core/question';
+import { simulate, type Answer } from '../core/simulate';
 import { loadEngine } from './engine';
-
-export type Answer = TransientAnswer | AcAnswer;
 
 const JOB = 'repath-run';
 
 interface Job {
 	kind: typeof JOB;
 	text: string;
-	question: Question;
-	ac: boolean;
+	asked: Asked;
 	seconds: number;
 }
 
@@ -39,12 +37,12 @@ let running = 0;
 const waiting: Array<() => void> = [];
 
 /** Simulate a circuit, given the text of its file, for at most `seconds` of real time. */
-export async function run(text: string, question: Question, ac: boolean, seconds: number, signal?: AbortSignal): Promise<Answer> {
+export async function run(text: string, asked: Asked, seconds: number, signal?: AbortSignal): Promise<Answer> {
 	if (running >= AT_ONCE) await new Promise<void>((resolve) => waiting.push(resolve));
 	else running++;
 	try {
 		signal?.throwIfAborted();
-		return await start({ kind: JOB, text, question, ac, seconds }, signal);
+		return await start({ kind: JOB, text, asked, seconds }, signal);
 	} finally {
 		const next = waiting.shift();
 		if (next) next();
@@ -91,7 +89,7 @@ export const isRun = (): boolean => (workerData as Job | null)?.kind === JOB;
 
 /** The other side: do the one job this thread was started for. */
 export async function serveRun(): Promise<void> {
-	const { text, question, ac, seconds } = workerData as Job;
+	const { text, asked, seconds } = workerData as Job;
 	let reply: Reply;
 	try {
 		loadEngine();
@@ -100,7 +98,7 @@ export async function serveRun(): Promise<void> {
 		parentPort!.postMessage({ started: true } satisfies Reply);
 		const end = performance.now() + seconds * 1000;
 		const stop = () => (performance.now() > end ? `It took more than ${seconds} s to run.` : null);
-		reply = { answer: ac ? await simulateAc(circuit, question) : simulateTransient(circuit, question, stop) };
+		reply = { answer: await simulate(circuit, asked, stop) };
 	} catch (cause) {
 		reply = cause instanceof Refusal ? { faults: cause.faults } : { error: (cause as Error).message };
 	}

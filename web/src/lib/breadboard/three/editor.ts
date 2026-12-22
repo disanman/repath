@@ -23,6 +23,7 @@ import { holeAt } from '../table';
 import type { BoardTool, PointAt } from '../tools';
 import { OrbitRig, planeHit, unitAt } from './camera';
 import { heldHeight, readAt } from './hands';
+import { beginTouch, stepTouch, type TouchGesture } from './touch';
 import { holeUnder } from './look';
 import { pickRay, reachAt, type Picked, type PickInput } from './pick';
 
@@ -31,6 +32,8 @@ export const ORBIT_RATE = 0.008;
 /** How much nearer one unit of the wheel goes, as a power of e; a pinch on a trackpad arrives finer, so it is faster. */
 export const WHEEL_RATE = 0.0015;
 export const PINCH_RATE = 0.01;
+/** The turn of the rig for a turn of the fingers: what is under them goes with them. */
+const TWIST = 1;
 
 /** Pixels a hand reaches for a leg's end, a jumper's end or a bend: a finger cannot land on a pixel. */
 const MOUSE_REACH = 6;
@@ -184,8 +187,8 @@ export class Editor3D {
 
 	private navigator(): Navigator {
 		const rig = this.rig;
-		const middle = (pair: Pair): Vec2 => ({ x: (pair[0].x + pair[1].x) / 2, y: (pair[0].y + pair[1].y) / 2 });
-		const spread = (pair: Pair) => Math.hypot(pair[0].x - pair[1].x, pair[0].y - pair[1].y);
+		/** What two fingers have done so far: whether it is a tilt or a pinch is kept until they lift. */
+		let touch: TouchGesture | null = null;
 		return {
 			panBy: (dx, dy, at) => {
 				if (this.pointers.holding) return;
@@ -202,9 +205,23 @@ export class Editor3D {
 				rig.dolly(1 / factor, planeHit(rig.ray(anchor)) ? anchor : undefined);
 			},
 			pinch: (before, after) => {
-				rig.pan(middle(before), middle(after));
-				const was = spread(before);
-				if (was > 1) rig.dolly(was / Math.max(spread(after), 1), middle(after));
+				touch ??= beginTouch(before);
+				const moved = stepTouch(touch, after);
+				touch = moved.gesture;
+				const { step } = moved;
+				if (!step) return;
+				// Each leaves the table point under the middle where it is, so they add up.
+				if (step.pan) rig.pan(step.pan.from, step.pan.to);
+				if (step.turn !== 0 || step.tilt !== 0) {
+					const held = planeHit(rig.ray(step.about));
+					rig.orbit(step.turn * TWIST, -step.tilt * ORBIT_RATE);
+					const now = held && rig.project(held);
+					if (now) rig.pan({ x: now.x, y: now.y }, step.about);
+				}
+				if (step.spread !== 1) rig.dolly(1 / step.spread, step.about);
+			},
+			pinchEnd: () => {
+				touch = null;
 			}
 		};
 	}

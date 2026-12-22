@@ -12,7 +12,7 @@
 
 use crate::complex::{C64, ComplexSystem};
 use crate::digital::{DriverId, Logic, NetId};
-use crate::element::{AcCtx, Element, NodeId, StampCtx, StampReport, node_index};
+use crate::element::{AcCtx, AcceptCtx, Element, NodeId, StampCtx, StampReport, node_index};
 use crate::linalg::LinearSystem;
 use serde::{Deserialize, Serialize};
 
@@ -409,6 +409,18 @@ impl Element for DacBridge {
             }
         }
         StampReport::CLEAN
+    }
+
+    /// Released, the output is wherever the rest of the circuit holds the node,
+    /// and that is where it drives from when it takes the net up again. It used
+    /// to ramp from its own last level, which at the start of a run is midway
+    /// between the rails: a pin at 0 V made an output and driven low gave a
+    /// half-supply pulse, and one short enough step made it a cycle of the pin.
+    fn accept(&mut self, ctx: &AcceptCtx) {
+        if !self.driving {
+            self.from = ctx.voltage(self.node);
+            self.to = self.from;
+        }
     }
 
     fn ac_stamp(&self, sys: &mut ComplexSystem, _ctx: &AcCtx) {

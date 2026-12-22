@@ -10,13 +10,13 @@ import { z } from 'zod';
 import { LIBRARIES } from '$lib/arduino/messages';
 import { FLASH_BYTES } from '$lib/schematic/chips-mcu';
 import { LONG_LINK, shareUrl } from '$lib/share';
-import { describeType, readQuantity, resolveType, searchTypes } from '../core/catalog';
+import { describeType, resolveType, searchTypes } from '../core/catalog';
 import { chipToProgram, program, programsIn } from '../core/program';
 import { describe, editCircuit, readCircuit, writeCircuit, PART_LIMIT, type Check, type Circuit } from '../core/circuit';
 import { refuse, Refusal, type Fault } from '../core/faults';
 import { ON_BOARD } from '../core/holes';
-import { Description, Patch, Value } from '../core/language';
-import { SIGNAL_LIMIT, TIMES_LIMIT } from '../core/simulate';
+import { ANALYSES, BRIEF, Description, Patch } from '../core/language';
+import { QuestionShape } from '../core/question';
 import { compile } from '../host/compiler';
 import { draw } from '../host/picture';
 import { run } from '../host/runner';
@@ -37,7 +37,15 @@ export interface Tool<In extends z.ZodType = z.ZodType, Out extends z.ZodType = 
 	reads?: true;
 	/** Called again with the same arguments, it changes nothing more. */
 	repeats?: true;
-	run: (args: z.infer<In>, signal: AbortSignal) => Promise<z.input<Out> | Shown<z.input<Out>>> | z.input<Out>;
+	run: (args: z.infer<In>, call: Call) => Promise<z.input<Out> | Shown<z.input<Out>>> | z.input<Out>;
+}
+
+/** The call a tool is answering. */
+export interface Call {
+	/** Set off when nobody waits for the answer any more. */
+	signal: AbortSignal;
+	/** Tell the client that the work goes on, where it asked to be told. */
+	progress: (step: string) => void;
 }
 
 /** An answer with a picture beside it. */
@@ -50,12 +58,12 @@ export class Shown<T = unknown> {
 
 const tool = <In extends z.ZodType, Out extends z.ZodType>(definition: Tool<In, Out>) => definition as unknown as Tool;
 
-const File = z.string().describe('File name in the folder of circuits. Example: "filter.repath"');
+const File = z.string().describe('A circuit file. Example: "filter.repath"');
 const Revision = z.string().describe('The revision your last read or write of the file returned');
 
 const Checks = z
 	.array(z.object({ level: z.enum(['error', 'warning', 'note']), message: z.string() }))
-	.describe('What looks wrong. An error keeps the circuit from running. Empty is good. A note is only information');
+	.describe('An error keeps it from running. A warning looks wrong. A note is only information');
 
 const Saved = z.object({ file: z.string(), revision: z.string(), checks: Checks });
 
@@ -64,6 +72,9 @@ const saved = (file: string, revision: string, circuit: Circuit, notes: Check[] 
 	revision,
 	checks: [...circuit.checks, ...notes]
 });
+
+/** Said in words instead of a schema: what each run may or may not have, and names itself in the answer. */
+const inWords = <T extends z.ZodType>(schema: T, description: string) => schema.meta({ description, [BRIEF]: true });
 
 const Level = z.union([z.number(), z.string()]);
 
@@ -79,26 +90,32 @@ const Reading = z.object({
 	rise_time_s: z.number().optional(),
 	overshoot: z.number().optional(),
 	final: Level.optional(),
-	peak: z.object({ frequency_hz: z.number(), gain_db: z.number() }).optional(),
+	peak: inWords(z.object({ frequency_hz: z.number(), gain_db: z.number() }), 'ac: the greatest gain, and where').optional(),
 	corners_hz: z.array(z.number()).optional().describe('Where the gain is 3 dB below its peak'),
-	at: z
-		.array(
+	steepest: inWords(
+		z.object({ input: z.number(), slope: z.number() }),
+		'dc: where it changes fastest, and how much for each unit of the source'
+	).optional(),
+	at: inWords(
+		z.array(
 			z.object({
 				time_s: z.number().optional(),
 				value: Level.optional(),
+				input: z.number().optional(),
 				frequency_hz: z.number().optional(),
 				gain_db: z.number().optional(),
 				phase_deg: z.number().optional()
 			})
-		)
-		.optional()
+		),
+		'The readings asked for with at'
+	).optional()
 });
 
 export const toolsOf = (files: Workspace): Tool[] => [
 	tool({
 		name: 'search_parts',
 		title: 'Search parts',
-		description: 'Find part types by name or use. Example: "op amp", "led", "uno", "nand". Then use describe_part for the pins.',
+		description: 'Find part types by name or use. Example: "op amp", "led", "uno", "nand". Then use describe_parts for the pins.',
 		input: z.strictObject({
 			query: z.string().max(200).optional().describe('Leave out to list every type'),
 			limit: z.number().int().min(1).max(200).default(10)
@@ -117,46 +134,56 @@ export const toolsOf = (files: Workspace): Tool[] => [
 	}),
 
 	tool({
-		name: 'describe_part',
-		title: 'Describe a part',
-		description: 'The pins and the parameters of one part type, with units, defaults, choices and ranges, and its legs on a breadboard.',
-		input: z.strictObject({ type: z.string().describe('A type from search_parts. Example: "resistor", "ic:ArduinoUno"') }),
+		name: 'describe_parts',
+		title: 'Describe parts',
+		description:
+			'The pins and the parameters of part types, with units, defaults, choices and ranges, and their legs on a breadboard. Ask for all you need at once.',
+		input: z.strictObject({
+			types: z.array(z.string().max(100)).min(1).max(20).describe('Types from search_parts. Example: ["resistor", "ic:ArduinoUno"]')
+		}),
 		output: z.object({
-			type: z.string(),
-			name: z.string(),
-			description: z.string(),
-			name_prefix: z.string().describe('What names of this part begin with. Example: R, for R1'),
-			pins: z.array(
+			parts: z.array(
 				z.object({
+					type: z.string(),
 					name: z.string(),
-					signal: z.string(),
-					same_as: z.array(z.string()).optional().describe('Pins that are one conductor with this one'),
-					ground: z.boolean().optional().describe('0 V already')
+					description: z.string(),
+					name_prefix: z.string().describe('What names of this part begin with. Example: R, for R1'),
+					pins: z.array(
+						z.object({
+							name: z.string(),
+							signal: z.string(),
+							same_as: z.array(z.string()).optional().describe('Pins that are one conductor with this one'),
+							ground: z.boolean().optional().describe('0 V already')
+						})
+					),
+					params: inWords(
+						z.array(
+							z.object({
+								name: z.string(),
+								label: z.string(),
+								unit: z.string().optional(),
+								default: Level,
+								choices: z.array(z.string()).optional(),
+								min: z.number().optional(),
+								max: z.number().optional(),
+								only_when: z.string().optional(),
+								description: z.string().optional(),
+								advanced: z.boolean().optional()
+							})
+						),
+						'Of each: name, unit, default, and choices or a range'
+					),
+					breadboard: z.string().describe('How it goes on a breadboard'),
+					caveat: z.string().optional().describe('What the model leaves out')
 				})
-			),
-			params: z.array(
-				z.object({
-					name: z.string(),
-					label: z.string(),
-					unit: z.string().optional(),
-					default: Level,
-					choices: z.array(z.string()).optional(),
-					min: z.number().optional(),
-					max: z.number().optional(),
-					only_when: z.string().optional(),
-					description: z.string().optional(),
-					advanced: z.boolean().optional()
-				})
-			),
-			breadboard: z.string().describe('How it goes on a breadboard'),
-			caveat: z.string().optional().describe('What the model leaves out')
+			)
 		}),
 		reads: true,
-		run: ({ type }) => {
+		run: ({ types }) => {
 			const faults: Fault[] = [];
-			const kind = resolveType(type, 'type', faults);
-			if (kind === null) throw new Refusal(faults);
-			return describeType(kind);
+			const kinds = types.map((type, i) => resolveType(type, `types.${i}`, faults));
+			if (faults.length > 0) throw new Refusal(faults);
+			return { parts: kinds.map((kind) => describeType(kind!)) };
 		}
 	}),
 
@@ -252,7 +279,7 @@ All of it is applied, or none. A new value moves nothing. New wiring draws the s
 		name: 'program_chip',
 		title: 'Program an Arduino',
 		description: `Put a program in an Arduino Uno or an ATmega328P: an Arduino sketch, compiled here, or a compiled HEX file.
-Libraries: ${LIBRARIES.join(', ')}. The first sketch can take a minute. If it does not compile, nothing is written and the fault has the compiler's messages.`,
+Libraries: ${LIBRARIES.join(', ')}. The first sketch can take a minute. If the fault is still_compiling, make the same call again. If it does not compile, nothing is written and the fault has the compiler's messages.`,
 		input: z.strictObject({
 			file: File,
 			revision: Revision,
@@ -266,7 +293,7 @@ Libraries: ${LIBRARIES.join(', ')}. The first sketch can take a minute. If it do
 			compiler: z.string().optional().describe('What the compiler warned of')
 		}),
 		repeats: true,
-		run: async ({ file, revision, part, sketch, hex }, signal) => {
+		run: async ({ file, revision, part, sketch, hex }, { signal, progress }) => {
 			if ((sketch === undefined) === (hex === undefined)) {
 				refuse({ code: 'one_of', at: 'sketch', message: 'Give a sketch or a hex, and not both.' });
 			}
@@ -274,7 +301,7 @@ Libraries: ${LIBRARIES.join(', ')}. The first sketch can take a minute. If it do
 			const chip = chipToProgram(readCircuit(before.text), part);
 			// The write below refuses a stale revision. No need to compile for that.
 			const stale = before.revision !== revision;
-			const compiled = sketch === undefined || stale ? null : await compile(sketch, chip.clock, signal);
+			const compiled = sketch === undefined || stale ? null : await compile(sketch, chip.clock, signal, progress);
 			let bytes = 0;
 			const stored = await files.write(file, revision, (text) => {
 				const made = program(readCircuit(text!), chip.name, { hex: compiled?.hex ?? hex ?? '', sketch });
@@ -294,27 +321,13 @@ Libraries: ${LIBRARIES.join(', ')}. The first sketch can take a minute. If it do
 		name: 'simulate',
 		title: 'Simulate and measure',
 		description: `Run a circuit and measure it. The answer has numbers, not samples.
-transient: least, greatest, average, RMS, frequency and duty of each signal, LED currents, what programs printed, and parts that burned out.
-ac: gain in dB and phase of each signal, its peak, and its -3 dB corners. One voltage source must have the param "ac": 1.`,
+transient: least, greatest, average, RMS, frequency and duty of each signal, LED currents, what programs printed, and parts that burned out. actions work its buttons, switches and knobs. Example: [{"at": "0.1 s", "part": "S1", "to": "pressed", "for": "50 ms"}, {"at": "0.5 s", "part": "RV1", "set": {"position": "75%"}}]
+ac: gain in dB and phase of each signal, its peak, and its -3 dB corners. One voltage source must have the param "ac": 1.
+dc: walks a source from dc_start to dc_stop, and reads where each signal settles.
+limits says if the circuit does what it must. Example: [{"signal": "V(out)", "min": "3.2 V", "max": "3.4 V"}]`,
 		input: z.strictObject({
 			file: File,
-			analysis: z.enum(['transient', 'ac']).optional().describe("The file's own unless said"),
-			signals: z
-				.array(z.string().max(200))
-				.min(1)
-				.max(SIGNAL_LIMIT)
-				.optional()
-				.describe('V(net), V(R1.a), V(a,b) for a difference, I(R1) for a current. The probes or named nets unless said'),
-			at: z
-				.array(Value)
-				.max(TIMES_LIMIT)
-				.optional()
-				.describe('Read every signal at these times, or at these frequencies for ac. Example: ["1 ms", "2 ms"]'),
-			stop: Value.optional().describe('How long to simulate. Example: "10 ms". The file\'s own unless said'),
-			from: Value.optional().describe('Measure from this time on, to leave out the settling'),
-			max_step: Value.optional().describe('Longest time step. For a detail that is missed'),
-			ac_start: Value.optional().describe('First frequency. Example: "10 Hz"'),
-			ac_stop: Value.optional().describe('Last frequency. Example: "1 MHz"'),
+			...QuestionShape,
 			timeout_s: z
 				.number()
 				.min(1)
@@ -325,18 +338,40 @@ ac: gain in dB and phase of each signal, its peak, and its -3 dB corners. One vo
 		output: z.object({
 			file: z.string(),
 			revision: z.string(),
-			analysis: z.enum(['transient', 'ac']),
+			analysis: z.enum(ANALYSES),
 			simulated_s: z.number().optional(),
-			partial: z
-				.object({ wanted_s: z.number(), reason: z.string() })
-				.optional()
-				.describe('The run stopped early. The numbers are of the part it did'),
+			partial: inWords(
+				z.object({ wanted_s: z.number(), reason: z.string() }),
+				'Why it stopped early. The numbers are of the part it did'
+			).optional(),
 			measured_from_s: z.number().optional(),
 			from_hz: z.number().optional(),
 			to_hz: z.number().optional(),
+			dc_source: z.string().optional(),
+			input_unit: z.string().optional().describe('dc: the unit of every input'),
+			from: z.number().optional(),
+			to: z.number().optional(),
 			signals: z.record(z.string(), Reading),
-			leds: z
-				.record(
+			limits: z
+				.object({
+					passed: z.boolean().describe('Every limit was kept, and the run got to its end'),
+					results: inWords(
+						z.array(
+							z.object({
+								signal: z.string(),
+								measure: z.string().optional(),
+								at: z.number().optional(),
+								value: Level.optional(),
+								passed: z.boolean(),
+								reason: z.string().optional()
+							})
+						),
+						'Each limit, with the value it had'
+					)
+				})
+				.optional(),
+			leds: inWords(
+				z.record(
 					z.string(),
 					z.object({
 						max_a: z.number(),
@@ -344,53 +379,30 @@ ac: gain in dB and phase of each signal, its peak, and its -3 dB corners. One vo
 						on_fraction: z.number(),
 						frequency_hz: z.number().optional()
 					})
-				)
-				.optional(),
-			chips: z
-				.record(
+				),
+				'Of each LED: max_a, average_a, on_fraction, and frequency_hz if it blinks'
+			).optional(),
+			chips: inWords(
+				z.record(
 					z.string(),
 					z.object({
-						serial: z.string().optional().describe('What the program printed: the end of it, if long'),
+						serial: z.string().optional(),
 						serial_bytes: z.number().optional(),
-						notices: z.array(z.string()).optional().describe('What it used that is not simulated, or did not answer'),
+						notices: z.array(z.string()).optional(),
 						stopped: z.object({ reason: z.string(), time_s: z.number() }).optional()
 					})
-				)
-				.optional(),
-			burned_out: z
-				.array(z.object({ part: z.string(), time_s: z.number(), peak_a: z.number(), rated_a: z.number() }))
-				.optional()
+				),
+				'Of each chip: serial, the end of what it printed; notices, what it used that is not simulated; stopped, if it crashed'
+			).optional(),
+			burned_out: inWords(
+				z.array(z.object({ part: z.string(), time_s: z.number(), peak_a: z.number(), rated_a: z.number() })),
+				'Parts that took more current than they can'
+			).optional()
 		}),
 		reads: true,
-		run: async (args, signal) => {
-			const { text, revision } = await files.read(args.file);
-			const circuit = readCircuit(text);
-			const ac = args.analysis ? args.analysis === 'ac' : circuit.settings.analysis === 'frequency';
-			const faults: Fault[] = [];
-			const quantity = (value: string | number | undefined, unit: string, at: string) =>
-				value === undefined ? undefined : (readQuantity(value, unit, at, faults) ?? undefined);
-			const question = {
-				signals: args.signals,
-				at: args.at?.map((value, i) => quantity(value, ac ? 'Hz' : 's', `at.${i}`) ?? 0),
-				stop: quantity(args.stop, 's', 'stop'),
-				from: quantity(args.from, 's', 'from'),
-				maxStep: quantity(args.max_step, 's', 'max_step'),
-				acStart: quantity(args.ac_start, 'Hz', 'ac_start'),
-				acStop: quantity(args.ac_stop, 'Hz', 'ac_stop')
-			};
-			// Asked of the other analysis, these would be dropped without a word.
-			const other = ac ? (['stop', 'from', 'max_step'] as const) : (['ac_start', 'ac_stop'] as const);
-			for (const at of other) {
-				if (args[at] === undefined) continue;
-				faults.push({
-					code: 'not_for_analysis',
-					at,
-					message: `${at} is for ${ac ? 'transient' : 'ac'}, and this is ${ac ? 'ac' : 'transient'}. Set analysis, or leave ${at} out.`
-				});
-			}
-			if (faults.length > 0) throw new Refusal(faults);
-			const answer = await run(text, question, ac, args.timeout_s, signal);
-			return { file: args.file, revision, ...answer };
+		run: async ({ file, timeout_s, ...asked }, { signal }) => {
+			const { text, revision } = await files.read(file);
+			return { file, revision, ...(await run(text, asked, timeout_s, signal)) };
 		}
 	}),
 

@@ -22,6 +22,7 @@ import { boardSymbol, symbolGeometry } from '../schematic/symbols';
 import { formatWithUnit } from '../units';
 import { BAND_INK, resistorBands, type BandColour } from './bands';
 import { COLUMNS, HOLES, PITCH, STRIPS, holeOffset, stripOf, type Board, type Strip } from './board';
+import { diodeCase } from './diode';
 import { footprintOf } from './footprints';
 import { holeKey, type Breadboard, type Jumper, type LegEnd, type Placement } from './lower';
 import { stripKey, type BoardMistake } from './mistakes';
@@ -83,6 +84,12 @@ const BUTTON_PAD = 0.3 * PITCH;
 
 /** Screen pixels for a width in world units, since the painter strokes in pixels. */
 const px = (painter: Painter, world: number) => world * painter.viewport.scale;
+
+/** A diode's case, in the table's units. */
+function diodeSize(instance: Instance) {
+	const { length, radius, ...colours } = diodeCase(instance);
+	return { length: (length / 2.54) * PITCH, radius: (radius / 2.54) * PITCH, ...colours };
+}
 
 /** Where a part's legs are drawn, in its footprint's order; null if any is in a hole not on the table. */
 export function legPoints(table: Table, placement: Placement, instance: Instance): Point[] | null {
@@ -339,6 +346,7 @@ export function drawPart(painter: Painter, view: BreadboardView, placement: Plac
 	switch (instance.kind) {
 		case 'resistor':
 		case 'capacitor':
+		case 'diode':
 		case 'led':
 			return drawTwoLegs(painter, instance, legs[0], legs[1], fault);
 		case 'battery':
@@ -348,11 +356,15 @@ export function drawPart(painter: Painter, view: BreadboardView, placement: Plac
 		case 'potentiometer':
 			return drawPot(painter, instance, legs, fault);
 		case 'temperature':
-			return drawTo92(painter, instance, legs, fault);
+			return drawTo92(painter, instance, String(instance.params.part), legs, fault);
+		case 'npn':
+		case 'pnp':
+		case 'nmos':
+			return drawTo92(painter, instance, instance.kind.toUpperCase(), legs, fault);
 	}
 }
 
-/** A resistor, an LED or a capacitor: a body between two legs. */
+/** A resistor, a diode, an LED or a capacitor: a body between two legs. */
 function drawTwoLegs(painter: Painter, instance: Instance, a: Point, b: Point, fault: string | null): void {
 	const span = Math.hypot(b.x - a.x, b.y - a.y);
 	const angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
@@ -387,6 +399,16 @@ function drawTwoLegs(painter: Painter, instance: Instance, a: Point, b: Point, f
 				if (bands.tolerance) band(bands.tolerance, length / 2 - r - 0.1 * PITCH);
 			}
 			if (fault) painter.rect({ x: -length / 2, y: -r - 2, w: length, h: 2 * r + 4 }, undefined, { color: fault, width: 1.5 });
+		});
+	} else if (instance.kind === 'diode') {
+		const { length, radius, body, band } = diodeSize(instance);
+		drawLegs(painter, mid, [a, b]);
+		reach = radius + 2;
+		painter.transformed(mid, angle, () => {
+			painter.rect({ x: -length / 2, y: -radius, w: length, h: 2 * radius }, { color: body });
+			// The band, by the cathode.
+			painter.rect({ x: length / 2 - 0.35 * PITCH, y: -radius, w: 0.2 * PITCH, h: 2 * radius }, { color: band });
+			if (fault) painter.rect({ x: -length / 2, y: -radius - 2, w: length, h: 2 * radius + 4 }, undefined, { color: fault, width: 1.5 });
 		});
 	} else if (instance.kind === 'led') {
 		drawLegs(painter, mid, [a, b]);
@@ -557,6 +579,11 @@ export function partBody(table: Table, placement: Placement | undefined, instanc
 				hit: (p, tolerance) => segmentDistance(p, a, b) <= r + tolerance
 			};
 		}
+		case 'diode': {
+			const [a, b] = legs;
+			const { radius } = diodeSize(instance);
+			return { bounds: around([a, b], radius), hit: (p, tolerance) => segmentDistance(p, a, b) <= radius + tolerance };
+		}
 		case 'led':
 			return roundBody(middle(legs[0], legs[1]), LED_RADIUS, legs);
 		case 'capacitor':
@@ -572,6 +599,9 @@ export function partBody(table: Table, placement: Placement | undefined, instanc
 		case 'potentiometer':
 			return roundBody(centre(around(legs, 0)), POT_RADIUS, []);
 		case 'temperature':
+		case 'npn':
+		case 'pnp':
+		case 'nmos':
 			return roundBody(centre(around(legs, 0)), TO92.radius, legs);
 	}
 	return null;
@@ -599,7 +629,7 @@ function drawPot(painter: Painter, instance: Instance, legs: readonly Point[], f
 }
 
 /** A TO-92 case from above: round behind, cut flat in front, over three legs in a row. */
-function drawTo92(painter: Painter, instance: Instance, legs: readonly Point[], fault: string | null): void {
+function drawTo92(painter: Painter, instance: Instance, print: string, legs: readonly Point[], fault: string | null): void {
 	const [first, last] = [legs[0], legs[legs.length - 1]];
 	const at = middle(first, last);
 	const { radius, flat } = TO92;
@@ -611,7 +641,7 @@ function drawTo92(painter: Painter, instance: Instance, legs: readonly Point[], 
 		painter.fillPath(body, { color: BOARD_COLOURS.chip });
 		painter.strokePath(body, { color: fault ?? '#0f1013', width: fault ? 1.5 : 1 });
 	});
-	painter.text(String(instance.params.part), at, {
+	painter.text(print, at, {
 		size: Math.min(6 * painter.viewport.scale, 9),
 		color: BOARD_COLOURS.silk,
 		baseline: 'middle',

@@ -24,6 +24,98 @@ open in the app. The app stays where it was, and so does every link.
 
 ---
 
+## 22 December 2026 — Diodes and transistors on the breadboard
+
+**The diode, the NPN, the PNP and the NMOS plug into the breadboard**, flat and
+in 3D. A diode is glass or black by its preset, with the band at its cathode. The
+transistors are in the TO-92 case, with the legs in the order of a 2N3904, a
+2N3906 and a 2N7000: from the left, with the flat side to you, emitter, base,
+collector, and source, gate, drain.
+An embedded circuit no longer downloads the examples, which it never shows.
+([#172](https://github.com/repath-sim/repath/pull/172))
+
+---
+
+## 22 December 2026 — A charged capacitor across a coil starts with no current
+
+**A capacitor's initial voltage no longer starts a current in the inductor
+across it.** 1 µF charged to 1 V, across 1 mH and 1 Ω, started with 1 A already
+flowing and swung to 31 V. An inductor now starts with the current it has at
+rest, and that circuit rings down from 1 V as it does on a bench.
+([#176](https://github.com/repath-sim/repath/pull/176))
+
+---
+
+## 22 December 2026 — What follows an edge is drawn right
+
+**A circuit that answers an edge in a few steps no longer reads low.** The
+first steps after an edge were as long as the run allows, whatever the circuit
+did in them. A 1.5 Ω, 1 mH and 2.2 µF ring that peaks at 9.48 V after a 5 V
+step read 7.33 V in a 5 ms run and 5.04 V in a 100 ms one, and an RC with a
+time constant near the step was up to a fifth of the edge off. Those steps are
+now as short as the answer needs: the ring peaks at 9.48 V in all of them, and
+the RC is within a hundredth. The time a run takes hardly changes, except in
+circuits that are all edges: the Uno's LED matrix takes about 1.6 times as long.
+A pin that becomes an output also starts from the voltage it is at, and no longer
+gives a pulse of half the supply first.
+([#174](https://github.com/repath-sim/repath/pull/174))
+
+---
+
+## 22 December 2026 — Build on the 3D board by finger
+
+**One finger builds, two move the view.** A finger on a part, a leg or a jumper edits,
+as a mouse does, and a finger on a hole with the jumper tool in hand starts a jumper.
+On bare table it pans, once it moves. Two fingers pinch to zoom about the middle of
+them, turn to turn the view about the point under that middle, and move together:
+up and down tilts the view, sideways pans it. Whether it is a tilt or a pinch is
+decided on the first 12 px and holds until the fingers lift. A second finger that
+lands during an edit calls the edit off.
+
+**A magnified view above the finger.** While a finger drags a leg or a jumper end, a
+square above it shows the same board from straight above, larger, centred on the end,
+with the holes it would take framed. A fingertip hides the hole under it, and at an
+angle it hides the ones behind it too.
+
+**A narrow window opens from above.** Where a hole is smallest the board opens on Top.
+
+([#173](https://github.com/repath-sim/repath/pull/173))
+
+---
+
+## 22 December 2026 — An AI agent can work the circuit and hold it to a limit
+
+**Ask an AI agent if the button works, and it presses it.** While a circuit
+runs, the agent can now press buttons, throw switches, turn a potentiometer and
+change a supply, each at its time. It can sweep a source, for the threshold of a
+stage or the curve of a diode.
+
+**And it can say what the circuit has to do.** "D1 between 8 and 12 mA", "a
+corner from 0.9 to 1.1 kHz": the answer says which held and what each was. The
+same works without an agent: `repath run --question` ends with an error when a
+limit is not kept, so a script can test a circuit.
+
+The Arduino core is kept between sessions, so only the first sketch ever waits
+for all of it. How to connect Claude Code, Claude Desktop, Cursor and VS Code is
+in [cli/README.md](cli/README.md).
+
+Also, on a schematic, a net name on one pin alone is now kept, and a logic
+signal whose cycles are not alike is given no frequency.
+([#171](https://github.com/repath-sim/repath/pull/171))
+
+---
+
+## 22 December 2026 — An ultrasonic distance sensor
+
+**The HC-SR04** is in the palette, for the schematic and beside the breadboard.
+Pulse TRIG for 10 µs and ECHO is high for 58 µs for each centimetre. Turn the
+distance on the part itself while it runs, from 2 cm to past the end of its
+range, where no echo comes back. *Uno distance sensor on a breadboard*, in the
+examples, prints it on serial, and `pulseIn()` reads it in your own sketch.
+([#170](https://github.com/repath-sim/repath/pull/170))
+
+---
+
 ## 22 December 2026 — A servo, an LCD and an LED matrix beside the breadboard
 
 **The modules go on the breadboard's table.** The servo, the 16×2 LCD and the

@@ -11,6 +11,7 @@ import type { Vec2 } from '../../../canvas/geometry';
 import type { Instance, Point } from '../../../schematic/model';
 import { BAND_INK, resistorBands } from '../../bands';
 import { BOARD_COLOURS, JUMPER_INK, lensInk } from '../../colours';
+import { diodeCase } from '../../diode';
 import { BATTERY_BODY, batterySnaps } from '../../table';
 import { rounded } from '../curve';
 import { INKS } from '../inks';
@@ -164,9 +165,32 @@ function resistorBody(instance: Instance, centre: Vec3, direction: Vec3): Piece[
 /** How far a leg goes into the body it holds, so the two meet with no gap. */
 const INTO = 0.4 * MM;
 
+/** A diode's body about a point, along a unit direction from its anode, and the band at its cathode. */
+function diodeBody(instance: Instance, centre: Vec3, direction: Vec3): Piece[] {
+	const { length, radius, body, band } = diodeCase(instance);
+	const [half, thick] = [(length / 2) * MM, radius * MM];
+	const at = { position: centre, quaternion: turnTo(direction) };
+	const turned = (profile: Vec2[], colour: string): Piece => ({ shape: 'lathe', geometry: { profile, sides: RESISTOR_SIDES }, at, material: 'gloss', colour });
+	const bevel = 0.25 * MM;
+	const proud = thick + BAND.proud;
+	return [
+		turned([{ x: 0, y: -half }, { x: thick - bevel, y: -half }, { x: thick, y: bevel - half }, { x: thick, y: half - bevel }, { x: thick - bevel, y: half }, { x: 0, y: half }], body),
+		turned([{ x: proud, y: half - 1.3 * MM }, { x: proud, y: half - 0.6 * MM }], band)
+	];
+}
+
 function resistor(instance: Instance, legs: readonly LegPoint[]): Piece[] {
+	return axial(legs, RESISTOR, (centre, direction) => resistorBody(instance, centre, direction));
+}
+
+function diode(instance: Instance, legs: readonly LegPoint[]): Piece[] {
+	const { length, radius } = diodeCase(instance);
+	return axial(legs, { length: length * MM, radius: radius * MM }, (centre, direction) => diodeBody(instance, centre, direction));
+}
+
+/** A body lying between its two legs, or standing on the first where they are too close. */
+function axial(legs: readonly LegPoint[], { length, radius }: { length: number; radius: number }, body: (centre: Vec3, direction: Vec3) => Piece[]): Piece[] {
 	const [a, b] = [legs[0].at, legs[1].at];
-	const { length, radius } = RESISTOR;
 	const way = along(a, b);
 	const top = Math.max(a[1], b[1]);
 	// Too close for it to lie between them, it stands on its first leg, the other bent over to it.
@@ -176,7 +200,7 @@ function resistor(instance: Instance, legs: readonly LegPoint[]): Piece[] {
 		const over = head + 1.5 * MM;
 		return [
 			leg([a, [a[0], foot + INTO, a[2]]]),
-			...resistorBody(instance, [a[0], foot + length / 2, a[2]], [0, 1, 0]),
+			...body([a[0], foot + length / 2, a[2]], [0, 1, 0]),
 			leg([b, [b[0], over, b[2]], [a[0], over, a[2]], [a[0], head - INTO, a[2]]]),
 			shadow(a[0] - radius, a[2] - radius, 2 * radius, 2 * radius, 1.2 * MM, top)
 		];
@@ -190,7 +214,7 @@ function resistor(instance: Instance, legs: readonly LegPoint[]): Piece[] {
 	return [
 		leg([a, over(a), end(-1)]),
 		leg([b, over(b), end(1)]),
-		...resistorBody(instance, centre, direction),
+		...body(centre, direction),
 		{ ...shadow(centre[0] - length / 2, centre[2] - radius, length, 2 * radius, 1.6 * MM, top), at: { position: [centre[0], top + SKIN / 2, centre[2]], quaternion: facing(way.x, way.z) } }
 	];
 }
@@ -623,6 +647,8 @@ export function partPieces(instance: Instance, legs: readonly LegPoint[], site: 
 	switch (instance.kind) {
 		case 'resistor':
 			return resistor(instance, legs);
+		case 'diode':
+			return diode(instance, legs);
 		case 'led':
 			return led(instance, legs);
 		case 'capacitor':
@@ -632,6 +658,9 @@ export function partPieces(instance: Instance, legs: readonly LegPoint[], site: 
 		case 'potentiometer':
 			return potentiometer(instance, legs);
 		case 'temperature':
+		case 'npn':
+		case 'pnp':
+		case 'nmos':
 			return to92(legs);
 		case 'battery':
 			return battery(legs, site);

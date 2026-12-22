@@ -52,10 +52,12 @@ export interface Ghost {
 	marks: Piece[];
 	/** The holes it would land in, by `holeKey`, each in the colour that says whether it takes it. */
 	holes: Map<string, string>;
+	/** A finger is dragging an end: the point it is at on the table, and the finger on the screen. */
+	inset: { at: Vec2; finger: Vec2 } | null;
 }
 
 /** Nothing held. */
-export const NO_GHOST: Ghost = { hides: [], pieces: [], marks: [], holes: new Map() };
+export const NO_GHOST: Ghost = { hides: [], pieces: [], marks: [], holes: new Map(), inset: null };
 
 /** A strip's place on the table, round its holes. */
 function stripRect(board: { x: number; y: number }, holes: readonly string[]): Rect {
@@ -155,5 +157,5 @@ export function ghostOf(preview: BoardPreview | null, input: GhostInput, colours
 		marks.push(...endFrames(input, end, colour));
 		if ('on' in end) holes.set(holeKey(end.on, end.hole), colour);
 	}
-	return { hides, pieces, marks, holes };
+	return { hides, pieces, marks, holes, inset: preview.inset ?? null };
 }

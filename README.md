@@ -296,7 +296,7 @@ would show you.
 | **Passive** | resistor, capacitor, variable capacitor, inductor, transformer, crystal, fuse, potentiometer, lamp, switch you can click while it runs, changeover (SPDT) switch, push-button you hold down, relay whose blade follows its coil, ground, supply terminal |
 | **Sources** | voltage and current, with DC / sine / pulse waveforms; battery; current-controlled current and voltage sources (SPICE `F` and `H`), reading the current through a voltage source |
 | **Semiconductors** | diode (five presets, one of them a zener), LED (five colours, lights and burns out), NMOS, PMOS, NPN, PNP, voltage regulator |
-| **Sensors** | TMP36 and LM35 temperature sensors, with a knob for the temperature |
+| **Sensors** | TMP36 and LM35 temperature sensors, HC-SR04 ultrasonic distance sensor, each with a knob for what it senses |
 | **Displays and actuators** | 7-segment digit and 4-digit display, LED bar graph, 16×2 LCD on I²C, 8×8 LED matrix on a MAX7219, piezo buzzer you can hear, servo motor |
 | **Analog** | op-amp with finite gain, bandwidth, slew rate and rail saturation; LM358, LM324, LM741, LM339 and LM393 packages; NE555 timer; voltage-controlled switch, VCVS, VCCS, CCCS and CCVS (`E`, `G`, `F`, `H`) inside an imported `.subckt` |
 | **Logic** | AND, NAND, OR, NOR, XOR, XNOR — two to four inputs each — NOT, buffer, D flip-flop, tri-state buffer, clock, logic toggle; the 74xx and 4000 series as packages, counters, shift registers, decoders, multiplexers and latches among them |
@@ -465,6 +465,17 @@ node dist/repath.mjs run circuit.repath --signal "V(out)" --signal "I(R1)"
 node dist/repath.mjs run circuit.repath --ac --signal "V(out)" --at 1kHz
 ```
 
+`--question` asks more, from a JSON file: buttons and knobs worked during the
+run, a sweep of a source, and limits the circuit must keep. The exit code is 1
+when it does not, so a script can test a circuit.
+
+```json
+{
+  "actions": [{ "at": "0.1 s", "part": "S1", "to": "pressed", "for": "50 ms" }],
+  "limits": [{ "signal": "V(out)", "min": "0 V", "max": "3.4 V" }]
+}
+```
+
 It also makes a circuit from a description in JSON, which says what each pin is
 on and leaves the drawing to repath:
 
@@ -493,25 +504,16 @@ Build it as above, and name one folder for its circuits. For Claude Code:
 claude mcp add repath -- node /path/to/repath/cli/dist/repath.mjs mcp --dir /path/to/circuits
 ```
 
-Claude Desktop, Cursor and most others take the same as JSON:
-
-```json
-{
-  "mcpServers": {
-    "repath": {
-      "command": "node",
-      "args": ["/path/to/repath/cli/dist/repath.mjs", "mcp", "--dir", "/path/to/circuits"]
-    }
-  }
-}
-```
+Claude Desktop, Cursor, VS Code and what to do when it does not connect:
+[cli/README.md](cli/README.md).
 
 Schematics and breadboards both work. On a breadboard the agent says what is
 joined, and repath chooses the holes and the jumpers. An Uno runs a sketch the
 agent writes. To compile one, stage the app's compiler first: `npm run avr` in
 `web/`. Without it the agent can still load a HEX file.
 
-It reads and writes `.repath` files in that folder and nothing else. It talks to
+It reads and writes `.repath` files in that folder. The one other thing it keeps
+is the compiled Arduino core, in your user's cache folder. It talks to
 the program that started it, opens no port and sends nothing anywhere. How it is
 made, and why: [docs/design/agents.md](docs/design/agents.md).
 
