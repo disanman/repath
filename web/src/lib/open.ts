@@ -10,6 +10,7 @@ import { breadboardRefusal, rekeyBreadboard } from './breadboard/stored';
 import type { Breadboard } from './breadboard/lower';
 import { DEFAULT_DC_START, DEFAULT_DC_STEP, DEFAULT_DC_STOP } from './dc-sweep';
 import { isAnalysis, type Analysis, type CircuitSettings } from './format';
+import { t } from './i18n';
 import { interior, outgrownPins, registerBlocks, selfContained } from './schematic/blocks';
 import { DEFAULT_FAMILY, isLogicFamily } from './schematic/logic';
 import {
@@ -58,7 +59,7 @@ export function openCircuit(
 	const { schematic } = parsed;
 	// Asked of the board as the file has it, before anything is re-keyed.
 	const refused = parsed.breadboard && breadboardRefusal(schematic, parsed.breadboard);
-	if (refused) throw new Error(`Cannot open the file: ${refused}`);
+	if (refused) throw new Error(t('Cannot open the file: {reason}', { reason: refused }));
 	// Definitions before instances, because the loop below asks the catalog what
 	// every part is and an imported one would not be there yet.
 	const subcircuits = schematic.subcircuits ?? [];
@@ -75,7 +76,7 @@ export function openCircuit(
 		groups: block.groups
 	}));
 	const looped = selfContained({ instances: [], wires: [], blocks });
-	if (looped) throw new Error(`Cannot open the file: ${looped} is placed inside itself.`);
+	if (looped) throw new Error(t('Cannot open the file: {block} is placed inside itself.', { block: looped }));
 	registerBlocks({ instances: [], wires: [], blocks });
 	// The parts inside a block are asked of the catalog as well as the drawing's:
 	// one it does not know would otherwise surface later, on every compile.
