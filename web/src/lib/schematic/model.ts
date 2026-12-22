@@ -39,6 +39,7 @@ import {
 	MATRIX_OUT_X,
 	matrixLegY
 } from './max7219';
+import { COLDEST, HOTTEST, TEMPERATURE_KIND } from './temperature';
 import { SERVO_BODY, SERVO_KIND, SERVO_LEG_X, SERVO_LEGS, SERVO_SCALE, SERVO_SHAFT, servoLegY } from './servo';
 
 /** Snap resolution, in schematic units. All pins sit on multiples of this. */
@@ -125,8 +126,9 @@ export interface ParamDef {
 	 */
 	pick?: 'voltage-source';
 	/**
-	 * A fraction from `min` to `max` set by turning a knob, in the inspector
-	 * and on the part itself while a run is going: a runtime control.
+	 * Set by turning a knob from `min` to `max`, in the inspector and on the
+	 * part itself while a run is going: a runtime control. Shown as a
+	 * percentage, or as itself if it has a unit.
 	 */
 	knob?: boolean;
 }
@@ -2017,6 +2019,44 @@ export const CATALOG: ComponentDef[] = [
 			digitalOut('DOUT', MATRIX_OUT_X, 0)
 		],
 		params: []
+	},
+	{
+		/**
+		 * An analog temperature sensor in a transistor's case, a TMP36 or an
+		 * LM35. The temperature round it is set by hand, as a pot's wiper is:
+		 * nothing here heats it. See `temperature.ts`.
+		 */
+		kind: TEMPERATURE_KIND,
+		box: { x: -20, y: -30, w: 50, h: 60 },
+		body: { x: -20, y: -20, w: 40, h: 40 },
+		label: 'Temperature sensor',
+		group: 'modules',
+		prefix: 'U',
+		pins: [analog('VCC', 0, -30), analog('OUT', 30, 0), analog('GND', 0, 30)],
+		params: [
+			{
+				key: 'part',
+				label: 'Part',
+				unit: '',
+				default: 'TMP36',
+				choices: [
+					{ value: 'TMP36', label: 'TMP36 (750 mV at 25 °C)' },
+					{ value: 'LM35', label: 'LM35 (250 mV at 25 °C)' }
+				],
+				description: 'Both rise 10 mV for each °C. TMP36: 2.7–5.5 V supply. LM35: 4–30 V.'
+			},
+			{
+				key: 'celsius',
+				label: 'Temperature',
+				unit: '°C',
+				default: 25,
+				min: COLDEST,
+				max: HOTTEST,
+				plain: true,
+				step: 1,
+				knob: true
+			}
+		]
 	},
 	{
 		/**

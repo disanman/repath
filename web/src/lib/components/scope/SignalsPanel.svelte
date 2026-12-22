@@ -100,9 +100,9 @@
 	{/if}
 {/snippet}
 
-<aside class="flex h-full min-h-0 flex-col overflow-y-auto border-l border-border bg-panel text-3xs">
+<aside class="flex h-full min-h-0 flex-col overflow-y-auto border-s border-border bg-panel text-3xs">
 	<header class="flex flex-wrap items-center gap-1 px-2.5 pt-2 pb-1">
-		<h3 class="m-0 mr-auto eyebrow">
+		<h3 class="m-0 me-auto eyebrow">
 			{t('Signals')}
 		</h3>
 		<Button
@@ -181,7 +181,7 @@
 				-->
 				<!-- Out of the way until wanted, unless they are turned: then they say so. -->
 				<div
-					class="mt-0.5 items-center gap-0.5 pl-4 text-muted group-focus-within:flex group-hover:flex [@media(pointer:coarse)]:flex {turned
+					class="mt-0.5 items-center gap-0.5 ps-4 text-muted group-focus-within:flex group-hover:flex [@media(pointer:coarse)]:flex {turned
 						? 'flex'
 						: 'hidden'}"
 				>
@@ -203,7 +203,7 @@
 					{#if turned}
 						<Pressable
 							type="button"
-							class="ml-auto cursor-pointer border-0 bg-transparent p-0 font-mono text-3xs text-accent hover:underline"
+							class="ms-auto cursor-pointer border-0 bg-transparent p-0 font-mono text-3xs text-accent hover:underline"
 							onclick={() => app.resetChannel(probe.key)}
 							title={t('Reset to automatic')}>{tc('scale', 'auto')}</Pressable
 						>
@@ -240,7 +240,7 @@
 					<li>
 						<Pressable
 							type="button"
-							class="flex w-full cursor-pointer items-center gap-1.5 rounded-md border-0 px-1 py-0.5 text-left hover:bg-hover hover:text-fg {app.hoverNet ===
+							class="flex w-full cursor-pointer items-center gap-1.5 rounded-md border-0 px-1 py-0.5 text-start hover:bg-hover hover:text-fg {app.hoverNet ===
 							c.index
 								? 'bg-hover text-fg ring-1 ring-accent/60'
 								: 'bg-transparent text-strong'}"
@@ -296,7 +296,7 @@
 					<li>
 						<Pressable
 							type="button"
-							class="flex w-full cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1 py-0.5 text-left text-strong hover:bg-hover hover:text-fg"
+							class="flex w-full cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1 py-0.5 text-start text-strong hover:bg-hover hover:text-fg"
 							onclick={() => app.toggleCurrent(part.name)}
 							title={t('Plot {name}', { name: `I(${part.name})` })}
 						>

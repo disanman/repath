@@ -450,7 +450,7 @@
 			{say(app.failure?.message ?? app.error)}
 		</div>
 	{:else if app.circuit.errors.length > 0}
-		<div class="banner warn" role="status">{app.circuit.errors[0]}</div>
+		<div class="banner warn" role="status">{say(app.circuit.errors[0])}</div>
 	{/if}
 
 	<main>
@@ -486,7 +486,7 @@
 							active={app.boardView === choice.view}
 							aria-pressed={app.boardView === choice.view}
 							onclick={() => (app.boardView = choice.view)}
-							class="h-6.5 px-2 {app.boardView === choice.view ? 'z-10' : ''} {i === 0 ? 'rounded-r-none' : '-ml-px rounded-l-none'}"
+							class="h-6.5 px-2 {app.boardView === choice.view ? 'z-10' : ''} {i === 0 ? 'rounded-e-none' : '-ms-px rounded-s-none'}"
 						>
 							{choice.label}
 						</Button>
@@ -494,11 +494,10 @@
 				</div>
 				{#if app.boardView === 'board'}
 					<!--
-						How the board is drawn. "3D preview" until it can be built in; Flat is
-						the one that always works, so it is a choice and not a camera preset.
+						How the board is drawn. Flat is the one that always works, so it is a choice and not a camera preset.
 					-->
 					<div class="flex" role="group" aria-label={t('Board drawing')}>
-						{#each [{ render: '3d', label: t('3D preview') }, { render: 'flat', label: t('Flat') }] as const as choice, i (choice.render)}
+						{#each [{ render: '3d', label: t('3D') }, { render: 'flat', label: t('Flat') }] as const as choice, i (choice.render)}
 							<Button
 								size="sm"
 								active={app.boardRender === choice.render}
@@ -506,7 +505,7 @@
 								disabled={choice.render === '3d' && board3d.probe === 'none'}
 								title={choice.render === '3d' ? (board3d.note ?? undefined) : undefined}
 								onclick={() => app.setBoardRender(choice.render)}
-								class="h-6.5 px-2 {app.boardRender === choice.render ? 'z-10' : ''} {i === 0 ? 'rounded-r-none' : '-ml-px rounded-l-none'}"
+								class="h-6.5 px-2 {app.boardRender === choice.render ? 'z-10' : ''} {i === 0 ? 'rounded-e-none' : '-ms-px rounded-s-none'}"
 							>
 								{choice.label}
 							</Button>
@@ -519,7 +518,7 @@
 									size="sm"
 									title="{choice.label} ({choice.key})"
 									onclick={() => stage3d?.preset(choice.preset)}
-									class="h-6.5 px-2 {i === 0 ? 'rounded-r-none' : i === 3 ? '-ml-px rounded-l-none' : '-ml-px rounded-none'}"
+									class="h-6.5 px-2 {i === 0 ? 'rounded-e-none' : i === 3 ? '-ms-px rounded-s-none' : '-ms-px rounded-none'}"
 								>
 									{choice.label}
 								</Button>
@@ -664,8 +663,12 @@
 		box-shadow: inset 3px 0 0 var(--tone);
 	}
 
+	.banner:dir(rtl) {
+		box-shadow: inset -3px 0 0 var(--tone);
+	}
+
 	.banner :global(.dismiss) {
-		margin-left: auto;
+		margin-inline-start: auto;
 		border: none;
 		background: none;
 		color: var(--label-dim);
@@ -727,11 +730,11 @@
 	}
 
 	.left {
-		border-right: 1px solid var(--border);
+		border-inline-end: 1px solid var(--border);
 	}
 
 	.right {
-		border-left: 1px solid var(--border);
+		border-inline-start: 1px solid var(--border);
 	}
 
 	.canvas {
@@ -817,13 +820,21 @@
 		}
 
 		.left {
-			left: 0;
+			inset-inline-start: 0;
 			transform: translateX(-100%);
 		}
 
 		.right {
-			right: 0;
+			inset-inline-end: 0;
 			transform: translateX(100%);
+		}
+
+		.left:dir(rtl) {
+			transform: translateX(100%);
+		}
+
+		.right:dir(rtl) {
+			transform: translateX(-100%);
 		}
 
 		.left.open,

@@ -80,6 +80,9 @@ export const BUTTON = { side: 6 * MM, height: 3.5 * MM, clear: 0.3 * MM, plate: 
 /** A trimmer: a 9.5 mm square body 5 mm high, a shaft with a slot. */
 export const TRIMMER = { side: 9.5 * MM, height: 5 * MM, clear: 1 * MM, shaft: { radius: 3 * MM, height: 1.6 * MM }, slot: { length: 4.4 * MM, width: 0.8 * MM, height: 0.3 * MM } };
 
+/** A TO-92 case: 4.8 mm across, its front cut flat, standing on its three legs. */
+const TO92 = { radius: 2.4 * MM, flat: 1.25 * MM, height: 4.6 * MM, clear: 3 * MM, legs: 1.27 * MM };
+
 /** A 9 V block lying on the table is 17.5 mm high. */
 export const BATTERY_HEIGHT = 17.5 * MM;
 /** How round a battery's edges are, and how far its rolled rims stand off it. */
@@ -587,6 +590,31 @@ function battery(legs: readonly LegPoint[], site: PartSite): Piece[] {
 	return pieces;
 }
 
+/** A small transistor's case. Seen from its flat side, its legs are 1, 2 and 3 from the left. */
+function to92(legs: readonly LegPoint[]): Piece[] {
+	const [first, last] = [legs[0].at, legs[legs.length - 1].at];
+	const way = along(first, last);
+	const stands = Math.max(...legs.map((l) => l.at[1]));
+	const base = stands + TO92.clear;
+	const centre = mid(first, last);
+	const { radius, height } = TO92;
+	return [
+		...legs.map((l, i) => {
+			const side = (i - (legs.length - 1) / 2) * TO92.legs;
+			const [x, z] = [centre[0] + side * way.x, centre[2] + side * way.z];
+			return leg([l.at, [l.at[0], stands + 1 * MM, l.at[2]], [x, base - 0.8 * MM, z], [x, base + INTO, z]], !l.plugged);
+		}),
+		{
+			shape: 'extrude',
+			geometry: { outline: flangeOutline(radius, TO92.flat, { x: -way.z, z: way.x }), depth: height },
+			at: { position: [centre[0], base, centre[2]] },
+			material: 'plastic',
+			colour: BOARD_COLOURS.chip
+		},
+		shadow(centre[0] - radius, centre[2] - radius, 2 * radius, 2 * radius, 1.5 * MM, stands)
+	];
+}
+
 /**
  * A placed part as pieces, from its legs in its footprint's order. Empty for
  * a kind with no model.
@@ -603,6 +631,8 @@ export function partPieces(instance: Instance, legs: readonly LegPoint[], site: 
 			return pushbutton(legs);
 		case 'potentiometer':
 			return potentiometer(instance, legs);
+		case 'temperature':
+			return to92(legs);
 		case 'battery':
 			return battery(legs, site);
 	}

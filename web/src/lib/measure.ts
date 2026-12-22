@@ -21,7 +21,7 @@ export interface Measurements {
 	mean: number;
 	/** True RMS about zero, which is what an AC meter shows. */
 	rms: number;
-	/** Cycles per second, or null if it does not cross its own midpoint twice. */
+	/** Cycles per second, or null without two crossings of its midpoint, or with uneven cycles. */
 	frequency: number | null;
 	/** Seconds per cycle: the same fact, the way a cursor measures it. */
 	period: number | null;
@@ -29,8 +29,6 @@ export interface Measurements {
 	duty: number | null;
 	/** 10% to 90% of the first rising edge, or null if there is not one. */
 	riseTime: number | null;
-	/** Whether its cycles are alike. A contact that bounces has crossings, and no frequency worth the name. */
-	steady: boolean;
 	/**
 	 * How far the first edge went past where it settled, as a fraction.
 	 *
@@ -38,12 +36,6 @@ export interface Measurements {
 	 * says whether a filter rings, and it is invisible on a plot scaled to fit.
 	 */
 	overshoot: number | null;
-}
-
-/** Whether the times a signal rises are about evenly spaced: no gap as long as two of another. */
-function evenly(rising: readonly number[]): boolean {
-	const gaps = rising.slice(1).map((time, i) => time - rising[i]);
-	return Math.max(...gaps) < 2 * Math.min(...gaps);
 }
 
 /** Trapezoid over an uneven axis: the area under a curve, done properly. */
@@ -61,6 +53,24 @@ function crossing(time: Float64Array, samples: Float64Array, i: number, level: n
 	const span = b - a;
 	const alpha = Math.abs(span) < 1e-30 ? 0 : (level - a) / span;
 	return time[i - 1] + (time[i] - time[i - 1]) * alpha;
+}
+
+/**
+ * How many times the shortest cycle the longest may last for the two to be
+ * one frequency. Wide enough for the long first cycle of an oscillator.
+ */
+const UNEVEN = 2;
+
+/** Whether the times of the rising crossings are those of one repeating cycle. */
+function even(rising: readonly number[]): boolean {
+	let shortest = Infinity;
+	let longest = 0;
+	for (let i = 1; i < rising.length; i++) {
+		const cycle = rising[i] - rising[i - 1];
+		shortest = Math.min(shortest, cycle);
+		longest = Math.max(longest, cycle);
+	}
+	return longest <= UNEVEN * shortest;
 }
 
 export function measure(time: Float64Array, samples: Float64Array): Measurements | null {
@@ -112,7 +122,9 @@ export function measure(time: Float64Array, samples: Float64Array): Measurements
 
 	const cycles = rising.length - 1;
 	const measured = cycles >= 1 ? rising[rising.length - 1] - rising[0] : 0;
-	const period = cycles >= 1 ? measured / cycles : null;
+	// A ring that starts again on every edge crosses in bursts. The mean over
+	// the gaps is the frequency of nothing in the trace.
+	const period = cycles >= 1 && even(rising) ? measured / cycles : null;
 	const frequency = period && period > 0 ? 1 / period : null;
 	const duty = frequency
 		? (aboveAtRise[aboveAtRise.length - 1] - aboveAtRise[0]) / measured
@@ -127,7 +139,6 @@ export function measure(time: Float64Array, samples: Float64Array): Measurements
 		frequency,
 		period: frequency ? period : null,
 		duty,
-		steady: evenly(rising),
 		...edge(time, samples, min, max, settles(time, samples, max - min))
 	};
 }
@@ -158,8 +169,6 @@ export interface LogicMeasurements {
 	duty: number;
 	/** Whole cycles the answer is averaged over. */
 	cycles: number;
-	/** Whether they are alike. */
-	steady: boolean;
 	/** Read off a burst — a span the engine folded — rather than off edges. */
 	folded?: boolean;
 }
@@ -186,7 +195,6 @@ export function measureBurst(burst: Burst): LogicMeasurements | null {
 		period,
 		duty: Math.min(burst.high / span, 1),
 		cycles,
-		steady: true,
 		folded: true
 	};
 }
@@ -200,9 +208,10 @@ export function measureBurst(burst: Burst): LogicMeasurements | null {
  * ripple counter's slowest stage may have only one, and one is enough.
  *
  * Null with fewer than two rising edges, which is a lane that has not gone
- * round even once. Anything but a clean high or low — unknown, high-Z — is
- * treated as not high, so a lane that spent its time undriven does not report a
- * duty for a signal it never carried.
+ * round even once, and with uneven cycles, as when a contact bounces. Anything
+ * but a clean high or low — unknown, high-Z — is treated as not high, so a lane
+ * that spent its time undriven does not report a duty for a signal it never
+ * carried.
  */
 export function measureLogic(
 	events: readonly DigitalTransition[],
@@ -231,12 +240,12 @@ export function measureLogic(
 		since = event.time;
 	}
 	const cycles = rising.length - 1;
-	if (cycles < 1) return null;
+	if (cycles < 1 || !even(rising)) return null;
 	const measured = rising[rising.length - 1] - rising[0];
 	const period = measured / cycles;
 	if (!(period > 0)) return null;
 	const duty = Math.min((high - sinceLastRise) / measured, 1);
-	return { frequency: 1 / period, period, duty, cycles, steady: evenly(rising) };
+	return { frequency: 1 / period, period, duty, cycles };
 }
 
 /**

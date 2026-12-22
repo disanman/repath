@@ -11,6 +11,73 @@ early entries point at those instead.
 
 ---
 
+## 22 December 2026 — Build on the 3D board
+
+**A circuit can be built in 3D.** With the board shown in 3D the palette is on:
+drop a part on the hole it is over, move it by its body, bend a leg by its end,
+run a jumper from a hole to another, move a jumper's end or its bend, turn a
+part with R, delete it with Delete, and undo any of it. They are the tools of the
+flat board, so what a gesture does is the same in both, and a circuit built in
+one is the same file in the other.
+
+**What you hold is shown where it will land.** A part in the hand is drawn lifted
+above the board, with its legs clear of the holes, and the strips and holes its
+legs would take are framed. A hole that would refuse a leg is framed in red.
+A jumper being run arches from where it starts to the hole under the pointer.
+
+**The camera never fights an edit.** A press on a part, a leg or a jumper edits,
+and what you grab stays under the pointer. A press on bare table, the middle
+button, Alt, the right button and Ctrl turn or move the view. The wheel zooms,
+but not while something is in the hand. Escape calls a gesture off and leaves
+nothing behind.
+
+**Four pointer faults are gone from both views.** A finger held back was replayed
+when the browser cancelled it. A drag was counted from the last move, so a slow
+hand never started one. A pan moved the view before the pointer's place was read.
+A pointer the browser took away left a gesture half done.
+
+([#166](https://github.com/repath-sim/repath/pull/166))
+
+---
+
+## 22 December 2026 — No frequency for a trace that has none
+
+A ring that starts again on every edge of a square wave was given one frequency:
+the mean of the ring and of the waits between, which belonged to neither. A
+3.4 kHz ring on a 100 Hz square read 709 Hz. Now the scope and `repath run` give
+a frequency only where the cycles are alike. Zoom in on the ring, or make the
+run shorter, to read it.
+
+## 22 December 2026 — A temperature sensor
+
+**The TMP36 and the LM35**, the three-legged sensors of a first Arduino kit, are
+in the palette, for the schematic and for the breadboard. Turn the temperature
+with a knob, on the part itself while it runs, from −40 to 125 °C, and OUT
+follows: 10 mV for each degree. It gives as little current as a real one, so an
+LED on its output does not light. *Uno thermometer on a breadboard*, in the
+examples, prints the temperature on serial.
+([#164](https://github.com/repath-sim/repath/pull/164))
+
+---
+
+## 22 December 2026 — In eight languages
+
+**repath speaks Spanish, Brazilian Portuguese, French, German, Japanese, Hindi and
+Arabic, besides English.** It starts in the language the browser asks for. The
+language menu in the toolbar changes it, and so does the command palette; this
+device remembers. The parts, the examples, the inspector, the scope and what the
+app says of a circuit are translated, and search finds a part by its name in the
+language, by the other names people give it (*condensador*, *resistencia*) and by
+its English one. In Arabic the page is mirrored; the drawing, the plots and the
+values are not. A saved circuit, a link and a run are the same in any language.
+
+No native speaker has read the translations yet, and the menu says so.
+Corrections are welcome, a single word too: CONTRIBUTING says how. What the
+engine and the Arduino compiler say is still in English.
+([#168](https://github.com/repath-sim/repath/pull/168))
+
+---
+
 ## 22 December 2026 — Take the drawing out as an SVG
 
 **File → Export as SVG** writes the schematic as a file that opens as a picture

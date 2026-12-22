@@ -110,7 +110,10 @@
 				{#if app.onDrawing}
 					<li>{t('Click a part: select · in a run: operate')}</li>
 				{:else if app.onBoard && app.board3d}
-					<li>{t('Drag: move · right drag: turn · wheel: zoom')}</li>
+					<li>{t('Drag from a hole: jumper')}</li>
+					<li>{t('Drag a leg end: bend · drag a part: move')}</li>
+					<li>{t('Right drag: turn · middle drag: pan · wheel: zoom')}</li>
+					<li><kbd class={kbd}>R</kbd> {tc('key', 'rotate')} · <kbd class={kbd}>{t('Del')}</kbd> {tc('key', 'delete')}</li>
 					<li><kbd class={kbd}>1</kbd> {tc('key', 'top')} · <kbd class={kbd}>2</kbd> {tc('key', 'angle')} · <kbd class={kbd}>3</kbd> {tc('key', 'low')} · <kbd class={kbd}>0</kbd> {tc('key', 'fit')}</li>
 				{:else if app.onBoard}
 					<li>{t('Drag from a hole: jumper')}</li>

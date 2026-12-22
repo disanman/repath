@@ -457,11 +457,40 @@ revisions as agents do. Sketched here; not planned.
 - **Tasks with a verdict.** "Blink an LED with an Uno on a breadboard", "RC
   low-pass at 1 kHz", "a divider that gives 3.3 V from 9 V". Each has a checker
   that opens the file left behind, runs it and judges what it *does*, against
-  hand analysis: it does not matter how the circuit was reached. In CI a script
-  plays the agent. The same checkers can judge a real model by hand.
+  hand analysis: it does not matter how the circuit was reached. There are 19 of
+  them (`tests/cli/tasks.ts`), from a divider to a dimmer with an Uno, and three
+  that cannot be done, where the right answer is to say so. In CI each checker is
+  given a right circuit, which has to pass, and a plausible wrong one, which has
+  not to. The same checkers judge what a real agent left in a folder:
+  `REPATH_JUDGE=<folder> npx vitest run tasks` in `cli/`.
 - **Mistakes, on purpose**: wrong pins, holes that do not exist, stale
   revisions, shorts, a run that never ends. The test is whether the reply holds
   what is needed to fix it.
+
+### What agents did with it
+
+December 2026: seven sessions with two models, a small one and a middle one,
+each with four to six tasks and nothing but the tools. Every circuit they left
+passed its checker, and the three that cannot be done were declined with the
+reason. So the verdicts say little, and the calls that were refused, or answered
+beside the point, say what to correct:
+
+| What happened | What changed |
+|---|---|
+| A limit on `D1` in amperes was told that amperes are not volts | It is told that D1 is a part, and which of its signals there are |
+| A press has a bounce, and was read as 811 Hz | No frequency for cycles that are not alike |
+| A pulse that comes back had an overshoot of 10⁹ | None past ten times the step |
+| An action at 0 was refused | It is how the run starts |
+| A supply on the net `vcc` was refused, for its rail was called 5V | A supply takes the name of the net it is put on |
+| `V(out)` was not taken as a probe, nor `50%` as a limit on a duty | Both are |
+| `is: "high"` on a voltage never passed, and nothing said why | It is refused, with what to give |
+| A third of all calls described one part each | `describe_parts` takes several |
+| A source's current was held to a `max`, and is below 0 | The sign is said where a signal is |
+| `corner_hz` was given an `at`, twice | The field says what it is for |
+| A name on a net of one pin was lost in a schematic | It is kept, and said to join nothing |
+
+What they still have to live with is in the backlog: a crowded breadboard is hard
+to read in its picture, and it keeps no net names.
 
 ## Packaging
 
@@ -472,7 +501,8 @@ point a client at `cli/dist/repath.mjs`.
 claude mcp add repath -- node /path/to/repath/cli/dist/repath.mjs mcp --dir /path/to/circuits
 ```
 
-Claude Desktop, Cursor and most others take the same thing as JSON:
+Other clients take the same thing as JSON, each in a file of its own. They are in
+[cli/README.md](../../cli/README.md):
 
 ```json
 { "mcpServers": { "repath": {
@@ -521,6 +551,6 @@ tools. It brings no web server; the old package brings Express and Hono.
 5. **Programs. Merged.** `program_chip`, serial output. A blinking LED from end to end.
 6. **Working a circuit, DC sweeps and limits.** `actions` and `limits` in
    `simulate`, `repath run --question`, the Arduino core kept between sessions.
-7. The task set grown and tried with several models; tool text changed from what
-   they get wrong.
+7. **The task set**, tried with agents, and the tools corrected from what they
+   got wrong.
 8. Packaging for people without a checkout, if the owner decides to publish.

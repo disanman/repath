@@ -6,7 +6,9 @@
 		dragTo,
 		keyTo,
 		percent,
+		reading,
 		readPercent,
+		readReading,
 		SWEEP,
 		UNIT_RANGE,
 		wheelTo,
@@ -15,8 +17,8 @@
 	import { t } from '$lib/i18n';
 
 	/**
-	 * A rotary knob for a fraction: drag up or down, roll the wheel, use the
-	 * keys, or double-click to type a percentage.
+	 * A rotary knob, for a fraction or for a value in a `unit`: drag up or down,
+	 * roll the wheel, use the keys, or double-click to type.
 	 *
 	 * Hand-built rather than on the kit's Slider: that one is a track, and a
 	 * press on it jumps the thumb to the pointer. A knob turns from where it
@@ -29,12 +31,14 @@
 		/** What a screen reader hears and the readout shows under the percentage. */
 		detail?: string;
 		range?: KnobRange;
+		/** The value is a quantity in this unit, shown as it is. Without one it is a percentage. */
+		unit?: string;
 		disabled?: boolean;
 		/** Turn it. `first` starts a turn: a press, a key, a new roll of the wheel. */
 		onturn: (value: number, first: boolean) => void;
 	};
 
-	let { value, label, detail = '', range = UNIT_RANGE, disabled = false, onturn }: Props = $props();
+	let { value, label, detail = '', range = UNIT_RANGE, unit = '', disabled = false, onturn }: Props = $props();
 
 	let dial = $state<HTMLDivElement | null>(null);
 	let typing = $state(false);
@@ -44,7 +48,7 @@
 	let rolledAt = -Infinity;
 
 	const angle = $derived(angleOf(value, range));
-	const shown = $derived(percent(value, range));
+	const shown = $derived(unit ? reading(value, unit) : percent(value, range));
 	const track = arcPath(20, 20, 15, -SWEEP / 2, SWEEP / 2);
 	const fill = $derived(arcPath(20, 20, 15, -SWEEP / 2, Math.max(angle, -SWEEP / 2 + 0.01)));
 
@@ -104,7 +108,7 @@
 	function finish(text: string | null) {
 		typing = false;
 		if (text !== null) {
-			const next = readPercent(text, range);
+			const next = unit ? readReading(text, unit, range) : readPercent(text, range);
 			if (next !== null) turn(next, true);
 		}
 		queueMicrotask(() => dial?.focus());
@@ -149,8 +153,8 @@
 		{#if typing}
 			<TextInput
 				class="h-6 w-20 rounded-control border border-accent bg-control px-1.5 font-mono text-ui text-fg outline-none"
-				value={shown.replace(' %', '')}
-				aria-label={t('{name} in percent', { name: label })}
+				value={shown.replace(` ${unit || '%'}`, '')}
+				aria-label={unit ? t('{name} in {unit}', { name: label, unit }) : t('{name} in percent', { name: label })}
 				inputmode="decimal"
 				autofocus
 				onfocus={(e) => e.currentTarget.select()}

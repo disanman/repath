@@ -604,6 +604,18 @@ const STATIC: Record<string, SymbolGeometry> = {
 		}
 	},
 
+	// A thermometer in the box: the leads alone would be anybody's.
+	temperature: {
+		shapes: [
+			{ kind: 'rect', x: -20, y: -20, w: 40, h: 40 },
+			path('M0 -30 V-20 M20 0 H30 M0 20 V30'),
+			path('M-13 4 V-11 A3 3 0 0 1 -7 -11 V4 A5.5 5.5 0 1 1 -13 4 Z'),
+			{ kind: 'circle', cx: -10, cy: 8.5, r: 2.6, fill: true },
+			path('M-10 6 V-5')
+		],
+		labels: [{ x: 17, y: 0.5, text: 'OUT', anchor: 'end', size: 7, fine: true }]
+	},
+
 	opamp: {
 		shapes: [
 			path('M-30 -10 H-20 M-30 10 H-20 M24 0 H30'),

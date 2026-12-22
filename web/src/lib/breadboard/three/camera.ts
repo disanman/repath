@@ -241,10 +241,14 @@ export class OrbitRig {
 		};
 	}
 
-	/** Move over the table so the point of it that was under `from` is under `to`, both in CSS pixels. */
-	pan(from: Vec2, to: Vec2): void {
-		const was = planeHit(this.ray(from));
-		const now = planeHit(this.ray(to));
+	/**
+	 * Move over the table so the point that was under `from` is under `to`, both
+	 * in CSS pixels, on the level plane at `height`: what a press on the top of
+	 * a board grabbed is there, and not on the table beneath it.
+	 */
+	pan(from: Vec2, to: Vec2, height = 0): void {
+		const was = planeHit(this.ray(from), height);
+		const now = planeHit(this.ray(to), height);
 		if (!was || !now) return;
 		this.moveTarget({ x: this.pose.target.x + was[0] - now[0], y: this.pose.target.y + was[2] - now[2] });
 	}
