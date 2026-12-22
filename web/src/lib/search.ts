@@ -7,11 +7,19 @@
  * its words landed: typing the start of a name beats matching a word buried
  * in a description. Ties keep the order the things were given in, which is
  * the order people learnt them in.
+ *
+ * In another language a thing is found by its name there and by its English
+ * one, whichever fits better: the datasheets are in English everywhere.
  */
 
+import { currentLanguage, searchWords, tr } from '$lib/i18n';
+
+/** All in English, as the tables have them. */
 export interface SearchFields {
 	/** The name, which is what matches best. */
 	label: string;
+	/** What fills the holes in the name, for one that has any. */
+	values?: Readonly<Record<string, string>>;
 	/** Another exact name: a part's kind, a chip's number. */
 	id?: string;
 	keywords?: readonly string[];
@@ -42,17 +50,28 @@ interface Indexed {
 }
 
 function build(fields: SearchFields): Indexed {
-	const label = fold(fields.label);
+	const name = fields.values ? fields.label.replace(/\{(\w+)\}/g, (_, hole) => fields.values![hole]) : fields.label;
+	const label = fold(name);
 	return {
 		label,
 		labelWords: label.split(/[\s\-·:]+/).filter(Boolean),
-		squashedLabel: squash(fields.label),
+		squashedLabel: squash(name),
 		id: fold(fields.id ?? ''),
 		keywords: (fields.keywords ?? []).map(fold),
 		group: fold(fields.group ?? ''),
 		description: fold(fields.description ?? '')
 	};
 }
+
+/** The same thing as this language calls it. Keywords have no translation, only additions. */
+const translated = (fields: SearchFields): SearchFields => ({
+	...fields,
+	label: tr(fields.label, fields.values),
+	values: undefined,
+	keywords: [...(fields.keywords ?? []), ...searchWords(fields.label)],
+	group: fields.group && tr(fields.group),
+	description: fields.description && tr(fields.description)
+});
 
 /** How well one word of the query fits one thing, or 0 when it does not. */
 function scoreToken(item: Indexed, token: string): number {
@@ -85,13 +104,22 @@ export function search<T extends object>(
 	const tokens = fold(query).split(/\s+/).filter(Boolean);
 	if (tokens.length === 0) return [...items];
 
+	const language = currentLanguage();
+	if (language !== cachedFor) {
+		cache = new WeakMap();
+		cachedFor = language;
+	}
 	const scored: Array<{ item: T; score: number; order: number }> = [];
 	items.forEach((item, order) => {
-		let indexed = CACHE.get(item);
-		if (!indexed) CACHE.set(item, (indexed = build(fields(item))));
+		let indexed = cache.get(item);
+		if (!indexed) {
+			const english = fields(item);
+			indexed = language === 'en' ? [build(english)] : [build(translated(english)), build(english)];
+			cache.set(item, indexed);
+		}
 		let score = 0;
 		for (const token of tokens) {
-			const fit = scoreToken(indexed, token);
+			const fit = Math.max(...indexed.map((names) => scoreToken(names, token)));
 			if (fit === 0) return;
 			score += fit;
 		}
@@ -100,4 +128,5 @@ export function search<T extends object>(
 	return scored.sort((a, b) => b.score - a.score || a.order - b.order).map((s) => s.item);
 }
 
-const CACHE = new WeakMap<object, Indexed>();
+let cache = new WeakMap<object, Indexed[]>();
+let cachedFor = 'en';
