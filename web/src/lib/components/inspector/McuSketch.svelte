@@ -20,6 +20,7 @@ void loop() {
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { compilerLoaded, compilerSupported, compileSketch, TOOLCHAIN_RELEASE_URL } from '$lib/arduino/compile';
+	import { t } from '$lib/i18n';
 	import { Button, TextArea } from '$lib/ui';
 	import { DEFAULT_CLOCK, FLASH_BYTES } from '$lib/schematic/chips-mcu';
 	import { readFirmware } from '$lib/schematic/firmware';
@@ -199,10 +200,10 @@ void loop() {
 			);
 			if (!stillSelected()) return;
 			const { bytes, problem: invalid } = readFirmware(body.hex, FLASH_BYTES);
-			if (invalid || !bytes) throw new Error(invalid || 'The compiled program is empty.');
-			if (target.params.firmware !== before) throw new Error('The program changed while compiling. Compile again.');
+			if (invalid || !bytes) throw new Error(invalid || t('The compiled program is empty.'));
+			if (target.params.firmware !== before) throw new Error(t('The program changed while compiling. Compile again.'));
 			if (Number(target.params.frequency ?? DEFAULT_CLOCK) !== targetClock) {
-				throw new Error('The clock changed while compiling. Compile again.');
+				throw new Error(t('The clock changed while compiling. Compile again.'));
 			}
 
 			const refusal = app.setParam(id, 'firmware', body.hex);
@@ -212,7 +213,7 @@ void loop() {
 			const seconds = ((performance.now() - start) / 1000).toFixed(2);
 			result = {
 				error: false,
-				text: `Compiled ${bytes.toLocaleString('en')} bytes in ${seconds} s.`,
+				text: t('Compiled {bytes} bytes in {seconds} s.', { bytes: bytes.toLocaleString('en'), seconds }),
 				diagnostics: body.diagnostics.trim() || undefined
 			};
 		} catch (cause) {
@@ -232,15 +233,15 @@ void loop() {
 
 <section class="flex flex-col gap-1.5">
 	<div class="flex items-baseline justify-between gap-2">
-		<h3 class={sectionTitle}>Sketch</h3>
+		<h3 class={sectionTitle}>{t('Sketch')}</h3>
 		<a
 			href={TOOLCHAIN_RELEASE_URL}
 			target="_blank"
 			rel="noopener noreferrer"
 			class="text-3xs text-muted underline-offset-2 hover:text-fg hover:underline"
-			title="avr-toolchain-wasm v1.0.0 release and source code"
+			title={t('avr-toolchain-wasm v1.0.0 release and source code')}
 		>
-			Compiler source
+			{t('Compiler source')}
 		</a>
 	</div>
 	<div class="flex flex-col">
@@ -250,7 +251,7 @@ void loop() {
 			bind:element={box}
 			rows={15}
 			spellcheck="false"
-			aria-label="Arduino sketch"
+			aria-label={t('Arduino sketch')}
 			value={sketch}
 			oninput={(event) => type(event.currentTarget.value)}
 			onblur={() => saveSketch()}
@@ -263,12 +264,12 @@ void loop() {
 		<div
 			role="separator"
 			tabindex="0"
-			aria-label="Resize the sketch box"
+			aria-label={t('Resize the sketch box')}
 			aria-orientation="horizontal"
 			aria-valuenow={height ?? box?.offsetHeight ?? 0}
 			aria-valuemin={box ? limits().min : undefined}
 			aria-valuemax={box ? limits().max : undefined}
-			title="Drag to resize; double-click to reset"
+			title={t('Drag to resize; double-click to reset')}
 			onpointerdown={grab}
 			onpointermove={pull}
 			onpointerup={release}
@@ -288,28 +289,28 @@ void loop() {
 	</div>
 	<div class="flex gap-1.5">
 		<Button size="sm" onclick={compile} disabled={!available || compiling || app.locked || !sketch.trim()}>
-			{downloading ? 'Downloading the compiler…' : compiling ? 'Compiling…' : 'Compile'}
+			{downloading ? t('Downloading the compiler…') : compiling ? t('Compiling…') : t('Compile')}
 		</Button>
 	</div>
 	{#if app.locked}
-		<p class={hint}>Stop the run to compile.</p>
+		<p class={hint}>{t('Stop the run to compile.')}</p>
 	{/if}
 	{#if !saved && draft === null && firmware.trim()}
 		<p class={hint}>
-			This program has no sketch here: it was loaded as a .hex. Compiling a sketch replaces it.
+			{t('This program has no sketch here: it was loaded as a .hex. Compiling a sketch replaces it.')}
 		</p>
 	{/if}
 	{#if available === false}
 		<p class={hint}>
-			This browser cannot run the compiler. Compile in the Arduino IDE and load the .hex below.
+			{t('This browser cannot run the compiler. Compile in the Arduino IDE and load the .hex below.')}
 		</p>
 	{:else if available && !loaded && !compiling}
-		<p class={hint}>The first Compile downloads the compiler, about 14 MB, into this tab.</p>
+		<p class={hint}>{t('The first Compile downloads the compiler, about 14 MB, into this tab.')}</p>
 	{/if}
 	{#if lastCompiled !== undefined && sameHex(firmware) !== sameHex(lastCompiled.firmware)}
-		<p class={hint}>The program is no longer the one compiled from this sketch.</p>
+		<p class={hint}>{t('The program is no longer the one compiled from this sketch.')}</p>
 	{:else if lastCompiled !== undefined && sketch !== lastCompiled.sketch}
-		<p class={hint}>The sketch changed since the last compile.</p>
+		<p class={hint}>{t('The sketch changed since the last compile.')}</p>
 	{/if}
 	{#if result?.error}
 		<pre class="{problem} max-h-[10lh] overflow-auto font-mono whitespace-pre-wrap break-words" role="alert">{result.text}</pre>

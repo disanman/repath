@@ -13,6 +13,7 @@
  * ($lib/arduino); the simulation only ever sees the HEX.
  */
 
+import { t } from '../i18n';
 import type { ChipDef } from './chips';
 
 /** Ports B, C and D as the engine names them. PC6 is the reset leg, wired apart. */
@@ -54,13 +55,13 @@ export const PORT_PULL_UP_OHMS = 35e3;
  * measurement, and a sketch must not seem to work when it is talking to
  * nobody.
  */
-const UNSIMULATED: Readonly<Record<string, string>> = {
-	temperature: 'Temperature sensor not simulated: a conversion reads 0 V.',
+const UNSIMULATED: Readonly<Record<string, () => string>> = {
+	temperature: () => t('Temperature sensor not simulated: a conversion reads 0 V.'),
 	'adc-trigger':
-		'ADC auto-trigger not simulated: only free-running mode works. Triggered conversions never start.',
-	i2c: 'No device answered the I²C address. Wire.endTransmission() returns 2, Wire.requestFrom() returns 0. Check the address (usually 0x27 or 0x3F), SDA on A4 and SCL on A5.',
-	spi: 'SPI slave mode not simulated: SCK and MOSI stop, SPI.transfer() never returns. Cause: the program set slave mode, or D10 (SS, PB2) was a low input in master mode. SPI.begin() makes D10 an output: keep it an output, or hold it high.',
-	comparator: 'Analog comparator not simulated: its output reads 0 and it never interrupts.'
+		() => t('ADC auto-trigger not simulated: only free-running mode works. Triggered conversions never start.'),
+	i2c: () => t('No device answered the I²C address. Wire.endTransmission() returns 2, Wire.requestFrom() returns 0. Check the address (usually 0x27 or 0x3F), SDA on A4 and SCL on A5.'),
+	spi: () => t('SPI slave mode not simulated: SCK and MOSI stop, SPI.transfer() never returns. Cause: the program set slave mode, or D10 (SS, PB2) was a low input in master mode. SPI.begin() makes D10 an output: keep it an output, or hold it high.'),
+	comparator: () => t('Analog comparator not simulated: its output reads 0 and it never interrupts.')
 };
 
 /**
@@ -76,8 +77,8 @@ export function isUnsimulated(peripheral: string): boolean {
 /** The message for a notice, from the engine's name for the peripheral. */
 export function unsimulatedMessage(peripheral: string): string {
 	return (
-		UNSIMULATED[peripheral] ??
-		`Peripheral not simulated: ${peripheral}.`
+		UNSIMULATED[peripheral]?.() ??
+		t('Peripheral not simulated: {name}.', { name: peripheral })
 	);
 }
 
