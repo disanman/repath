@@ -11,6 +11,8 @@
 
 <script lang="ts">
 	import { FileUp, SendHorizontal, X } from '@lucide/svelte';
+	import { t, tr } from '$lib/i18n';
+	import Message from '$lib/i18n/Message.svelte';
 	import { Button, Select, TextArea, TextInput } from '$lib/ui';
 	import { FLASH_BYTES, isUnsimulated, unsimulatedMessage } from '$lib/schematic/chips-mcu';
 	import { readFirmware } from '$lib/schematic/firmware';
@@ -56,7 +58,10 @@
 		try {
 			app.setParam(instance.id, 'firmware', await file.text());
 		} catch (cause) {
-			unreadable = `${file.name} could not be read: ${cause instanceof Error ? cause.message : String(cause)}`;
+			unreadable = t('{file} could not be read: {reason}', {
+				file: file.name,
+				reason: cause instanceof Error ? cause.message : String(cause)
+			});
 		}
 	}
 
@@ -96,7 +101,7 @@
 		value: String(rate),
 		label: `${rate.toLocaleString('en')} baud`
 	}));
-	const endingItems = LINE_ENDINGS.map((e) => ({ value: e.id, label: e.label }));
+	const endingItems = $derived(LINE_ENDINGS.map((e) => ({ value: e.id, label: tr(e.label) })));
 
 	function send() {
 		if (app.sendSerial(instance.name, typed, ending, baud)) typed = '';
@@ -106,24 +111,25 @@
 <McuSketch {instance} />
 
 <section class="flex flex-col gap-1.5">
-	<h3 class={sectionTitle}>Program</h3>
+	<h3 class={sectionTitle}>{t('Program')}</h3>
 	{#if !loaded}
-		<p class={hint}>No program. All pins are high-Z.</p>
+		<p class={hint}>{t('No program. All pins are high-Z.')}</p>
 	{:else if summary?.problem}
-		<p class={problem} role="alert">Not a valid program: {summary.problem}.</p>
+		<p class={problem} role="alert">{t('Not a valid program: {reason}.', { reason: summary.problem })}</p>
 	{:else if summary}
 		<p class={hint}>
-			<strong class="text-fg">{summary.bytes.toLocaleString('en')} bytes</strong> of
-			{FLASH_BYTES.toLocaleString('en')}.
+			<Message text={'{used} of {available}.'} available={FLASH_BYTES.toLocaleString('en')}>
+				{#snippet used()}<strong class="text-fg">{t('{size} bytes', { size: summary.bytes.toLocaleString('en') })}</strong>{/snippet}
+			</Message>
 		</p>
 	{/if}
 	{#if unreadable}<p class={problem} role="alert">{unreadable}</p>{/if}
 	<div class="flex gap-1.5">
 		<Button size="sm" onclick={() => picker?.click()}>
-			<FileUp /> Load .hex
+			<FileUp /> {t('Load .hex')}
 		</Button>
 		<Button size="sm" variant="ghost" active={pasting} onclick={() => (pasting = !pasting)}>
-			Paste
+			{t('Paste')}
 		</Button>
 		{#if loaded}
 			<Button
@@ -132,7 +138,7 @@
 				class="ml-auto"
 				onclick={() => app.setParam(instance.id, 'firmware', '')}
 			>
-				<X /> Clear
+				<X /> {t('Clear')}
 			</Button>
 		{/if}
 	</div>
@@ -141,7 +147,7 @@
 		type="file"
 		accept=".hex,.ihex,.ihx,text/plain"
 		class="hidden"
-		aria-label="Program file"
+		aria-label={t('Program file')}
 		onchange={(e) => {
 			void load(e.currentTarget.files?.[0]);
 			e.currentTarget.value = '';
@@ -151,7 +157,7 @@
 		<TextArea
 			rows={4}
 			spellcheck="false"
-			placeholder={':100000000C9434000C943E000C943E000C943E0082\n…\n:00000001FF'}
+			placeholder=":100000000C9434000C943E000C943E000C943E0082 … :00000001FF"
 			value={text}
 			oninput={(e) => {
 				const raw = e.currentTarget.value;
@@ -163,13 +169,16 @@
 				clearTimeout(settling);
 				app.setParam(instance.id, 'firmware', e.currentTarget.value);
 			}}
-			aria-label="Program as Intel HEX"
+			aria-label={t('Program as Intel HEX')}
 			class="w-full resize-y rounded-control border border-border bg-canvas px-2 py-1.5 font-mono text-3xs leading-normal text-fg outline-none field"
 		/>
 	{/if}
 	<p class={hint}>
-		Or compile the sketch above. Intel HEX, no bootloader. Arduino IDE: Sketch → Export Compiled Binary, the <code>.hex</code>
-		without “with_bootloader”.
+		<Message
+			text={'Or compile the sketch above. Intel HEX, no bootloader. Arduino IDE: Sketch → Export Compiled Binary, the {extension} without “with_bootloader”.'}
+		>
+			{#snippet extension()}<code>.hex</code>{/snippet}
+		</Message>
 	</p>
 	<p class={hint}>
 		<span class="whitespace-nowrap">D0–7 = PD0–7</span> · <span class="whitespace-nowrap">D8–13 = PB0–5</span> ·
@@ -179,12 +188,12 @@
 
 {#if ran && loaded && circuit.length > 0}
 	<section class="flex flex-col gap-1.5">
-		<h3 class={sectionTitle}>On the bus</h3>
+		<h3 class={sectionTitle}>{t('On the bus')}</h3>
 		<ul class="m-0 flex list-none flex-col gap-1 p-0">
 			{#each circuit as notice (notice.peripheral)}
 				<li class={hint}>
 					<span class="text-fg">{unsimulatedMessage(notice.peripheral)}</span>
-					First at {formatWithUnit(notice.time, 's', 4)}.
+					{t('First at {time}.', { time: formatWithUnit(notice.time, 's', 4) })}
 				</li>
 			{/each}
 		</ul>
@@ -193,30 +202,33 @@
 
 {#if ran && loaded && unsimulated.length > 0}
 	<section class="flex flex-col gap-1.5">
-		<h3 class={sectionTitle}>Not simulated</h3>
+		<h3 class={sectionTitle}>{t('Not simulated')}</h3>
 		<ul class="m-0 flex list-none flex-col gap-1 p-0">
 			{#each unsimulated as notice (notice.peripheral)}
 				<li class={hint}>
 					<span class="text-fg">{unsimulatedMessage(notice.peripheral)}</span>
-					First at {formatWithUnit(notice.time, 's', 4)}.
+					{t('First at {time}.', { time: formatWithUnit(notice.time, 's', 4) })}
 				</li>
 			{/each}
 		</ul>
-		<p class={hint}>The program continues. These peripherals do not operate as on a real chip.</p>
+		<p class={hint}>{t('The program continues. These peripherals do not operate as on a real chip.')}</p>
 	</section>
 {/if}
 
 {#if ran && loaded && !summary?.problem}
 	<section class="flex flex-col gap-1.5">
-		<h3 class={sectionTitle}>Serial</h3>
+		<h3 class={sectionTitle}>{t('Serial')}</h3>
 		{#if log?.fault}
 			<p class={problem} role="alert">
-				Stopped at {formatWithUnit(log.fault.time, 's', 4)}: {log.fault.message}.
+				{t('Stopped at {time}: {reason}.', {
+					time: formatWithUnit(log.fault.time, 's', 4),
+					reason: log.fault.message
+				})}
 			</p>
 		{/if}
 		<pre
 			bind:this={monitor}
-			aria-label="Serial output"
+			aria-label={t('Serial output')}
 			class="m-0 max-h-40 min-h-12 overflow-auto rounded-control border border-border bg-canvas px-2 py-1.5 font-mono text-3xs leading-normal whitespace-pre-wrap break-all text-fg">{log?.text ?? ''}</pre>
 		<form
 			class="flex gap-1.5"
@@ -230,14 +242,14 @@
 					class={fieldInput}
 					bind:value={typed}
 					disabled={!live}
-					placeholder={live ? 'Message' : 'Run the circuit to send'}
-					aria-label="Serial input"
+					placeholder={live ? t('Message') : t('Run the circuit to send')}
+					aria-label={t('Serial input')}
 					spellcheck="false"
 					autocomplete="off"
 				/>
 			</label>
 			<Button size="sm" type="submit" disabled={!live || (typed === '' && ending === 'none')}>
-				<SendHorizontal /> Send
+				<SendHorizontal /> {t('Send')}
 			</Button>
 		</form>
 		<div class="flex flex-wrap gap-1.5">
@@ -246,24 +258,26 @@
 				items={endingItems}
 				value={ending}
 				onChange={(value) => choose({ ending: value as LineEnding })}
-				aria-label="Line ending"
+				aria-label={t('Line ending')}
 			/>
 			<Select
 				size="sm"
 				items={baudItems}
 				value={String(baud)}
 				onChange={(value) => choose({ baud: Number(value) })}
-				aria-label="Baud rate"
+				aria-label={t('Baud rate')}
 			/>
 		</div>
 		{#if garbled && listening !== null}
 			<p class={problem} role="alert">
-				The program listens at {Math.round(listening).toLocaleString('en')} baud. Data sent at
-				{baud.toLocaleString('en')} baud arrives garbled.
+				{t('The program listens at {listening} baud. Data sent at {baud} baud arrives garbled.', {
+					listening: Math.round(listening).toLocaleString('en'),
+					baud: baud.toLocaleString('en')
+				})}
 			</p>
 		{:else if log && listening === null}
-			<p class={hint}>Receiver off: input is ignored. Serial.begin() turns it on.</p>
+			<p class={hint}>{t('Receiver off: input is ignored. Serial.begin() turns it on.')}</p>
 		{/if}
-		<p class={hint}>Output: TX (D1), at the program's baud. Input: RX (D0), at the baud set here.</p>
+		<p class={hint}>{t("Output: TX (D1), at the program's baud. Input: RX (D0), at the baud set here.")}</p>
 	</section>
 {/if}

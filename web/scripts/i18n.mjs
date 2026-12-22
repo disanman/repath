@@ -25,22 +25,28 @@ const locales = join(source, 'lib', 'i18n', 'locales');
 /**
  * Tables whose texts stay in English and are shown through `tr`: the file, and
  * which of its properties are read by a person. `beside` narrows it to objects
- * that have that property too: an example and the parts in it all have a name.
+ * that have one of those properties too: an example and the parts in it all
+ * have a name.
  */
 const TABLES = {
 	'lib/commands/commands.ts': { say: ['label', 'group', 'description'] },
 	'lib/parts/library.ts': { say: ['label'] },
 	'lib/parts/info.ts': { say: ['description'] },
-	'lib/schematic/model.ts': { say: ['label'], beside: 'group' },
+	'lib/schematic/model.ts': { say: ['label'], beside: ['group', 'key', 'value'] },
 	'lib/schematic/chips.ts': { say: ['label', 'description', 'caveat'] },
 	'lib/schematic/chips-analog.ts': { say: ['label', 'description', 'caveat'] },
 	'lib/schematic/chips-mcu.ts': { say: ['label', 'description', 'caveat'] },
 	'lib/schematic/chips-memory.ts': { say: ['label', 'description', 'caveat'] },
-	'lib/schematic/symbols.ts': { say: ['description'], beside: 'value' },
-	'lib/examples.ts': { say: ['name', 'description'], beside: 'build' }
+	'lib/schematic/led.ts': { say: ['label'], beside: ['value'] },
+	'lib/schematic/serial.ts': { say: ['label'] },
+	'lib/schematic/symbols.ts': { say: ['description'], beside: ['value'] },
+	'lib/examples.ts': { say: ['name', 'description'], beside: ['build'] }
 };
 /** Texts the source works out from the circuit, so that no table holds them. */
-const COMPUTED = { 'lib/examples.ts': ['Analog', 'Logic', 'Mixed signal'] };
+const COMPUTED = {
+	'lib/examples.ts': ['Analog', 'Logic', 'Mixed signal'],
+	'lib/breadboard/stored.ts': ['red', 'black', 'blue', 'green', 'yellow', 'orange', 'white']
+};
 
 /** Attributes and props a person reads or hears. */
 const SAID = new Set(['title', 'aria-label', 'aria-description', 'aria-roledescription', 'aria-valuetext', 'placeholder', 'alt', 'label', 'prefix', 'text']);
@@ -98,7 +104,7 @@ function readScript(code, path, firstLine) {
 			if (call === 'tn' && words[1] != null && words[2] != null) add(words[2], at(node), words[1]);
 		}
 		const has = (name) => node.parent.properties.some((one) => one.name?.getText() === name);
-		if (table && ts.isPropertyAssignment(node) && table.say.includes(node.name.getText()) && (!table.beside || has(table.beside))) {
+		if (table && ts.isPropertyAssignment(node) && table.say.includes(node.name.getText()) && (!table.beside || table.beside.some(has))) {
 			for (const value of outcomes(node.initializer)) {
 				const text = literal(value);
 				if (text) add(text, at(node));

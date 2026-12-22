@@ -1,4 +1,4 @@
-import { CATALOG, chipDefinition, type Group } from '$lib/schematic/model';
+import { BLOCK_PREFIX, CATALOG, chipDefinition, SUBCIRCUIT_PREFIX, type Group } from '$lib/schematic/model';
 import { CHIP_ROLES, CHIPS } from '$lib/schematic/chips';
 import { tr } from '$lib/i18n';
 import { search } from '$lib/search';
@@ -43,8 +43,8 @@ export const sectionLabel = (id: SectionId): string =>
 	SECTIONS.find((section) => section.id === id)?.label ?? id;
 
 /** What a part is called on screen. A block's name and an imported part's are their author's. */
-export const partName = (part: PartEntry): string =>
-	part.section === 'blocks' || part.section === 'imported' ? part.label : tr(part.label);
+export const partName = (part: { kind: string; label: string }): string =>
+	part.kind.startsWith(BLOCK_PREFIX) || part.kind.startsWith(SUBCIRCUIT_PREFIX) ? part.label : tr(part.label);
 
 /**
  * Parts the palette does not offer on its shelves.
