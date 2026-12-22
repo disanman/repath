@@ -879,8 +879,7 @@ Questions, each with the answer this design assumes until told otherwise:
 
 Each step is one pull request, mergeable on its own, with `main` shippable
 after it. **Until step 10, 3D is opt-in**: the 3D / Flat toggle is there, and
-Flat is the default. Until step 7 the toggle reads "3D preview", since what
-it shows cannot be edited yet.
+Flat is the default.
 
 1. **A read-only 3D view of an existing board, behind the lazy chunk.**
    three.js pinned. `breadboard/three/`: `space.ts`, `camera.ts` (the rig,
@@ -997,6 +996,39 @@ it shows cannot be edited yet.
    *Checked by:* tools driven through a 3D pointer in Node; browser checks
    that each gesture edits or moves the camera and never both; a trace
    recorded in 3D replays to the same board in the flat view.
+   *Done in the editing pull request.* `three/editor.ts` is the second owner
+   of `canvas/pointers.ts`, and the tools are the flat view's, unchanged: it
+   hands them `BoardSource.pick` from the camera's ray. What it adds to the
+   table above:
+   - A press is the tool's when it is on a part, a jumper, a bend, a leg or
+     an end, or on a hole with the jumper tool in hand, or with a part in
+     hand (a drop takes hold of nothing). On bare table it is held back, and
+     pans once it moves; unmoved it is replayed to the tool, which clears the
+     selection. The middle button and Alt pan; the right button and Ctrl turn;
+     a right press that does not move is the tool's.
+   - A gesture that grabs a part, a jumper or a bend reads the pointer on the
+     horizontal plane at the height of the point it grabbed (`three/hands.ts`),
+     so that point stays under the pointer and a press that does not move
+     moves nothing. The doc said the top of the holder under the press; the
+     picked point is the same for a part lying on a board and also right for
+     a tall part seen from the side. Ends, legs that bend and drops read where
+     the ray lands: the top of the nearest holder, else the table.
+   - A pan holds the plane the press landed on, so the board's plastic and not
+     the table beneath it stays under the pointer.
+   - The camera does not move while a tool holds a gesture: no wheel, no
+     preset keys.
+   - What is held is drawn by `three/ghost.ts` from `BoardPreview`: the part
+     lifted 4 mm with its legs out of the holes, or the jumper with the held
+     end lifted, the original taken out of the drawn scene (the board is made
+     again only when that set changes), the strips and holes it would take
+     framed, and red for a hole that refuses. `Stage.setGhost` draws it lit.
+   - `BoardPreview.jumper` says which jumper it replaces and which end is in
+     hand, for this; the flat view ignores both.
+   - Four faults in `pointers.ts` were fixed first, in both views, each with
+     its own commit: a held-back press replayed on `pointercancel`; the pointer's
+     world read before a pan or pinch moved the view; `lostpointercapture` not
+     heard; a drag counted from the last move and not from the press.
+   - A press on a push button no longer selects it, as on the flat board.
 8. **Touch.** One and two fingers as in the table, tilt against pinch, the
    top-down inset.
    *Checked by:* the gesture decisions as pure functions in Node; browser

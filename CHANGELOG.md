@@ -11,6 +11,35 @@ early entries point at those instead.
 
 ---
 
+## 22 December 2026 — Build on the 3D board
+
+**A circuit can be built in 3D.** With the board shown in 3D the palette is on:
+drop a part on the hole it is over, move it by its body, bend a leg by its end,
+run a jumper from a hole to another, move a jumper's end or its bend, turn a
+part with R, delete it with Delete, and undo any of it. They are the tools of the
+flat board, so what a gesture does is the same in both, and a circuit built in
+one is the same file in the other.
+
+**What you hold is shown where it will land.** A part in the hand is drawn lifted
+above the board, with its legs clear of the holes, and the strips and holes its
+legs would take are framed. A hole that would refuse a leg is framed in red.
+A jumper being run arches from where it starts to the hole under the pointer.
+
+**The camera never fights an edit.** A press on a part, a leg or a jumper edits,
+and what you grab stays under the pointer. A press on bare table, the middle
+button, Alt, the right button and Ctrl turn or move the view. The wheel zooms,
+but not while something is in the hand. Escape calls a gesture off and leaves
+nothing behind.
+
+**Four pointer faults are gone from both views.** A finger held back was replayed
+when the browser cancelled it. A drag was counted from the last move, so a slow
+hand never started one. A pan moved the view before the pointer's place was read.
+A pointer the browser took away left a gesture half done.
+
+[#PR](https://github.com/repath-sim/repath/pull/PR)
+
+---
+
 ## 22 December 2026 — Symbols you can tell apart
 
 **Every chip in the palette shows what it does.** Eighty of the eighty-one were
