@@ -11,6 +11,17 @@ early entries point at those instead.
 
 ---
 
+## 22 December 2026 — An AI agent can program the Uno
+
+**"Blink an LED with an Uno" now works from start to finish.** An AI agent can
+write the sketch, compile it with the same compiler the app has, put it in the
+Uno and run it. It sees what the sketch printed, how often each LED blinked and
+what the sketch used that is not simulated. A sketch that does not compile
+changes nothing, and the agent gets the compiler's messages.
+([#NNN](https://github.com/repath-sim/repath/pull/NNN))
+
+---
+
 ## 22 December 2026 — An AI agent can build a breadboard, and look at it
 
 **Ask an AI agent for a circuit on a breadboard.** It says what is joined, and
