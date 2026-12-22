@@ -67,7 +67,7 @@ export const LED = {
 };
 /** As many round the lens as round the dome on it. */
 const LENS_SIDES = 24;
-const FLANGE_SIDES = 28;
+const FLANGE_SIDES = 40;
 
 /** A ceramic disc, 5 mm across and 2 mm thick. */
 const DISC = { radius: 2.5 * MM, thick: 2 * MM, clear: 2 * MM, sides: 24 };

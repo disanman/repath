@@ -26,15 +26,14 @@ export const JUMPER_RADIUS = 0.7 * MM;
 const PIN_SHOWN = 1 * MM;
 const PIN_RADIUS = 0.32 * MM;
 
-/** A sleeve is moulded: 2.4 mm thick where it is held, narrower where the wire comes out. Heights from the pin. */
+/** A sleeve is moulded: 2.4 mm thick at the pin, a little narrower at the lip the wire comes out of. Heights from the pin. */
 const SLEEVE_PROFILE = [
 	{ x: 0, y: 0 },
 	{ x: 1.2 * MM, y: 0 },
-	{ x: 1.2 * MM, y: 3.3 * MM },
-	{ x: 0.95 * MM, y: 4.8 * MM },
+	{ x: 0.98 * MM, y: 4.75 * MM },
 	{ x: 0.6 * MM, y: SLEEVE - PIN_SHOWN }
 ];
-const SLEEVE_SIDES = 14;
+const SLEEVE_SIDES = 20;
 
 const TUBE_SIDES = 8;
 

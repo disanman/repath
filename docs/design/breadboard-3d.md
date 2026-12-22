@@ -1038,12 +1038,12 @@ shadow pass is apart, as it is drawn only when the board or a cap changes.
 
 | Scene | Triangles | Draw calls | Shadow pass |
 |---|---|---|---|
-| LED example | 4 492 → 5 854 | 19 → 7 | 3 810 triangles, 1 call |
-| Uno blink | 4 730 → 7 680 | 23 → 10 | 5 420, 1 |
-| Uno button | 7 394 → 11 388 | 28 → 11 | 9 124, 2 |
-| Uno potentiometer | 4 954 → 7 866 | 22 → 9 | 5 968, 1 |
-| Every kind of part, four LEDs lit | 18 474 | 28 | 13 238, 2 |
-| The full board of the budget, counted in a test | 57 996 | | |
+| LED example | 4 492 → 5 906 | 19 → 7 | 3 822 triangles, 1 call |
+| Uno blink | 4 730 → 7 732 | 23 → 10 | 5 432, 1 |
+| Uno button | 7 394 → 11 456 | 28 → 11 | 9 152, 2 |
+| Uno potentiometer | 4 954 → 7 886 | 22 → 9 | 5 988, 1 |
+| Every kind of part, four LEDs lit | 18 862 | 28 | 13 266, 2 |
+| The full board of the budget, counted in a test | 58 288 | | |
 
 GPU time of a frame with the shadows kept, by timer query, AMD Radeon RX 6600,
 Chromium on Direct3D 11, 1920 by 1080:

@@ -66,8 +66,10 @@ export function emissiveOf(rgb: readonly [number, number, number], lit: number):
 }
 
 /** How far a light's glow reaches for how lit it is, and how strong it is. */
-const haloAlpha = (lit: number) => Math.min(0.15 + lit * 0.3, 0.55);
-const LED_HALO = { from: 7 * MM, more: 9 * MM };
+const haloAlpha = (lit: number) => Math.min(0.12 + lit * 0.26, 0.45);
+/** In the air, so over the holes behind it too: any wider or stronger and an empty hole looks like one with a voltage. */
+const LED_HALO = { from: 6 * MM, more: 7 * MM };
+/** On the board and under its holes, which it leaves dark: this one can be strong. */
 const FLOOR_HALO = { from: 9 * MM, more: 12 * MM, alpha: 0.42 };
 /** A board's own light is a millimetre or two across: a halo the size of an LED's would cover the headers by it. */
 const BOARD_HALO = { from: 2.5 * MM, more: 3.5 * MM };
