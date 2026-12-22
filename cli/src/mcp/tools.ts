@@ -58,12 +58,12 @@ export class Shown<T = unknown> {
 
 const tool = <In extends z.ZodType, Out extends z.ZodType>(definition: Tool<In, Out>) => definition as unknown as Tool;
 
-const File = z.string().describe('File name in the folder of circuits. Example: "filter.repath"');
+const File = z.string().describe('A circuit file. Example: "filter.repath"');
 const Revision = z.string().describe('The revision your last read or write of the file returned');
 
 const Checks = z
 	.array(z.object({ level: z.enum(['error', 'warning', 'note']), message: z.string() }))
-	.describe('What looks wrong. An error keeps the circuit from running. Empty is good. A note is only information');
+	.describe('An error keeps it from running. A warning looks wrong. A note is only information');
 
 const Saved = z.object({ file: z.string(), revision: z.string(), checks: Checks });
 
@@ -115,7 +115,7 @@ export const toolsOf = (files: Workspace): Tool[] => [
 	tool({
 		name: 'search_parts',
 		title: 'Search parts',
-		description: 'Find part types by name or use. Example: "op amp", "led", "uno", "nand". Then use describe_part for the pins.',
+		description: 'Find part types by name or use. Example: "op amp", "led", "uno", "nand". Then use describe_parts for the pins.',
 		input: z.strictObject({
 			query: z.string().max(200).optional().describe('Leave out to list every type'),
 			limit: z.number().int().min(1).max(200).default(10)
@@ -134,49 +134,56 @@ export const toolsOf = (files: Workspace): Tool[] => [
 	}),
 
 	tool({
-		name: 'describe_part',
-		title: 'Describe a part',
-		description: 'The pins and the parameters of one part type, with units, defaults, choices and ranges, and its legs on a breadboard.',
-		input: z.strictObject({ type: z.string().describe('A type from search_parts. Example: "resistor", "ic:ArduinoUno"') }),
+		name: 'describe_parts',
+		title: 'Describe parts',
+		description:
+			'The pins and the parameters of part types, with units, defaults, choices and ranges, and their legs on a breadboard. Ask for all you need at once.',
+		input: z.strictObject({
+			types: z.array(z.string().max(100)).min(1).max(20).describe('Types from search_parts. Example: ["resistor", "ic:ArduinoUno"]')
+		}),
 		output: z.object({
-			type: z.string(),
-			name: z.string(),
-			description: z.string(),
-			name_prefix: z.string().describe('What names of this part begin with. Example: R, for R1'),
-			pins: z.array(
+			parts: z.array(
 				z.object({
+					type: z.string(),
 					name: z.string(),
-					signal: z.string(),
-					same_as: z.array(z.string()).optional().describe('Pins that are one conductor with this one'),
-					ground: z.boolean().optional().describe('0 V already')
+					description: z.string(),
+					name_prefix: z.string().describe('What names of this part begin with. Example: R, for R1'),
+					pins: z.array(
+						z.object({
+							name: z.string(),
+							signal: z.string(),
+							same_as: z.array(z.string()).optional().describe('Pins that are one conductor with this one'),
+							ground: z.boolean().optional().describe('0 V already')
+						})
+					),
+					params: inWords(
+						z.array(
+							z.object({
+								name: z.string(),
+								label: z.string(),
+								unit: z.string().optional(),
+								default: Level,
+								choices: z.array(z.string()).optional(),
+								min: z.number().optional(),
+								max: z.number().optional(),
+								only_when: z.string().optional(),
+								description: z.string().optional(),
+								advanced: z.boolean().optional()
+							})
+						),
+						'Of each: name, unit, default, and choices or a range'
+					),
+					breadboard: z.string().describe('How it goes on a breadboard'),
+					caveat: z.string().optional().describe('What the model leaves out')
 				})
-			),
-			params: inWords(
-				z.array(
-					z.object({
-						name: z.string(),
-						label: z.string(),
-						unit: z.string().optional(),
-						default: Level,
-						choices: z.array(z.string()).optional(),
-						min: z.number().optional(),
-						max: z.number().optional(),
-						only_when: z.string().optional(),
-						description: z.string().optional(),
-						advanced: z.boolean().optional()
-					})
-				),
-				'Of each: name, unit, default, and choices or a range'
-			),
-			breadboard: z.string().describe('How it goes on a breadboard'),
-			caveat: z.string().optional().describe('What the model leaves out')
+			)
 		}),
 		reads: true,
-		run: ({ type }) => {
+		run: ({ types }) => {
 			const faults: Fault[] = [];
-			const kind = resolveType(type, 'type', faults);
-			if (kind === null) throw new Refusal(faults);
-			return describeType(kind);
+			const kinds = types.map((type, i) => resolveType(type, `types.${i}`, faults));
+			if (faults.length > 0) throw new Refusal(faults);
+			return { parts: kinds.map((kind) => describeType(kind!)) };
 		}
 	}),
 
@@ -348,15 +355,18 @@ limits says if the circuit does what it must. Example: [{"signal": "V(out)", "mi
 			limits: z
 				.object({
 					passed: z.boolean().describe('Every limit was kept, and the run got to its end'),
-					results: z.array(
-						z.object({
-							signal: z.string(),
-							measure: z.string().optional(),
-							at: z.number().optional(),
-							value: Level.optional(),
-							passed: z.boolean(),
-							reason: z.string().optional()
-						})
+					results: inWords(
+						z.array(
+							z.object({
+								signal: z.string(),
+								measure: z.string().optional(),
+								at: z.number().optional(),
+								value: Level.optional(),
+								passed: z.boolean(),
+								reason: z.string().optional()
+							})
+						),
+						'Each limit, with the value it had'
 					)
 				})
 				.optional(),

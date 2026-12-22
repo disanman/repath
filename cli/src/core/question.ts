@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { formatWithUnit } from '$lib/units';
 import { ActionShape, ACTION_LIMIT } from './actions';
 import { readQuantity } from './catalog';
+import { partAlone, type Circuit } from './circuit';
 import type { Fault } from './faults';
 import { ANALYSES, Value, type Analysis } from './language';
 import { LimitShape, readLimit, type Limit } from './limits';
@@ -92,7 +93,7 @@ export interface Axis {
 	ends: readonly [number, number];
 }
 
-export function readWanted(asked: Asked, analysis: Analysis, axis: Axis, faults: Fault[]): Wanted {
+export function readWanted(circuit: Circuit, asked: Asked, analysis: Analysis, axis: Axis, faults: Fault[]): Wanted {
 	for (const [field, only] of Object.entries(ONLY)) {
 		// Asked of another analysis, it would be dropped without a word.
 		if (asked[field as keyof Asked] === undefined || only === analysis) continue;
@@ -113,6 +114,12 @@ export function readWanted(asked: Asked, analysis: Analysis, axis: Axis, faults:
 	};
 	const at = (asked.at ?? []).flatMap((value, i) => place(value, `at.${i}`) ?? []);
 	const limits = (asked.limits ?? []).flatMap((limit, i) => {
+		// Before its min and max, which would be read in the wrong unit.
+		const bare = limit.measure === 'on_fraction' ? null : partAlone(circuit, limit.signal, `limits.${i}.signal`);
+		if (bare) {
+			faults.push(bare);
+			return [];
+		}
 		const here = limit.at === undefined ? undefined : place(limit.at, `limits.${i}.at`);
 		return readLimit(limit, here, analysis, `limits.${i}`, faults) ?? [];
 	});

@@ -14,7 +14,7 @@ import { parseDocument, serializeDocument, toDocument, type CircuitSettings, typ
 import { openCircuit, readSettings, type OpenedCircuit, type RunSettings } from '$lib/open';
 import { LOGIC_FAMILIES } from '$lib/schematic/logic';
 import { chipOf, definitionFor, netNameOf, type Instance, type Schematic } from '$lib/schematic/model';
-import { compileSchematic, NO_GROUND, noProgram, type CompileResult } from '$lib/schematic/netlist';
+import { compileSchematic, NO_GROUND, noProgram, onlyPoint, type CompileResult } from '$lib/schematic/netlist';
 import { pinKey, probePin, tidiedWires } from '$lib/schematic/nets';
 import {
 	isSymbol,
@@ -90,6 +90,7 @@ export function readCircuit(text: string): Circuit {
 		refuse({ code: 'duplicate_name', message: `Two parts are called ${twice.name}. Rename one in the app.` });
 	}
 	const nets = readNets(compiled, schematic, parts);
+	const labels = schematic.instances.filter((instance) => instance.kind === 'label');
 	return {
 		document,
 		opened,
@@ -104,10 +105,13 @@ export function readCircuit(text: string): Circuit {
 				message: message === NO_GROUND ? `Nothing is on ${GROUND}, which is 0 V. Put a pin on it.` : message
 			})),
 			...mistakes.map(({ message }): Check => ({ level: 'warning', message })),
-			...unreplaced(compiled.warnings, mistakes).map((message): Check => {
+			...unreplaced(compiled.warnings, mistakes).flatMap((message): Check[] => {
+				// Said by the pin below: nobody here knows the label by its name.
+				if (labels.some((label) => message === onlyPoint(label.name, netNameOf(label) ?? ''))) return [];
 				const idle = parts.find((part) => message === noProgram(part.name));
-				return { level: 'warning', message: idle ? `${idle.name} has no program, so it does nothing.` : message };
+				return [{ level: 'warning', message: idle ? `${idle.name} has no program, so it does nothing.` : message }];
 			}),
+			...lonely(nets.map((net) => ({ ...net, name: net.named ? net.name : null }))),
 			// On a board the mistakes above say it, and by which strips.
 			...(board ? [] : shorted(nets, parts))
 		]
@@ -168,6 +172,20 @@ export const netCalled = (nets: readonly Net[], text: string): Net | undefined =
 	nets.find((net) => net.name === text) ??
 	(text.toUpperCase() === GROUND ? nets.find((net) => net.name === GROUND) : undefined) ??
 	nets.find((net) => net.pins.includes(text));
+
+/** What to say to a part given where a signal goes, or null when it is not one. */
+export function partAlone({ parts, nets }: Circuit, text: string, at: string): Fault | null {
+	const part = parts.find(({ name }) => name === text.trim());
+	if (!part || netCalled(nets, part.name)) return null;
+	const pins = definitionFor(part).pins.map((pin) => `V(${part.name}.${pin.name})`);
+	const current = pins.length === 2 ? [`I(${part.name})`] : [];
+	return {
+		code: 'unknown_signal',
+		at,
+		message: `${part.name} is a part, and not a signal. ${current.length > 0 ? `Its current is ${current[0]}. ` : ''}Its pins are signals.`,
+		valid: [...current, ...pins].slice(0, 40)
+	};
+}
 
 // -- out --------------------------------------------------------------------
 
@@ -322,9 +340,9 @@ export function writeCircuit(description: Description): Written {
 	if (onBoard) {
 		const breadboard = plug(wired!, { holes, jumpers: description.jumpers }, givenPins(parts));
 		const text = serialize(flat(wired!), probes, run, breadboard);
-		return { text, notes: [...notesOn(wired!), ...namesLost(wired!, readCircuit(text))] };
+		return { text, notes: [...lonely(wired!.nets), ...namesLost(wired!, readCircuit(text))] };
 	}
-	return { text: serialize(draw(wired!), probes, run), notes: notesOn(wired!) };
+	return { text: serialize(draw(wired!), probes, run), notes: [] };
 }
 
 const boardOnly = (at: string): Fault => ({
@@ -449,7 +467,7 @@ export function editCircuit(circuit: Circuit, patch: Patch, { redraw = false }: 
 	}
 	if (opened.breadboard) {
 		const text = replug(circuit, opened.breadboard, wired!, parts, patch, probes, run);
-		return { text, notes: [...notesOn(wired!), ...namesLost(wired!, readCircuit(text))] };
+		return { text, notes: [...lonely(wired!.nets), ...namesLost(wired!, readCircuit(text))] };
 	}
 	const drawing = opened.schematic;
 	if (!redraw && !(was && shape(draw(was)) === shape(drawing))) {
@@ -461,7 +479,7 @@ export function editCircuit(circuit: Circuit, patch: Patch, { redraw = false }: 
 	}
 	const { blocks, subcircuits } = document.schematic;
 	const drawn = { ...draw(wired!), ...(blocks ? { blocks } : {}), ...(subcircuits ? { subcircuits } : {}) };
-	return { text: serialize(drawn, probes, run), notes: notesOn(wired!) };
+	return { text: serialize(drawn, probes, run), notes: [] };
 }
 
 /** Change what is joined on a board, moving as little as that takes. */
@@ -578,6 +596,9 @@ function applyParams(part: PartIntent, given: Record<string, string | number | n
 	for (const key of reset) if (part.params[key] === undefined) delete part.params[key];
 }
 
+/** A pin of a part, and not a rail such as 3.3V. */
+const PIN = /^\s*[A-Za-z]\w*\./;
+
 function applyPins(part: PartIntent, given: Record<string, string | null>, at: string, faults: Fault[]): void {
 	for (const [pin, target] of Object.entries(given)) {
 		if (target?.startsWith(unnamed(''))) {
@@ -585,6 +606,8 @@ function applyPins(part: PartIntent, given: Record<string, string | null>, at: s
 			continue;
 		}
 		part.pins.set(pin, target === null ? null : target.trim());
+		// A supply names the net it is on, so one put on a net with a name takes that name.
+		if (part.kind === 'supply' && target && !part.params.net && !PIN.test(target)) part.params.net = target.trim();
 	}
 }
 
@@ -691,7 +714,9 @@ function readProbes(given: string[] | undefined, wired: Wired | null, faults: Fa
 		return (named.length > 0 ? named : between).slice(0, 4).map((net) => handle(net.pins[0]));
 	}
 	const found: string[] = [];
-	given.forEach((text, i) => {
+	given.forEach((said, i) => {
+		// As simulate takes it: V(out) is out.
+		const text = /^\s*v\s*\(([^(),]*)\)\s*$/i.exec(said)?.[1].trim() ?? said;
 		const net = watchable.find((n) => n.name === text || n.pins.includes(text));
 		if (net) found.push(handle(net.pins[0]));
 		else {
@@ -707,16 +732,16 @@ function readProbes(given: string[] | undefined, wired: Wired | null, faults: Fa
 	return [...new Set(found)];
 }
 
-/** A name on one pin alone joins nothing, and is most often a slip. */
-function notesOn(wired: Wired): Check[] {
-	const names = wired.nets.flatMap((net) => (net.name ? [net.name] : []));
-	return wired.nets
-		.filter((net) => net.name !== null && net.name !== GROUND && net.pins.length === 1)
-		.map((net) => {
-			const near = choices(net.name!, names.filter((name) => name !== net.name)).did_you_mean;
+/** A name on one pin alone: an output to measure, or a slip when another name is nearly the same. */
+function lonely(nets: ReadonlyArray<{ name: string | null; pins: readonly string[] }>): Check[] {
+	const names = nets.flatMap(({ name }) => name ?? []);
+	return nets
+		.filter(({ name, pins }) => name !== null && name !== GROUND && pins.length === 1)
+		.map(({ name, pins }) => {
+			const near = choices(name!, names.filter((other) => other !== name)).did_you_mean;
 			return {
-				level: 'warning',
-				message: `Only ${net.pins[0]} is on the net ${net.name}, so it joins nothing.${near ? ` Did you mean ${near}?` : ''}`
+				level: near ? 'warning' : 'note',
+				message: `Only ${pins[0]} is on the net ${name}.${near ? ` Did you mean ${near}?` : ' It can be measured, and joins nothing.'}`
 			};
 		});
 }

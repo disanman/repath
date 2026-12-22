@@ -144,7 +144,7 @@ export function readParam(
 	if (typeof param.default === 'string') return String(value);
 
 	const unit = unitOf(kind, param);
-	const read = typeof value === 'number' ? value : param.max === 1 ? readShare(value) : readNumber(value, unit);
+	const read = typeof value === 'number' ? value : readNumber(value, param.max === 1 ? SHARE : unit);
 	if (read === null) {
 		faults.push({
 			code: 'invalid_value',
@@ -161,13 +161,15 @@ export function readParam(
 	return read;
 }
 
-/** A part of one, such as the position of a potentiometer, is as often said in percent. */
-function readShare(text: string): number | null {
-	const percent = readNumber(text, '%');
-	return percent !== null && text.includes('%') ? percent / 100 : percent;
-}
+/** The unit of a part of one, such as a duty or the position of a potentiometer. */
+export const SHARE = 'of 1';
 
 function readNumber(text: string, unit: string): number | null {
+	if (unit === SHARE) {
+		// As often said in percent.
+		const percent = readNumber(text, '%');
+		return percent !== null && text.includes('%') ? percent / 100 : percent;
+	}
 	const direct = parseQuantity(text, unit);
 	if (direct !== null || unit === '') return direct;
 	// Units with no prefixes of their own: `5%`, `100 ppm/°C`, `90°`.
@@ -194,7 +196,7 @@ export function writeQuantity(value: number, unit: string): number | string {
 export function readQuantity(value: number | string, unit: string, at: string, faults: Fault[]): number | null {
 	const read = typeof value === 'number' ? value : readNumber(value, unit);
 	if (read !== null && Number.isFinite(read)) return read;
-	faults.push({ code: 'invalid_value', at, message: entryRefusal(String(value), unit) });
+	faults.push({ code: 'invalid_value', at, message: entryRefusal(String(value), unit === SHARE ? '' : unit) });
 	return null;
 }
 

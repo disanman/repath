@@ -43,6 +43,9 @@ export const ActionShape = z.strictObject({
 
 type Action = z.infer<typeof ActionShape>;
 
+/** An action at 0, as a part of the run. */
+const AT_ONCE = 1e-9;
+
 /** One thing for the engine to do to a run that has not started. False when it cannot. */
 export type Work = (run: LiveRun) => boolean;
 
@@ -64,9 +67,8 @@ export function planActions(circuit: Circuit, actions: readonly Action[], stop: 
 			faults.push({ code: 'unknown_part', at: `${place}.part`, message: `There is no part ${action.part}.`, ...choices(action.part, names) });
 		}
 		const at = readQuantity(action.at, 's', `${place}.at`, faults);
-		if (at !== null && !(at > 0 && at < stop)) {
-			const range = `It has to be after 0 and before the end, ${formatWithUnit(stop, 's')}.`;
-			faults.push({ code: 'out_of_range', at: `${place}.at`, message: at === 0 ? `${range} To start that way, edit the circuit.` : range });
+		if (at !== null && !(at >= 0 && at < stop)) {
+			faults.push({ code: 'out_of_range', at: `${place}.at`, message: `It has to be from 0 to before the end, ${formatWithUnit(stop, 's')}.` });
 		}
 		const held = action.for === undefined ? null : readQuantity(action.for, 's', `${place}.for`, faults);
 		if (held !== null && !(held > 0)) faults.push({ code: 'out_of_range', at: `${place}.for`, message: 'It has to be above zero.' });
@@ -75,19 +77,22 @@ export function planActions(circuit: Circuit, actions: readonly Action[], stop: 
 			return;
 		}
 		if (!part || at === null) return;
-		const move = { at, part, place };
+		// The engine takes a change after its start, and not at it.
+		const move = { at: Math.max(at, stop * AT_ONCE), part, place };
 		if (action.to !== undefined) {
 			const on = positionOf(circuit, part, action.to, place, faults);
 			if (on === null) return;
+			// Not a change, but a way to say how things are at the start.
+			if (at === 0 && held === null && on === startsOn(part)) return;
 			thrown.push({ ...move, on, back: false });
-			if (held !== null) thrown.push({ ...move, at: at + held, on: !on, back: true });
+			if (held !== null) thrown.push({ ...move, at: move.at + held, on: !on, back: true });
 		} else {
 			const params = readValues(part, action.set!, `${place}.set`, faults);
 			if (params === null) return;
 			const was = {};
 			turned.push({ ...move, params, was });
 			// Filled in when the first of the two is done: what it goes back to may be another action's doing.
-			if (held !== null) turned.push({ ...move, at: at + held, params: was });
+			if (held !== null) turned.push({ ...move, at: move.at + held, params: was });
 		}
 	});
 	if (faults.length > 0) return [];

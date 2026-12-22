@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 import type { AcAnswer } from './ac';
-import { readQuantity } from './catalog';
+import { readQuantity, SHARE } from './catalog';
 import type { DcAnswer } from './dc';
 import type { Fault } from './faults';
 import { Value, type Analysis } from './language';
@@ -21,10 +21,10 @@ const MEASURES = {
 	rms: { transient: 'level' },
 	peak_to_peak: { transient: 'level' },
 	frequency_hz: { transient: 'Hz' },
-	duty: { transient: '' },
+	duty: { transient: SHARE },
 	rise_time_s: { transient: 's' },
-	overshoot: { transient: '' },
-	on_fraction: { transient: '' },
+	overshoot: { transient: SHARE },
+	on_fraction: { transient: SHARE },
 	gain_db: { ac: 'dB' },
 	phase_deg: { ac: '°' },
 	corner_hz: { ac: 'Hz' },
@@ -38,7 +38,7 @@ export const LimitShape = z.strictObject({
 	measure: z
 		.enum(Object.keys(MEASURES) as [Measure, ...Measure[]])
 		.optional()
-		.describe('Left out: the level at the time in at, or without at the level all through the run'),
+		.describe('Left out: the level at the time in at, or without at the level all through the run. duty, overshoot and on_fraction are parts of 1'),
 	at: Value.optional().describe('One time, frequency or source value'),
 	min: Value.optional(),
 	max: Value.optional(),

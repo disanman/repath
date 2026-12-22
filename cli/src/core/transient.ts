@@ -82,7 +82,7 @@ export function simulateTransient(circuit: Circuit, asked: Asked, shouldStop: St
 		faults.push({ code: 'out_of_range', at: 'from', message: `It has to be from 0 to before the end, ${formatWithUnit(stop, 's')}.` });
 	}
 	if (!(step > 0)) faults.push({ code: 'out_of_range', at: 'max_step', message: 'It has to be above zero.' });
-	const wanted = readWanted(asked, 'transient', { unit: 's', ends: [0, stop] }, faults);
+	const wanted = readWanted(circuit, asked, 'transient', { unit: 's', ends: [0, stop] }, faults);
 	const leds = circuit.parts.filter((part) => part.kind === 'led').slice(0, SIGNAL_LIMIT);
 	wanted.limits.forEach(({ measure: of, signal }, i) => {
 		if (of !== 'on_fraction' || leds.some((led) => led.name === signal)) return;
@@ -224,9 +224,10 @@ class Trace {
 							peak_to_peak: round(m.peakToPeak)
 						}
 					: {}),
-				...(alive && m.frequency !== null ? { frequency_hz: round(m.frequency), duty: round(m.duty ?? 0) } : {}),
+				...(alive && m.frequency !== null && m.steady ? { frequency_hz: round(m.frequency), duty: round(m.duty ?? 0) } : {}),
 				...(alive && m.riseTime !== null && m.frequency === null ? { rise_time_s: round(m.riseTime) } : {}),
-				...(alive && m.overshoot ? { overshoot: round(m.overshoot) } : {}),
+				// Past where a pulse came from, rather than where a step got to, it is a number about nothing.
+				...(alive && m.overshoot && m.overshoot < MOST_OVERSHOOT ? { overshoot: round(m.overshoot) } : {}),
 				...(asked.length > 0 ? { at: asked.map((t) => ({ time_s: t, value: round(valueAt(axis, samples, t)) })) } : {})
 			};
 		};
@@ -248,7 +249,7 @@ class Trace {
 					average_a: round(m.mean),
 					on_fraction: round(on.mean),
 					// Of the current itself: an edge can cross the level of light twice, and would count as a blink more.
-					...(on.mean > 0 && on.mean < 1 && m.frequency !== null ? { frequency_hz: round(m.frequency) } : {})
+					...(on.mean > 0 && on.mean < 1 && m.frequency !== null && m.steady ? { frequency_hz: round(m.frequency) } : {})
 				};
 			}
 		};
@@ -278,6 +279,9 @@ function chipReports(circuit: Circuit, run: LiveRun): Record<string, ChipReport>
 	return reports;
 }
 
+/** The largest overshoot that is still one, as a part of the step. */
+const MOST_OVERSHOOT = 10;
+
 /** The current an indicator LED can be seen at. */
 const LIT = 5e-4;
 
@@ -302,7 +306,7 @@ function readLogic(
 	const m = (burst && measureBurst(burst)) ?? measureLogic(inside, levelAt(from));
 	return {
 		unit: 'logic',
-		...(m ? { frequency_hz: round(m.frequency), duty: round(m.duty) } : {}),
+		...(m?.steady ? { frequency_hz: round(m.frequency), duty: round(m.duty) } : {}),
 		final: levelAt(to),
 		...(asked.length > 0 ? { at: asked.map((t) => ({ time_s: t, value: levelAt(t) })) } : {})
 	};

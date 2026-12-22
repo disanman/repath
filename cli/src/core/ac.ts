@@ -40,7 +40,7 @@ export async function simulateAc(circuit: Circuit, asked: Asked): Promise<Held<A
 	else if (Math.log10(stop / start) > DECADES) {
 		faults.push({ code: 'out_of_range', at: 'ac_stop', message: `A sweep is at most ${DECADES} decades.` });
 	}
-	const wanted = readWanted(asked, 'ac', { unit: 'Hz', ends: [start, stop] }, faults);
+	const wanted = readWanted(circuit, asked, 'ac', { unit: 'Hz', ends: [start, stop] }, faults);
 	const sources = circuit.parts.filter((part) => part.kind === 'vsource' || part.kind === 'isource');
 	if (!sources.some((part) => Number(part.params.ac) > 0)) {
 		faults.push({

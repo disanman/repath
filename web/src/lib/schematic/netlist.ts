@@ -461,6 +461,10 @@ export const NO_GROUND = later('No ground. Add a ground symbol as the 0 V refere
 export const noProgram = (name: string) =>
 	later('{name} has no program loaded. Load a .hex file in the inspector.', { name });
 
+/** What is said of a net label with no other of its name. */
+export const onlyPoint = (name: string, net: string) =>
+	later('{name} is the only point named {net}, so it joins nothing.', { name, net });
+
 /**
  * `ties` are conductors the drawing does not show, joined to the ones the
  * blocks' unfolding adds: a lowered breadboard's strips, jumpers and legs.
@@ -689,7 +693,7 @@ function compileFresh(
 		const net = netNameOf(instance);
 		if (net === null) warnings.push(later('{name} has no name, so it joins nothing.', { name: instance.name }));
 		else if (!isGroundName(net) && namesakes.get(named(instance)) === 1 && !joins(instance)) {
-			warnings.push(later('{name} is the only point named {net}, so it joins nothing.', { name: instance.name, net }));
+			warnings.push(onlyPoint(instance.name, net));
 		}
 	}
 

@@ -49,6 +49,8 @@ export interface Compiled {
 let worker: Worker | undefined;
 /** One sketch at a time, a cancelled one included: it is left to finish, and costs less than starting again. */
 let queue: Promise<unknown> = Promise.resolve();
+/** Everybody who waits for the compiler: one that asks again hears of the work the first call began. */
+const waiting = new Set<Progress>();
 /** What was compiled last: for whoever was told to ask again. */
 let latest: { request: Request; reply: Reply } | undefined;
 
@@ -72,12 +74,13 @@ export async function compile(sketch: string, clock: number, signal?: AbortSigna
 		signal?.throwIfAborted();
 		const request = { source: prepareArduinoSketch(sketch), clock };
 		if (latest?.request.source === request.source && latest.request.clock === clock) return latest.reply;
-		const reply = await ask(folder, request, progress);
+		const reply = await ask(folder, request);
 		latest = 'error' in reply ? undefined : { request, reply };
 		return reply;
 	});
 	queue = mine.catch(() => {});
-	const reply = await Promise.race([mine, aborted(signal), impatient()]);
+	if (progress) waiting.add(progress);
+	const reply = await Promise.race([mine, aborted(signal), impatient()]).finally(() => progress && waiting.delete(progress));
 	if ('error' in reply) throw new Error(reply.error);
 	if (reply.ok) return reply;
 	const log = reply.log.replace(COMMAND, '').trim();
@@ -101,7 +104,7 @@ const impatient = () =>
 		setTimeout(() => reject(new Refusal([fault])), PATIENCE * 1000).unref();
 	});
 
-function ask(folder: string, request: Request, progress?: Progress): Promise<Reply> {
+function ask(folder: string, request: Request): Promise<Reply> {
 	const current = (worker ??= start(folder));
 	return new Promise((resolve, reject) => {
 		const done = () => {
@@ -109,7 +112,7 @@ function ask(folder: string, request: Request, progress?: Progress): Promise<Rep
 			current.off('message', answered).off('error', broken).off('exit', ended);
 		};
 		const answered = (said: Said) => {
-			if ('step' in said) return progress?.(said.step);
+			if ('step' in said) return waiting.forEach((tell) => tell(said.step));
 			done();
 			resolve(said);
 		};

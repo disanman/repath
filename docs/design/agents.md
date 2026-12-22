@@ -224,7 +224,7 @@ Ten. A test of the list was whether two of them could be confused.
 | Tool | What it does |
 |---|---|
 | `search_parts` | Find part types by what they are called or for |
-| `describe_part` | One type in full: pins, parameters with units, defaults and ranges, breadboard legs |
+| `describe_parts` | Some types in full: pins, parameters with units, defaults and ranges, breadboard legs |
 | `list_circuits` | The files in the folder |
 | `write_circuit` | Create a circuit, or replace one whole |
 | `edit_circuit` | Change part of one |
@@ -515,7 +515,7 @@ tools. It brings no web server; the old package brings Express and Hono.
 2. **The core and the CLI. Merged.** `cli/`, the schematic layout opened to any
    connectivity, the language for schematics, `repath check` and `repath run`.
 3. **The MCP server. Merged.** The folder, revisions, the worker; `search_parts`,
-   `describe_part`, `write_circuit`, `edit_circuit`, `read_circuit`, `simulate`,
+   `describe_parts`, `write_circuit`, `edit_circuit`, `read_circuit`, `simulate`,
    `share_link`. An RC filter from end to end.
 4. **Breadboards and pictures. Merged.** The placer, `render_circuit`.
 5. **Programs. Merged.** `program_chip`, serial output. A blinking LED from end to end.

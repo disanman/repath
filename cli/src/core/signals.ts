@@ -4,7 +4,7 @@ import { currentCandidates } from '$lib/dc-sweep';
 import { EngineError } from '$lib/engine';
 import { locateFailure } from '$lib/schematic/culprits';
 import { quoted } from './catalog';
-import { netCalled, probesOf, type Circuit } from './circuit';
+import { netCalled, partAlone, probesOf, type Circuit } from './circuit';
 import { choices, refuse, Refusal, type Fault } from './faults';
 import { SIGNAL_LIMIT } from './question';
 import { GROUND } from './wiring';
@@ -48,6 +48,11 @@ export function readSignals(circuit: Circuit, asked: ReadonlyMap<string, string>
 			const names = compiled.names.get(net.indices[0]);
 			if (names?.analog || names?.digital) return names;
 			faults.push({ code: 'unknown_signal', at, message: `Nothing drives or loads ${text}, so it has no level.` });
+			return null;
+		}
+		const bare = partAlone(circuit, text, at);
+		if (bare) {
+			faults.push(bare);
 			return null;
 		}
 		faults.push({

@@ -29,6 +29,8 @@ export interface Measurements {
 	duty: number | null;
 	/** 10% to 90% of the first rising edge, or null if there is not one. */
 	riseTime: number | null;
+	/** Whether its cycles are alike. A contact that bounces has crossings, and no frequency worth the name. */
+	steady: boolean;
 	/**
 	 * How far the first edge went past where it settled, as a fraction.
 	 *
@@ -36,6 +38,12 @@ export interface Measurements {
 	 * says whether a filter rings, and it is invisible on a plot scaled to fit.
 	 */
 	overshoot: number | null;
+}
+
+/** Whether the times a signal rises are about evenly spaced: no gap as long as two of another. */
+function evenly(rising: readonly number[]): boolean {
+	const gaps = rising.slice(1).map((time, i) => time - rising[i]);
+	return Math.max(...gaps) < 2 * Math.min(...gaps);
 }
 
 /** Trapezoid over an uneven axis: the area under a curve, done properly. */
@@ -119,6 +127,7 @@ export function measure(time: Float64Array, samples: Float64Array): Measurements
 		frequency,
 		period: frequency ? period : null,
 		duty,
+		steady: evenly(rising),
 		...edge(time, samples, min, max, settles(time, samples, max - min))
 	};
 }
@@ -149,6 +158,8 @@ export interface LogicMeasurements {
 	duty: number;
 	/** Whole cycles the answer is averaged over. */
 	cycles: number;
+	/** Whether they are alike. */
+	steady: boolean;
 	/** Read off a burst — a span the engine folded — rather than off edges. */
 	folded?: boolean;
 }
@@ -175,6 +186,7 @@ export function measureBurst(burst: Burst): LogicMeasurements | null {
 		period,
 		duty: Math.min(burst.high / span, 1),
 		cycles,
+		steady: true,
 		folded: true
 	};
 }
@@ -224,7 +236,7 @@ export function measureLogic(
 	const period = measured / cycles;
 	if (!(period > 0)) return null;
 	const duty = Math.min((high - sinceLastRise) / measured, 1);
-	return { frequency: 1 / period, period, duty, cycles };
+	return { frequency: 1 / period, period, duty, cycles, steady: evenly(rising) };
 }
 
 /**

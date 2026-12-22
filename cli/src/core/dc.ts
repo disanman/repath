@@ -45,7 +45,7 @@ export async function simulateDc(circuit: Circuit, asked: Asked): Promise<Held<D
 	const step = quantity(asked, 'dc_step', source.unit, faults) ?? (ranged ? (stop - start) / STEPS : settings.dcStep);
 	const plan = dcSweepValues(start, stop, step);
 	if ('error' in plan) faults.push({ code: 'out_of_range', at: 'dc_step', message: plan.error });
-	const wanted = readWanted(asked, 'dc', { unit: source.unit, ends: [start, stop] }, faults);
+	const wanted = readWanted(circuit, asked, 'dc', { unit: source.unit, ends: [start, stop] }, faults);
 	if (faults.length > 0 || 'error' in plan) throw new Refusal(faults);
 	const signals = readSignals(circuit, wanted.signals);
 	const logic = signals.find((signal) => signal.kind === 'logic');
