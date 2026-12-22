@@ -272,3 +272,27 @@ function edge(
 	}
 	return { riseTime: null, overshoot: null };
 }
+
+/**
+ * A signal read at an arbitrary time, interpolated between its samples.
+ *
+ * Exported for its own test rather than only through a run: this is what makes
+ * two samples comparable at all. The adaptive timestep gives every run a grid of
+ * its own, so lining two of them up index by index would be comparing different
+ * instants and calling the difference a tolerance.
+ */
+export function valueAt(time: Float64Array, samples: Float64Array, t: number): number {
+	if (time.length === 0) return 0;
+	let lo = 0;
+	let hi = time.length - 1;
+	if (t <= time[lo]) return samples[lo];
+	if (t >= time[hi]) return samples[hi];
+	while (hi - lo > 1) {
+		const mid = (lo + hi) >> 1;
+		if (time[mid] <= t) lo = mid;
+		else hi = mid;
+	}
+	const span = time[hi] - time[lo];
+	const alpha = span > 0 ? (t - time[lo]) / span : 0;
+	return samples[lo] + (samples[hi] - samples[lo]) * alpha;
+}
