@@ -19,7 +19,7 @@ junction was still some millivolts out, and the higher the supply, the further
 out: a diode between two resistors on 300 V read 7.7 mA in a loop of 1.5 mA, and
 a high-side switch at that voltage read 14 % low. At 5 V the diode was 0.6 %
 out. They now agree to about a tenth of a percent.
-([#PR](https://github.com/repath-sim/repath/pull/PR))
+([#151](https://github.com/repath-sim/repath/pull/151))
 
 ---
 
