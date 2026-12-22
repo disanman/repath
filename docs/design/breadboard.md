@@ -433,6 +433,30 @@ end goes into, shown as printed (`13`, `5V`, `GND`, `A0`).
 The Nano, which plugs into a board like a DIP, is a later footprint; it is not
 needed to show the Uno lesson.
 
+## Modules beside the board
+
+A servo, an LCD and an LED matrix do not plug into a board: they lie by it and
+are joined to it by jumpers, as the Uno is. So they are drawn and joined as the
+Uno is, with no new idea in the document: a module on the table is an instance
+with no placement, and a jumper's end can be in one of its sockets.
+
+- `breadboard/modules.ts` has a `BoardShape` for each kind, so the table, the
+  hit test, the jumpers and the 3D model need nothing of their own.
+  `holderShape(kind)` is the shape of any part that holds sockets.
+- **Size** is the real one, at 20 units a pitch. The schematic's symbols are
+  smaller. `face` says where the symbol is on the module and how much it is
+  enlarged, and what a run shows (text, dots, the horn) is drawn there by the
+  schematic's own code.
+- **Sockets** are named by pin, a pitch apart, along the edge nearest the board.
+- **Place:** a row over the board, from its left, in the document's order. The
+  Uno stays on the left and batteries below.
+- **Mistakes:** a module joins no nets of its own for "what powers this rail".
+  Otherwise a rail with only a servo on it would count as powered through the
+  servo's signal wire.
+
+No new format version: an older build refuses a jumper in a socket it does not
+know, and says so.
+
 ## Stage 2: a schematic from a board
 
 The board's connectivity is a netlist; stage 2 draws it as a schematic. The

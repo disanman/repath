@@ -9,9 +9,9 @@ import type { Rect } from '../../canvas/geometry';
 import { DEFAULT_FAMILY, Painter } from '../../canvas/painter';
 import { Viewport } from '../../canvas/viewport';
 import { labelPlacement } from '../../schematic/draw';
-import { chipOf } from '../../schematic/model';
-import { symbolGeometry } from '../../schematic/symbols';
+import { boardSymbol, symbolGeometry } from '../../schematic/symbols';
 import { BOARD_COLOURS } from '../colours';
+import { holderShape, moduleOf } from '../modules';
 import { paintBoardPrint } from '../print';
 import { BOARD_BODY } from '../table';
 import { INKS } from './inks';
@@ -59,8 +59,9 @@ export function boardPrintCanvas(limit = TEXTURE_LIMIT): HTMLCanvasElement {
 export function holderPrintCanvas(kind: string, limit = TEXTURE_LIMIT): HTMLCanvasElement {
 	const { top, rows, height } = holderSheet(kind);
 	const { canvas, painter } = sheet({ ...top, h: height }, limit);
-	painter.rect(top, { color: BOARD_COLOURS.pcb });
-	const board = chipOf(kind)?.board;
+	const module = moduleOf(kind);
+	painter.rect(top, { color: module?.colour ?? BOARD_COLOURS.pcb });
+	const board = holderShape(kind);
 	if (!board) return canvas;
 	const ink = { color: BOARD_COLOURS.silk };
 	const scale = painter.viewport.scale;
@@ -68,7 +69,7 @@ export function holderPrintCanvas(kind: string, limit = TEXTURE_LIMIT): HTMLCanv
 	for (const stroke of board.art.strokes) painter.strokePath(new Path2D(stroke), { ...ink, width: 1.5 * scale });
 	for (const fill of board.art.fills) painter.fillPath(new Path2D(fill), ink);
 	const names = new Set(Object.values(board.silkscreen));
-	for (const label of symbolGeometry(kind).labels) {
+	for (const label of (module ? boardSymbol(module) : symbolGeometry(kind)).labels) {
 		const size = (label.size ?? 11) * (names.has(label.text) ? PIN_PRINT : 1);
 		painter.text(label.text, label, { size: size * scale, weight: '600', ...ink, ...labelPlacement(label.anchor, 0) });
 	}

@@ -1247,6 +1247,12 @@ export function floatingLogicInputs(
 	}
 
 	for (const instance of schematic.instances) {
+		// A powered sensor holds its output. One way only: its output is no
+		// supply to what else is on its VCC.
+		if (instance.kind === 'temperature') {
+			const [from, to] = [netOf(instance, 'VCC'), netOf(instance, 'OUT')];
+			if (from !== undefined && to !== undefined) edges.set(from, [...(edges.get(from) ?? []), { to }]);
+		}
 		if (NO_DC_PATH.has(instance.kind)) continue;
 		// A supply terminal is a source with its far end on ground, so it ties its
 		// net to the reference just as surely as a wire to a ground symbol does.
