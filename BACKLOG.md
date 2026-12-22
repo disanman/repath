@@ -21,6 +21,7 @@ Each one should either move into Must/Should below, or be documented in the UI.
 |---|---|---|
 | MOSFET | Shichman-Hodges (level 1) only, bulk tied to source | No body effect, no subthreshold conduction, no short-channel behaviour |
 | MOSFET | The gate follows the Meyer model only when a `.model` card gives `TOX` with `W` and `L`; a part from the palette keeps constant gate capacitances | A palette part's gate charge curve has the same slope either side of its plateau |
+| Diode | The breakdown knee is drawn at 1 mA whatever a card's `IBV` says, and the card's `IBV` is not reported | A card quoted at 20 mA breaks down about 0.1 V high. The exact shift is `n·Vt·ln(IBV / 1 mA)`, not applied: it would move every pasted diode that gives an `IBV` |
 | Switch | AC stamp ignores the control-voltage dependence | Correct for a switch used as a switch, wrong for one used as a modulator |
 | Switch | A click during a sweep lands at the newest instant, never in the past | The run only goes forwards; to see an operation at a particular moment, schedule it and sweep through that moment |
 | Live edits | A value changed during a sweep — a resistance, a capacitance, an inductance, a source's level, a potentiometer's wiper or a variable capacitor's setting — lands at the newest instant, like a click on a switch, and everything solved before it stays as it was. A capacitor keeps its charge across the change and an inductor its flux, so turning a capacitance down raises the voltage across it, as on the bench. Anything else still starts the run again: a part or wire added, moved or removed, a type changed, a program loaded, the temperature, a source's frequency, timing or waveform shape, a resistor's temperature coefficients, a capacitor's initial voltage, a transformer's or fuse's values | Scrubbing back past an edit shows the samples solved with the old value, but the part's label and inspector show the value as it is now, since the drawing keeps one value per part. The edit instants are kept with the run (`retunes`), not in a `.repath` file, link or draft, so a reopened circuit starts from the newest values rather than replaying the turns. Left out of the versioned format on purpose: a document holds the circuit and how it is run, never a run — the samples and the switch operations are not in it either — and the retunes alone cannot replay one, since the drawing already holds the values they changed to and not the ones they changed from. Saving a run would mean a new format version carrying the starting netlist's values, the operations and the retunes together. A frequency changed live would make a sine's phase jump, which no real generator does, so it restarts on purpose |
@@ -88,6 +89,7 @@ Each one should either move into Must/Should below, or be documented in the UI.
 | Breadboard | The scope's traces are named after nets; no probe clips onto a hole | A board's signals are plotted by what they join (`U1.A0 · RV1.wiper`), not by a name chosen for them |
 | Breadboard | The Uno and a battery's body are laid out beside the board, not placed by hand; jumpers from the Uno's headers in the examples carry bends that assume that layout | Neither can be moved out of the way. A change to where the Uno is laid out moves its sockets out from under the examples' bends, which still connect but no longer run neatly round the board |
 | AI agents | The placer of `cli/` puts parts along the columns only, its jumpers run straight, over parts where they must, and it does not look for the shortest wiring | A crowded board is right but not pretty; the agent, or the person in the app, can name the holes |
+| AI agents | The first sketch builds the Arduino core too, which takes from some seconds to a minute or more on a busy machine | Some clients give up on a tool after a minute. The second sketch is quick |
 | AI agents | A document with more than one breadboard can be read, run and have its values changed there, and not its wiring | Such a board is changed in the app |
 | Router | Widening the search box is a fixed ladder (12 then 40 cells) | An obstacle wider than 40 cells is still routed through rather than around |
 | Blocks | A box that grows wider (a longer name, a longer port name) grows over whatever stands beside it | The wires follow the pins; a part under the box has to be moved out by hand. A longer name only grows the box downward, under the ports, for the same reason |
@@ -415,8 +417,9 @@ because each step is what makes the next one worth having:
       people who want the solver without the editor.
 - [ ] **Circuits by AI agents** — a local MCP server to describe a circuit by
       names, check it, run it, look at it and hand it over. Designed in
-      [docs/design/agents.md](docs/design/agents.md). Schematics, breadboards
-      and pictures work; loading a program on an Uno is next.
+      [docs/design/agents.md](docs/design/agents.md). Schematics, breadboards,
+      pictures and programs for the Uno work. Next: buttons and knobs worked
+      during a run, and a compiler that is ready before the first sketch.
 
 ---
 

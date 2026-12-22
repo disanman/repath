@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
+	import Message from '$lib/i18n/Message.svelte';
 	import { Pressable } from '$lib/ui';
 	import { CircleX, Cpu, Flame, Info, TriangleAlert } from '@lucide/svelte';
 	import { isUnsimulated, unsimulatedMessage } from '$lib/schematic/chips-mcu';
@@ -56,19 +58,25 @@
 	 * hovering it there does, and a part's name selects it.
 	 */
 	const failure = $derived(app.failure);
+
+	const burnt = ({ peak, rated, time }: (typeof burnouts)[number]) => ({
+		peak: formatWithUnit(peak, 'A'),
+		rated: formatWithUnit(rated, 'A'),
+		time: formatWithUnit(time, 's')
+	});
 </script>
 
 {#if failure}
 	<section
 		class="flex flex-col gap-1.5 rounded-md border border-danger/40 bg-danger/10 p-2"
-		aria-label="Solve failure"
+		aria-label={t('Solve failure')}
 	>
 		<h3 class="m-0 flex items-center gap-1.5 text-2xs font-semibold text-danger">
 			<CircleX class="size-3.5" />
-			{failure.kind === 'singular' ? 'Singular matrix' : 'No convergence'}
+			{failure.kind === 'singular' ? t('Singular matrix') : t('No convergence')}
 			{#if failure.time !== null && failure.time > 0}
 				<span class="ml-auto font-mono text-3xs font-normal opacity-70"
-					>at {formatWithUnit(failure.time, 's')}</span
+					>{t('at {time}', { time: formatWithUnit(failure.time, 's') })}</span
 				>
 			{/if}
 		</h3>
@@ -87,7 +95,9 @@
 					onpointerenter={() => (app.hoverNet = net)}
 					onpointerleave={() => (app.hoverNet = null)}
 				>
-					net <span class="font-mono text-fg">{failure.netLabels[i]}</span>
+					<Message text={'net {name}'}>
+						{#snippet name()}<span class="font-mono text-fg">{failure.netLabels[i]}</span>{/snippet}
+					</Message>
 				</li>
 			{/each}
 		</ul>
@@ -98,18 +108,19 @@
 {#if stopped.length > 0}
 	<section class="flex flex-col gap-1.5 rounded-md border border-danger/40 bg-danger/10 p-2">
 		<h3 class="m-0 flex items-center gap-1.5 text-2xs font-semibold text-danger">
-			<Cpu class="size-3.5" /> Program stopped
+			<Cpu class="size-3.5" /> {t('Program stopped')}
 		</h3>
 		<ul class="m-0 flex list-none flex-col gap-1 p-0 text-2xs leading-snug text-strong">
 			{#each stopped as fault (fault.name)}
 				<li>
-					<strong class="text-fg">{fault.name}</strong> stopped at {formatWithUnit(fault.time, 's')}:
-					{fault.message}.
+					<Message text={'{name} stopped at {time}: {reason}.'} time={formatWithUnit(fault.time, 's')} reason={fault.message}>
+						{#snippet name()}<strong class="text-fg">{fault.name}</strong>{/snippet}
+					</Message>
 				</li>
 			{/each}
 		</ul>
 		<p class="m-0 text-2xs text-muted">
-			Usual causes: a program built for another chip, or a program that ran into erased flash.
+			{t('Usual causes: a program built for another chip, or a program that ran into erased flash.')}
 		</p>
 	</section>
 {/if}
@@ -118,29 +129,29 @@
 	<section class="flex flex-col gap-1.5 rounded-md border border-danger/40 bg-danger/10 p-2">
 		<h3 class="m-0 flex items-center gap-1.5 text-2xs font-semibold text-danger">
 			<Flame class="size-3.5" />
-			{leds === 0 ? 'Blown' : fuses === 0 ? 'Burnt out' : 'Burnt out and blown'}
+			{leds === 0 ? t('Blown') : fuses === 0 ? t('Burnt out') : t('Burnt out and blown')}
 		</h3>
 		<ul class="m-0 flex list-none flex-col gap-1 p-0 text-2xs leading-snug text-strong">
 			{#each burnouts as burnout (burnoutKey(burnout))}
 				<li>
-					<strong class="text-fg">{burnout.name}</strong>: {formatWithUnit(burnout.peak, 'A')} peak,
-					{formatWithUnit(burnout.rated, 'A')} rated. {burnout.kind === 'fuse' ? 'Blew' : 'Burnt out'} at
-					{formatWithUnit(burnout.time, 's')}.
+					<strong class="text-fg">{burnout.name}</strong>: {burnout.kind === 'fuse'
+						? t('{peak} peak, {rated} rated. Blew at {time}.', burnt(burnout))
+						: t('{peak} peak, {rated} rated. Burnt out at {time}.', burnt(burnout))}
 				</li>
 			{/each}
 		</ul>
 		<p class="m-0 text-2xs text-muted">
-			Open circuit for the rest of the run.
-			{#if leds > 0}Add a series resistor.{/if}
-			{#if fuses > 0}Find the overcurrent before you fit a larger fuse.{/if}
+			{t('Open circuit for the rest of the run.')}
+			{#if leds > 0}{t('Add a series resistor.')}{/if}
+			{#if fuses > 0}{t('Find the overcurrent before you fit a larger fuse.')}{/if}
 		</p>
 	</section>
 {/if}
 
 {#if mistakes.length > 0}
-	<section class="flex flex-col gap-1.5 rounded-md border border-warn/30 bg-warn/5 p-2" aria-label="Board mistakes">
+	<section class="flex flex-col gap-1.5 rounded-md border border-warn/30 bg-warn/5 p-2" aria-label={t('Board mistakes')}>
 		<h3 class="m-0 flex items-center gap-1.5 text-2xs font-semibold text-warn">
-			<TriangleAlert class="size-3.5" /> Check the board
+			<TriangleAlert class="size-3.5" /> {t('Check the board')}
 			<span class="ml-auto font-mono text-3xs font-normal opacity-70">{mistakes.length}</span>
 		</h3>
 		<ul class="m-0 flex list-none flex-col gap-1 p-0 text-2xs leading-snug text-strong">
@@ -161,7 +172,7 @@
 				</li>
 			{/each}
 			{#if mistakes.length > SHOWN}
-				<li class="text-muted">+{mistakes.length - SHOWN} more</li>
+				<li class="text-muted">{t('+{count} more', { count: mistakes.length - SHOWN })}</li>
 			{/if}
 		</ul>
 	</section>
@@ -170,7 +181,7 @@
 {#if warnings.length > 0}
 	<section class="flex flex-col gap-1.5 rounded-md border border-warn/30 bg-warn/5 p-2">
 		<h3 class="m-0 flex items-center gap-1.5 text-2xs font-semibold text-warn">
-			<TriangleAlert class="size-3.5" /> Check the wiring
+			<TriangleAlert class="size-3.5" /> {t('Check the wiring')}
 			<span class="ml-auto font-mono text-3xs font-normal opacity-70">{warnings.length}</span>
 		</h3>
 		<ul class="m-0 flex list-none flex-col gap-1 p-0 text-2xs leading-snug text-strong">
@@ -178,7 +189,7 @@
 				<li>{warning}</li>
 			{/each}
 			{#if warnings.length > SHOWN}
-				<li class="text-muted">+{warnings.length - SHOWN} more</li>
+				<li class="text-muted">{t('+{count} more', { count: warnings.length - SHOWN })}</li>
 			{/if}
 		</ul>
 	</section>
@@ -187,7 +198,7 @@
 {#if unanswered.length > 0}
 	<section class="flex flex-col gap-1.5 rounded-md border border-warn/30 bg-warn/5 p-2">
 		<h3 class="m-0 flex items-center gap-1.5 text-2xs font-semibold text-warn">
-			<TriangleAlert class="size-3.5" /> No I²C response
+			<TriangleAlert class="size-3.5" /> {t('No I²C response')}
 		</h3>
 		<ul class="m-0 flex list-none flex-col gap-1 p-0 text-2xs leading-snug text-strong">
 			{#each unanswered as notice (`${notice.name}:${notice.peripheral}`)}
@@ -202,7 +213,7 @@
 {#if unsimulated.length > 0}
 	<section class="flex flex-col gap-1.5 rounded-md border border-accent/30 bg-accent/5 p-2">
 		<h3 class="m-0 flex items-center gap-1.5 text-2xs font-semibold text-accent">
-			<Info class="size-3.5" /> Not simulated
+			<Info class="size-3.5" /> {t('Not simulated')}
 		</h3>
 		<ul class="m-0 flex list-none flex-col gap-1 p-0 text-2xs leading-snug text-strong">
 			{#each unsimulated as notice (`${notice.name}:${notice.peripheral}`)}
@@ -211,6 +222,6 @@
 				</li>
 			{/each}
 		</ul>
-		<p class="m-0 text-2xs text-muted">The program continues. These peripherals do not operate as on a real chip.</p>
+		<p class="m-0 text-2xs text-muted">{t('The program continues. These peripherals do not operate as on a real chip.')}</p>
 	</section>
 {/if}
