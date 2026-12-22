@@ -29,6 +29,21 @@ engine and the Arduino compiler say is still in English.
 
 ---
 
+## 22 December 2026 — Take the drawing out as an SVG
+
+**File → Export as SVG** writes the schematic as a file that opens as a picture
+and reads as text: every part, wire, designator and value in it by name. The
+shapes are the ones the editor draws with, so the file and the screen agree, and
+it is vector — a print or a rasteriser gets the drawing at any size.
+
+That is the point of it beyond printing. A screenshot needs something that can
+see; a drawing in plain text can be read, diffed, and checked against a netlist
+by anything that can read a file.
+
+[#114](https://github.com/repath-sim/repath/pull/114)
+
+---
+
 ## 22 December 2026 — A live circuit in your own page
 
 **A circuit can go in a web page, and run there.** Copy embed code, beside
