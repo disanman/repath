@@ -2,6 +2,7 @@
 	import { SearchField } from '@human-kit/ui';
 	import { Search, X } from '@lucide/svelte';
 	import type { ComponentProps, Snippet } from 'svelte';
+	import { t } from '$lib/i18n';
 
 	/**
 	 * A box for narrowing a list down: the parts, the examples.
@@ -42,7 +43,7 @@
 		/>
 		{#if value}
 			<SearchField.Clear
-				aria-label="Clear the search"
+				aria-label={t('Clear the search')}
 				class="flex cursor-pointer border-0 bg-transparent p-0 text-muted hover:text-fg"
 			>
 				<X class="size-3.5" />

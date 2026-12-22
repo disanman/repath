@@ -15,6 +15,7 @@
 	import Scope from '$lib/components/Scope.svelte';
 	import { embedOptions } from '$lib/embed';
 	import { ensureEngine } from '$lib/engine';
+	import { t } from '$lib/i18n';
 	import { BUZZER_KIND } from '$lib/schematic/buzzer';
 	import { OPERABLE, knobOf } from '$lib/schematic/model';
 	import { decodeCircuit } from '$lib/share';
@@ -55,7 +56,7 @@
 		// Its buttons are about to go, so the run goes with them.
 		app.reset();
 		try {
-			if (fragment.length < 3) throw new Error('The address has no circuit in it.');
+			if (fragment.length < 3) throw new Error(t('The address has no circuit in it.'));
 			const circuit = await decodeCircuit(fragment);
 			if (mine !== turn) return;
 			app.loadShared(circuit);
@@ -184,19 +185,19 @@
 
 <div class="embed" bind:this={page} data-embed>
 	{#if refused}
-		<p class="refused" role="alert">Cannot open this circuit. {refused}</p>
+		<p class="refused" role="alert">{t('Cannot open this circuit. {reason}', { reason: refused })}</p>
 	{:else if opened}
 		<div class="stage" bind:this={stage}>
 			{#if app.breadboard}<Breadboard />{:else}<Schematic />{/if}
 			{#if !started && !app.error}
-				<Pressable class="start" onclick={() => void play()} disabled={app.running || loading} aria-label="Run the circuit">
+				<Pressable class="start" onclick={() => void play()} disabled={app.running || loading} aria-label={t('Run the circuit')}>
 					<Play class="size-7 fill-current" />
 				</Pressable>
 			{/if}
 		</div>
 		{#if plotted}
 			<div class="plot">
-				<ul class="legend" aria-label="Signals">
+				<ul class="legend" aria-label={t('Signals')}>
 					{#each app.activeProbes as probe (probe.key)}
 						<li style:color={probe.colour}>{probe.label}</li>
 					{/each}
@@ -215,8 +216,8 @@
 				class="bar"
 				pending={app.running || loading}
 				onclick={() => void play()}
-				title={app.playing ? 'Pause (Space)' : 'Run (Space)'}
-				aria-label={app.playing ? 'Pause' : 'Run'}
+				title={app.playing ? t('Pause (Space)') : t('Run (Space)')}
+				aria-label={app.playing ? t('Pause') : t('Run')}
 			>
 				{#if app.playing}<Pause class="fill-current" />{:else}<Play class="fill-current" />{/if}
 			</Button>
@@ -226,8 +227,8 @@
 					class="bar"
 					disabled={!started}
 					onclick={() => void app.run()}
-					title="Run from the start"
-					aria-label="Run from the start"
+					title={t('Run from the start')}
+					aria-label={t('Run from the start')}
 				>
 					<RotateCcw />
 				</Button>
@@ -237,8 +238,8 @@
 					active={scopeOpen}
 					aria-pressed={scopeOpen}
 					onclick={() => (scopeOpen = !scopeOpen)}
-					title="Scope"
-					aria-label="Scope"
+					title={t('Scope')}
+					aria-label={t('Scope')}
 				>
 					<ChartLine />
 				</Button>
@@ -249,8 +250,8 @@
 						active={app.soundOn}
 						aria-pressed={app.soundOn}
 						onclick={() => void app.setSound(!app.soundOn)}
-						title="Sound"
-						aria-label="Sound"
+						title={t('Sound')}
+						aria-label={t('Sound')}
 					>
 						{#if app.soundOn}<Volume2 />{:else}<VolumeX />{/if}
 					</Button>
@@ -259,7 +260,7 @@
 			{/if}
 		{/if}
 		<a href="{resolve('/')}{fragment}" target="_blank" rel="noopener noreferrer">
-			Open in repath <ExternalLink class="size-3" />
+			{t('Open in repath')} <ExternalLink class="size-3" />
 		</a>
 	</footer>
 </div>

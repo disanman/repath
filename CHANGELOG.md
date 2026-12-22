@@ -23,6 +23,48 @@ and what it can be told: [docs/embed.md](docs/embed.md).
 
 ---
 
+## 22 December 2026 — The 4511 and the 7447 show what the real ones show
+
+**A 6 has no top bar and a 9 has no bottom one**, as the datasheets of both
+parts draw them. For the codes 10 to 15 the 4511 goes dark and the 7447 shows
+its own signs; before, both lit a mix of bars.
+
+**The blanking pin of a 7447 wins over its lamp test.** With BI low every
+segment is off, whatever LT says. On the 4511 it is the other way round, and
+stays so.
+([#155](https://github.com/repath-sim/repath/pull/155))
+
+---
+
+## 22 December 2026 — Symbols you can tell apart
+
+**Every chip in the palette shows what it does.** Eighty of the eighty-one were
+the same empty box. Each now carries its gate, or a word such as CTR, MUX or
+RAM, or a shape such as an op-amp or a switch. The gates follow the ANSI, IEC and
+GOST selector.
+
+**Palette icons are larger, centred and never cut off.** The seven-segment had
+lost two edges and a lead. The LCD, the LED matrix and the bar graph were grey
+patches, and the IEC gates were boxes with a mark too small to read.
+
+**Some symbols were wrong, and are right now:**
+
+- The body of an NMOS or a PMOS is tied to its source. It ended in the air. The
+  channel is visibly broken, which is what marks an enhancement device.
+- The inputs of an XOR or an XNOR stop at the gate instead of running through its
+  second curve. The middle input of a three-input OR reaches the gate.
+- An IEC three-state buffer has the ▽ that says so, and its EN is clear of the edge.
+- A supply is one arrow, not a rail with an arrowhead loose above it.
+- A zener's bar is bent at a slant, so it is not taken for a Schottky's.
+- The + of a battery is clear of the battery's name, and the text inside boxes is
+  centred.
+
+No pin moved: every saved drawing connects as it did.
+
+[#149](https://github.com/repath-sim/repath/pull/149)
+
+---
+
 ## 22 December 2026 — An AI agent can build a breadboard, and look at it
 
 **Ask an AI agent for a circuit on a breadboard.** It says what is joined, and

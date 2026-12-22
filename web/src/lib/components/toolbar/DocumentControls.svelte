@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { CodeXml, Eraser, FileDown, FolderOpen, Grid3x3, ListOrdered, Redo2, Share2, Undo2, Workflow } from '@lucide/svelte';
+	import { t } from '$lib/i18n';
 	import { Button, Menu, MenuItem, MenuSeparator, Select, ToolbarSeparator } from '$lib/ui';
 	import { SYMBOL_STANDARDS } from '$lib/schematic/symbols';
 	import {
@@ -34,8 +35,8 @@
 	size="icon"
 	disabled={!app.canUndo}
 	onclick={() => app.undo()}
-	title="Undo (Ctrl+Z)"
-	aria-label="Undo"
+	title={t('Undo (Ctrl+Z)')}
+	aria-label={t('Undo')}
 >
 	<Undo2 />
 </Button>
@@ -44,8 +45,8 @@
 	size="icon"
 	disabled={!app.canRedo}
 	onclick={() => app.redo()}
-	title="Redo (Ctrl+Shift+Z)"
-	aria-label="Redo"
+	title={t('Redo (Ctrl+Shift+Z)')}
+	aria-label={t('Redo')}
 >
 	<Redo2 />
 </Button>
@@ -55,8 +56,8 @@
 	size="icon"
 	disabled={empty}
 	onclick={() => clearAndReport(app)}
-	title="Clear circuit"
-	aria-label="Clear circuit"
+	title={t('Clear circuit')}
+	aria-label={t('Clear circuit')}
 >
 	<Eraser />
 </Button>
@@ -71,38 +72,38 @@
 	items={SYMBOL_STANDARDS}
 	value={app.symbolStandard}
 	onChange={(value) => app.setSymbolStandard(value)}
-	aria-label="Symbol standard"
+	aria-label={t('Symbol standard')}
 />
 
 <LanguageMenu />
 
-<Menu label="File">
-	<MenuItem onAction={() => newBreadboardAndReport(app)} disabled={app.locked}><Grid3x3 /> New breadboard</MenuItem>
+<Menu label={t('File')}>
+	<MenuItem onAction={() => newBreadboardAndReport(app)} disabled={app.locked}><Grid3x3 /> {t('New breadboard')}</MenuItem>
 	{#if app.onBoard}
-		<MenuItem onAction={() => openAsSchematicAndReport(app)} disabled={app.locked}><Workflow /> Open as schematic</MenuItem>
+		<MenuItem onAction={() => openAsSchematicAndReport(app)} disabled={app.locked}><Workflow /> {t('Open as schematic')}</MenuItem>
 	{/if}
 	<MenuSeparator />
-	<MenuItem onAction={() => saveToFile(app)} shortcut="Ctrl+S"><FileDown /> Save to file</MenuItem>
-	<MenuItem onAction={() => openFromFile(app)} shortcut="Ctrl+O"><FolderOpen /> Open file…</MenuItem>
+	<MenuItem onAction={() => saveToFile(app)} shortcut="Ctrl+S"><FileDown /> {t('Save to file')}</MenuItem>
+	<MenuItem onAction={() => openFromFile(app)} shortcut="Ctrl+O"><FolderOpen /> {t('Open file…')}</MenuItem>
 	<MenuSeparator />
 	<MenuItem
 		onAction={() => copyStepsAndReport(app)}
-		title="Copy the edit steps as text, for replay"
+		title={t('Copy the edit steps as text, for replay')}
 	>
-		<ListOrdered /> Copy edit steps
+		<ListOrdered /> {t('Copy edit steps')}
 	</MenuItem>
 </Menu>
 
-<Button onclick={() => shareAndReport(app, share)} title="Copy a link that contains the circuit">
-	<Share2 /> Share
+<Button onclick={() => shareAndReport(app, share)} title={t('Copy a link that contains the circuit')}>
+	<Share2 /> {t('Share')}
 </Button>
 <Button
 	variant="ghost"
 	size="icon"
 	disabled={empty}
 	onclick={() => copyEmbedAndReport(app)}
-	title="Copy embed code: this circuit, live, in a web page"
-	aria-label="Copy embed code"
+	title={t('Copy embed code: this circuit, live, in a web page')}
+	aria-label={t('Copy embed code')}
 >
 	<CodeXml />
 </Button>
