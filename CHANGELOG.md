@@ -11,6 +11,19 @@ early entries point at those instead.
 
 ---
 
+## 22 December 2026 — The 4511 and the 7447 show what the real ones show
+
+**A 6 has no top bar and a 9 has no bottom one**, as the datasheets of both
+parts draw them. For the codes 10 to 15 the 4511 goes dark and the 7447 shows
+its own signs; before, both lit a mix of bars.
+
+**The blanking pin of a 7447 wins over its lamp test.** With BI low every
+segment is off, whatever LT says. On the 4511 it is the other way round, and
+stays so.
+([#PR](https://github.com/repath-sim/repath/pull/PR))
+
+---
+
 ## 22 December 2026 — An AI agent can build a breadboard, and look at it
 
 **Ask an AI agent for a circuit on a breadboard.** It says what is joined, and
