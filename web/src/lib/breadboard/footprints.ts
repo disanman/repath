@@ -41,10 +41,18 @@ const pair = (a: string, b: string, minSpan: number, maxSpan: number): Footprint
 	shape: { kind: 'flexible', minSpan, maxSpan }
 });
 
+/** A TO-92 with its legs spread to the holes: 1, 2 and 3 from the left, seen from its flat side. */
+const to92 = (...pins: [string, string, string]): Footprint => ({
+	legs: pins.map((pin) => ({ name: pin, pin })),
+	shape: { kind: 'rigid', at: [0, 1, 2].map((col) => ({ col, row: 0 })) }
+});
+
 /** The first set, chosen for a first Arduino lesson. */
 export const FOOTPRINTS: Readonly<Record<string, Footprint>> = {
 	// 0.3 in to 1 in: lying flat over three columns, up to bent out wide.
 	resistor: pair('a', 'b', 3, 10),
+	// The cathode is the end with the band.
+	diode: pair('anode', 'cathode', 3, 10),
 	// The anode is the long leg, the cathode the short one by the flat side.
 	led: pair('anode', 'cathode', 1, 5),
 	// A ceramic disc.
@@ -70,22 +78,11 @@ export const FOOTPRINTS: Readonly<Record<string, Footprint>> = {
 			]
 		}
 	},
-	// A TO-92 with its legs spread to the holes: 1, 2 and 3 from the left, seen from its flat side.
-	temperature: {
-		legs: [
-			{ name: 'VCC', pin: 'VCC' },
-			{ name: 'OUT', pin: 'OUT' },
-			{ name: 'GND', pin: 'GND' }
-		],
-		shape: {
-			kind: 'rigid',
-			at: [
-				{ col: 0, row: 0 },
-				{ col: 1, row: 0 },
-				{ col: 2, row: 0 }
-			]
-		}
-	},
+	temperature: to92('VCC', 'OUT', 'GND'),
+	// As a 2N3904, a 2N3906 and a 2N7000 have them. Other parts in the same case differ.
+	npn: to92('emitter', 'base', 'collector'),
+	pnp: to92('emitter', 'base', 'collector'),
+	nmos: to92('source', 'gate', 'drain'),
 	// Three legs in a row, 0.2 in apart.
 	potentiometer: {
 		legs: [
