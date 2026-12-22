@@ -36,6 +36,8 @@ export default defineConfig({
 	use: {
 		baseURL: `http://localhost:${PORT}`,
 		viewport: { width: 1440, height: 900 },
+		// The checks find things by their English names, whatever the machine speaks.
+		locale: 'en-US',
 		// Kept only when something failed, and without the spec sources in it:
 		// the trace is uploaded from a public repository, the specs are private.
 		trace: { mode: 'retain-on-failure', sources: false },
