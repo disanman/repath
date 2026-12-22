@@ -21,7 +21,7 @@ export interface Measurements {
 	mean: number;
 	/** True RMS about zero, which is what an AC meter shows. */
 	rms: number;
-	/** Cycles per second, or null if it does not cross its own midpoint twice. */
+	/** Cycles per second, or null without two crossings of its midpoint, or with uneven cycles. */
 	frequency: number | null;
 	/** Seconds per cycle: the same fact, the way a cursor measures it. */
 	period: number | null;
@@ -53,6 +53,24 @@ function crossing(time: Float64Array, samples: Float64Array, i: number, level: n
 	const span = b - a;
 	const alpha = Math.abs(span) < 1e-30 ? 0 : (level - a) / span;
 	return time[i - 1] + (time[i] - time[i - 1]) * alpha;
+}
+
+/**
+ * How many times the shortest cycle the longest may last for the two to be
+ * one frequency. Wide enough for the long first cycle of an oscillator.
+ */
+const UNEVEN = 2;
+
+/** Whether the times of the rising crossings are those of one repeating cycle. */
+function even(rising: readonly number[]): boolean {
+	let shortest = Infinity;
+	let longest = 0;
+	for (let i = 1; i < rising.length; i++) {
+		const cycle = rising[i] - rising[i - 1];
+		shortest = Math.min(shortest, cycle);
+		longest = Math.max(longest, cycle);
+	}
+	return longest <= UNEVEN * shortest;
 }
 
 export function measure(time: Float64Array, samples: Float64Array): Measurements | null {
@@ -104,7 +122,9 @@ export function measure(time: Float64Array, samples: Float64Array): Measurements
 
 	const cycles = rising.length - 1;
 	const measured = cycles >= 1 ? rising[rising.length - 1] - rising[0] : 0;
-	const period = cycles >= 1 ? measured / cycles : null;
+	// A ring that starts again on every edge crosses in bursts. The mean over
+	// the gaps is the frequency of nothing in the trace.
+	const period = cycles >= 1 && even(rising) ? measured / cycles : null;
 	const frequency = period && period > 0 ? 1 / period : null;
 	const duty = frequency
 		? (aboveAtRise[aboveAtRise.length - 1] - aboveAtRise[0]) / measured
