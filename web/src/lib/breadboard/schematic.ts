@@ -39,6 +39,7 @@ import { buildConnectivity, pinKey, type Connectivity } from '../schematic/nets'
 import { instanceBounds } from '../schematic/scene';
 import { netNameOf } from '../schematic/model';
 import { lowerBreadboard, type Breadboard, type LegEnd } from './lower';
+import { moduleOf } from './modules';
 import { endPoint, layTable } from './table';
 
 /** What the drawing adds is known by this prefix: never an id a document gives a part. */
@@ -520,6 +521,35 @@ export function arrangeSchematic(
 			attach(pinPosition(copy, pin), facing(copy, pin), netOf(copy, pin));
 		}
 	};
+	/**
+	 * The same for a module, whose legs are nearer each other than two labels
+	 * can be: their wires spread to 20 apart first. The outermost turns first,
+	 * so none crosses another.
+	 */
+	const attachSpread = (copy: Instance) => {
+		for (const side of ['left', 'right'] as const) {
+			const pins = pinsOf(copy)
+				.filter((pin) => facing(copy, pin) === side)
+				.sort((a, b) => a.y - b.y);
+			const close = pins.some((pin, i) => i > 0 && pin.y - pins[i - 1].y < 20);
+			const middle = Math.floor((pins.length - 1) / 2);
+			const out = side === 'left' ? -10 : 10;
+			for (const [i, pin] of pins.entries()) {
+				const at = pinPosition(copy, pin);
+				const net = netOf(copy, pin);
+				if (net < 0 || (!isGround(net) && (connectivity.nets[net]?.pins.length ?? 0) < 2)) continue;
+				if (!close) {
+					attach(at, side, net);
+					continue;
+				}
+				const turn = at.x + out * (1 + Math.min(i, pins.length - 1 - i));
+				const end = { x: at.x + out * (2 + middle), y: at.y - pin.y + pins[middle].y + (i - middle) * 20 };
+				wire(end.y === at.y ? [at, end] : [at, { x: turn, y: at.y }, { x: turn, y: end.y }, end]);
+				attach(end, side, net);
+			}
+		}
+		attachRest(copy, pinsOf(copy).filter((pin) => ['left', 'right'].includes(facing(copy, pin))));
+	};
 
 	// The parts on the left: boards one under another, then batteries beside them.
 	const extent = (from: number) => {
@@ -685,7 +715,11 @@ export function arrangeSchematic(
 						const copy = placedPart(item.part, 0, 0, 0);
 						const bounds = instanceBounds(copy);
 						copy.x = cursor + 40 - bounds.x;
-						attachRest(copy, []);
+						if (moduleOf(item.part.kind)) {
+							copy.x += 40;
+							cursor += 80;
+							attachSpread(copy);
+						} else attachRest(copy, []);
 						cursor += bounds.w + 40;
 					}
 					cursor += SLOT;

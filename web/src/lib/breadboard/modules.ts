@@ -25,9 +25,9 @@ export interface Module extends BoardShape {
 	colour: string;
 }
 
-/** Sockets in a row along the bottom, a pitch apart, centred. */
+/** Sockets in a row along the bottom, a pitch apart, about the middle and level with the board's columns. */
 const row = (names: readonly string[], y: number) =>
-	Object.fromEntries(names.map((name, i) => [name, { x: (i - (names.length - 1) / 2) * PITCH, y }]));
+	Object.fromEntries(names.map((name, i) => [name, { x: (i - Math.floor(names.length / 2)) * PITCH, y }]));
 
 const box = (x: number, y: number, w: number, h: number) => `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
 const circle = (x: number, y: number, r: number) => `M${x - r} ${y} A${r} ${r} 0 0 0 ${x + r} ${y} A${r} ${r} 0 0 0 ${x - r} ${y}`;
