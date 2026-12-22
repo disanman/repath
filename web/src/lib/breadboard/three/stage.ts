@@ -57,6 +57,7 @@ import { BOARD_PRINT } from './models/board';
 import type { HoleSet, Piece } from './pieces';
 import { boardPrintCanvas, holderPrintCanvas, labelCanvas } from './print';
 import type { BoardScene } from './scene';
+import { farthestFirst } from './space';
 
 /** The most device pixels drawn for one CSS pixel. */
 const MAX_PIXEL_RATIO = 2;
@@ -111,6 +112,7 @@ interface Lens {
 	index: number;
 	piece: Piece;
 	shown: Piece;
+	mesh: Mesh;
 	material: MeshStandardMaterial;
 	/** The light in it, drawn over it while it is lit. */
 	light: Mesh;
@@ -149,9 +151,10 @@ function geometryOf(merged: Merged, painted = false): BufferGeometry {
  * What is drawn when. First what is solid, nearest first: a print hides the
  * plastic just under it and the board hides the table, and what is hidden by
  * then costs nothing to shade. Then flat things on a face one after another,
- * then what is clear.
+ * then what is clear: the glows, and over them each lens and the light in it,
+ * by `orderLenses`. A glow drawn after its own lens cuts it where the two meet.
  */
-const ORDER = { print: -2, solid: -1, table: 0, patch: 1, label: 2, hole: 3, lens: 4, glow: 5, light: 6 };
+const ORDER = { print: -2, solid: -1, table: 0, patch: 1, label: 2, hole: 3, glow: 4, lens: 5 };
 
 export class Stage {
 	readonly renderer: WebGLRenderer;
@@ -504,9 +507,26 @@ export class Stage {
 		});
 	}
 
+	/**
+	 * The far lenses first, each with its light. A lens takes what is behind it
+	 * from the frame and hides what is drawn after, so another LED has to be
+	 * there by then. three.js cannot tell which is far: their meshes all stand
+	 * at the scene's origin.
+	 */
+	private orderLenses(): void {
+		const { elements } = this.camera.matrix;
+		const dies = this.lenses.map(({ look: { die } }) => [die.x, die.y, die.z] as const);
+		farthestFirst(dies, [elements[12], elements[13], elements[14]]).forEach((at, i) => {
+			const { mesh, light } = this.lenses[at];
+			mesh.renderOrder = ORDER.lens + i / dies.length;
+			light.renderOrder = ORDER.lens + (i + 0.5) / dies.length;
+		});
+	}
+
 	/** Draw a frame now. */
 	render(): void {
 		if (this.disposed) return;
+		this.orderLenses();
 		this.spent = null;
 		this.renderer.render(this.scene, this.camera);
 		const { render, memory } = this.renderer.info;
@@ -604,11 +624,10 @@ export class Stage {
 		const radius = dome?.shape === 'sphere' ? dome.geometry.radius : piece.shape === 'box' ? piece.geometry.size[0] / 2 : 1;
 		look.die.set(x, dome ? y - 0.4 * radius : y, z);
 		look.reach.value = radius;
-		this.add(geometry, material).renderOrder = ORDER.lens;
+		const mesh = this.add(geometry, material);
 		const light = this.add(geometry, shine);
-		light.renderOrder = ORDER.light;
 		light.visible = false;
-		this.lenses.push({ item, index, piece, shown: piece, material, light, look });
+		this.lenses.push({ item, index, piece, shown: piece, mesh, material, light, look });
 	}
 
 	/** Every soft patch of shadow, in one mesh: each vertex says where it is in its own patch. */
