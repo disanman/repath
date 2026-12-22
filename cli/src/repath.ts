@@ -9,6 +9,7 @@ import { Description, readAs } from './core/language';
 import { simulateAc, simulateTransient, type AcAnswer, type TransientAnswer } from './core/simulate';
 import { loadEngine } from './host/engine';
 import { draw } from './host/picture';
+import { isCompiler, serveCompiler } from './host/compiler';
 import { isRun, serveRun } from './host/runner';
 import { serve } from './mcp/server';
 
@@ -133,14 +134,19 @@ function table(answer: TransientAnswer | AcAnswer): string {
 	for (const [name, reading] of Object.entries(answer.signals)) line(name, reading);
 	if (answer.analysis === 'transient') {
 		for (const [name, led] of Object.entries(answer.leds ?? {})) line(name, led);
+		for (const [name, { serial, ...said }] of Object.entries(answer.chips ?? {})) {
+			line(name, said);
+			if (serial) lines.push(serial);
+		}
 		for (const burned of answer.burned_out ?? []) line(`${burned.part} burned out`, { ...burned, part: undefined });
 		if (answer.partial) lines.push(`Stopped at ${answer.simulated_s} s of ${answer.partial.wanted_s} s. ${answer.partial.reason}`);
 	}
 	return lines.join('\n');
 }
 
-// A run is a thread of this same file. See host/runner.ts.
+// A run, and the compiler, are threads of this same file. See host/runner.ts and host/compiler.ts.
 if (isRun()) await serveRun();
+else if (isCompiler()) serveCompiler();
 else {
 	try {
 		process.exitCode = await main(process.argv.slice(2));

@@ -26,10 +26,12 @@ interface Job {
 	seconds: number;
 }
 
-type Reply = { answer: Answer } | { faults: Fault[] } | { error: string };
+type Reply = { started: true } | { answer: Answer } | { faults: Fault[] } | { error: string };
 
 /** After its time is up, how long a run has to notice and measure what it has. */
 const GRACE = 5000;
+/** How long the thread itself may take to start, on a machine with a lot else to do. */
+const STARTING = 60_000;
 /** Runs at once. Each has an engine and its samples in memory. */
 const AT_ONCE = 2;
 
@@ -57,17 +59,21 @@ async function start(job: Job, signal?: AbortSignal): Promise<Answer> {
 	let abort: (() => void) | undefined;
 	try {
 		const reply = await new Promise<Reply>((resolve, reject) => {
-			worker.once('message', resolve);
+			const message = `The run did not finish in ${job.seconds} s. Simulate less time, or allow more with timeout_s.`;
+			const allow = (milliseconds: number) => {
+				clearTimeout(timer);
+				timer = setTimeout(() => resolve({ faults: [{ code: 'timed_out', message }] }), milliseconds);
+			};
+			allow(STARTING);
+			worker.on('message', (said: Reply) => ('started' in said ? allow(job.seconds * 1000 + GRACE) : resolve(said)));
 			worker.once('error', reject);
 			worker.once('exit', () => reject(new Error('The run ended without an answer.')));
-			const message = `The run did not finish in ${job.seconds} s. Simulate less time, or allow more with timeout_s.`;
-			timer = setTimeout(() => resolve({ faults: [{ code: 'timed_out', message }] }), job.seconds * 1000 + GRACE);
 			abort = () => reject(signal!.reason);
 			signal?.addEventListener('abort', abort, { once: true });
 		});
 		if ('answer' in reply) return reply.answer;
 		if ('faults' in reply) throw new Refusal(reply.faults);
-		throw new Error(reply.error);
+		throw new Error('error' in reply ? reply.error : 'The run ended without an answer.');
 	} catch (cause) {
 		if ((cause as { code?: string } | null)?.code === 'ERR_WORKER_OUT_OF_MEMORY') {
 			return refuse({ code: 'out_of_memory', message: 'The run needs too much memory. Simulate less time.' });
@@ -90,7 +96,8 @@ export async function serveRun(): Promise<void> {
 	try {
 		loadEngine();
 		const circuit = readCircuit(text);
-		// From here, so that starting the thread on a busy machine is not charged to the run.
+		// From here, so that starting the thread is not charged to the run.
+		parentPort!.postMessage({ started: true } satisfies Reply);
 		const end = performance.now() + seconds * 1000;
 		const stop = () => (performance.now() > end ? `It took more than ${seconds} s to run.` : null);
 		reply = { answer: ac ? await simulateAc(circuit, question) : simulateTransient(circuit, question, stop) };
