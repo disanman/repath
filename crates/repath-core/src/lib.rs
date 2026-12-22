@@ -42,6 +42,7 @@ pub mod netlist;
 pub mod servo;
 pub mod solver;
 pub mod spi;
+pub mod ultrasonic;
 
 /// Everything you need to build and run a circuit.
 pub mod prelude {

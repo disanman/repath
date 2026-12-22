@@ -26,6 +26,7 @@ use crate::elements::{
 use crate::i2c::{self, LcdModule, Target};
 use crate::servo::Servo;
 use crate::spi::Max7219;
+use crate::ultrasonic::Ultrasonic;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NetlistError {
@@ -583,6 +584,19 @@ pub enum Device {
         #[serde(default)]
         signal: Option<String>,
     },
+    /// An HC-SR04 distance sensor. See `ultrasonic::Ultrasonic`.
+    ///
+    /// The logic only: what it draws from its supply is among the components,
+    /// and one with no supply is left out.
+    Ultrasonic {
+        name: String,
+        trigger: String,
+        echo: String,
+        /// The node with 1 V on it for each metre to what is in front.
+        distance: String,
+        /// A net of its own, for the device to wake itself with.
+        wake: String,
+    },
 }
 
 /// Whether `net` is one of the nets a microcontroller's `pin` reaches.
@@ -608,7 +622,8 @@ impl Device {
             | Device::I2cLcd { name, .. }
             | Device::Max7219 { name, .. }
             | Device::Buzzer { name, .. }
-            | Device::Servo { name, .. } => name,
+            | Device::Servo { name, .. }
+            | Device::Ultrasonic { name, .. } => name,
         }
     }
 }
@@ -1214,6 +1229,11 @@ impl Netlist {
                 // Unwired, its signal is a net of its own that nothing drives.
                 let net = c.net(signal.as_deref().unwrap_or(&format!("{name}__signal")));
                 c.add_device(Box::new(Servo::new(name, net)));
+            }
+            Device::Ultrasonic { name, trigger, echo, distance, wake } => {
+                let distance = self.node(c, distance);
+                let (trigger, echo, wake) = (c.net(trigger), c.net(echo), c.net(wake));
+                c.add_device(Box::new(Ultrasonic::new(name, trigger, echo, wake, distance)));
             }
         }
         Ok(())

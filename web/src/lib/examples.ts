@@ -13,6 +13,7 @@ import {
 	BLINK_SKETCH,
 	BUTTON_SKETCH,
 	COUNT_SKETCH,
+	DISTANCE_SKETCH,
 	KNOB_SKETCH,
 	MATRIX_SKETCH,
 	MELODY_SKETCH,
@@ -112,6 +113,15 @@ const UNDER_GND: Point[] = [
 const UNDER_5V: Point[] = [
 	{ x: -360, y: 420 },
 	{ x: 200, y: 420 }
+];
+/** Pins 9 and 10 to a distance sensor, which is over the board. */
+const OVER_TO_TRIG: Point[] = [
+	{ x: -360, y: -70 },
+	{ x: 120, y: -70 }
+];
+const OVER_TO_ECHO: Point[] = [
+	{ x: -380, y: -50 },
+	{ x: 140, y: -50 }
 ];
 /** Pin 9 to the signal socket of a servo, which is over the board. */
 const OVER_D9_TO_SERVO: Point[] = [
@@ -546,6 +556,103 @@ const POT_PROGRAM: ReadonlyArray<readonly [words: readonly number[], source: str
 	[[0xcffc], 'rjmp send'],
 	[[0x9300, 0x00c6], 'sts  UDR0, r16'],
 	[[0x9508], 'ret']
+];
+
+/**
+ * What the distance example runs, assembled by hand like the others and checked
+ * against the GNU assembler (`tests/fixtures/example/uno-distance.S`): 10 µs on
+ * TRIG, ECHO timed by Timer1, and the centimetres on serial.
+ */
+const DISTANCE_PROGRAM: ReadonlyArray<readonly [words: readonly number[], source: string]> = [
+	[[0xe008], 'start: ldi r16, 0x08  ; the stack at RAMEND, 0x08FF'],
+	[[0xbf0e], 'out  SPH, r16'],
+	[[0xef0f], 'ldi  r16, 0xFF'],
+	[[0xbf0d], 'out  SPL, r16'],
+	[[0x9a21], 'sbi  DDRB, 1          ; TRIG an output'],
+	[[0xe002], 'ldi  r16, 0x02        ; 16 MHz / 8'],
+	[[0x9300, 0x0081], 'sts  TCCR1B, r16'],
+	[[0xe607], 'ldi  r16, 103         ; 9600 baud at 16 MHz'],
+	[[0x9300, 0x00c4], 'sts  UBRR0L, r16'],
+	[[0xe008], 'ldi  r16, 0x08        ; transmitter on'],
+	[[0x9300, 0x00c1], 'sts  UCSR0B, r16'],
+	[[0x9a29], 'loop: sbi PORTB, 1    ; TRIG high'],
+	[[0xe306], 'ldi  r16, 54          ; 162 cycles, 10 µs'],
+	[[0x950a], 'hold: dec r16'],
+	[[0xf7f1], 'brne hold'],
+	[[0x9829], 'cbi  PORTB, 1         ; and low: the burst goes out'],
+	[[0xd031], 'rcall zero'],
+	[[0x99b0], 'rise: sbic TIFR1, 0   ; TOV1, too long'],
+	[[0xc01c], 'rjmp none'],
+	[[0x9b1a], 'sbis PINB, 2          ; until ECHO is high'],
+	[[0xcffc], 'rjmp rise'],
+	[[0xd02c], 'rcall zero'],
+	[[0x99b0], 'fall: sbic TIFR1, 0'],
+	[[0xc017], 'rjmp none'],
+	[[0x991a], 'sbic PINB, 2          ; until ECHO is low'],
+	[[0xcffc], 'rjmp fall'],
+	[[0x91a0, 0x0084], 'lds  r26, TCNT1L      ; TCNT1L first, then TCNT1H'],
+	[[0x91b0, 0x0085], 'lds  r27, TCNT1H'],
+	[[0x2788], 'clr  r24              ; r25:r24 = r27:r26 / 116'],
+	[[0x2799], 'clr  r25'],
+	[[0x57a4], 'divide: subi r26, 116'],
+	[[0x40b0], 'sbci r27, 0'],
+	[[0xf010], 'brcs divided'],
+	[[0x9601], 'adiw r24, 1'],
+	[[0xcffb], 'rjmp divide'],
+	[[0x2744], 'divided: clr r20      ; no digit sent yet'],
+	[[0xe664], 'ldi  r22, 100'],
+	[[0xe070], 'ldi  r23, 0'],
+	[[0xd020], 'rcall digit'],
+	[[0xe06a], 'ldi  r22, 10'],
+	[[0xd01e], 'rcall digit'],
+	[[0xe300], 'ldi  r16, 0x30        ; the units, even a 0'],
+	[[0x0f08], 'add  r16, r24'],
+	[[0xd029], 'rcall send'],
+	[[0xc007], 'rjmp line'],
+	[[0xece2], 'none: ldi r30, lo8(text)'],
+	[[0xe0f0], 'ldi  r31, hi8(text)'],
+	[[0x9105], 'letter: lpm r16, Z+'],
+	[[0x2300], 'tst  r16'],
+	[[0xf011], 'breq line'],
+	[[0xd022], 'rcall send'],
+	[[0xcffb], 'rjmp letter'],
+	[[0xe00d], 'line: ldi r16, 0x0D   ; CR'],
+	[[0xd01f], 'rcall send'],
+	[[0xe00a], 'ldi  r16, 0x0A        ; LF'],
+	[[0xd01d], 'rcall send'],
+	[[0xe028], 'ldi  r18, 8'],
+	[[0xe5a0], 'pause: ldi r26, 0x50  ; 50000'],
+	[[0xecb3], 'ldi  r27, 0xC3'],
+	[[0x9711], 'tick: sbiw r26, 1'],
+	[[0xf7f1], 'brne tick'],
+	[[0x952a], 'dec  r18'],
+	[[0xf7d1], 'brne pause'],
+	[[0xcfc9], 'rjmp loop'],
+	[[0x2700], 'zero: clr r16         ; Timer1 from 0, its overflow flag clear'],
+	[[0x9300, 0x0085], 'sts  TCNT1H, r16      ; TCNT1H first, then TCNT1L'],
+	[[0x9300, 0x0084], 'sts  TCNT1L, r16'],
+	[[0x9ab0], 'sbi  TIFR1, 0'],
+	[[0x9508], 'ret'],
+	[[0xe300], 'digit: ldi r16, 0x30  ; r25:r24 less r23:r22 as often as it goes'],
+	[[0x1786], 'count: cp r24, r22'],
+	[[0x0797], 'cpc  r25, r23'],
+	[[0xf020], 'brlo show'],
+	[[0x1b86], 'sub  r24, r22'],
+	[[0x0b97], 'sbc  r25, r23'],
+	[[0x9503], 'inc  r16'],
+	[[0xcff9], 'rjmp count'],
+	[[0x3300], 'show: cpi r16, 0x30   ; a leading zero is not sent'],
+	[[0xf419], 'brne put'],
+	[[0x2344], 'tst  r20'],
+	[[0xf409], 'brne put'],
+	[[0x9508], 'ret'],
+	[[0xe041], 'put: ldi r20, 1'],
+	[[0x9110, 0x00c0], 'send: lds r17, UCSR0A'],
+	[[0xff15], 'sbrs r17, 5           ; until UDRE0: room to send'],
+	[[0xcffc], 'rjmp send'],
+	[[0x9300, 0x00c6], 'sts  UDR0, r16'],
+	[[0x9508], 'ret'],
+	[[0x6f6e, 0x6520, 0x6863, 0x006f], 'text: .asciz "no echo"']
 ];
 
 /**
@@ -2814,6 +2921,39 @@ export const EXAMPLES: Example[] = [
 					['U1.D9', 'SV1.SIG', 'orange', OVER_D9_TO_SERVO]
 				]
 			)
+	},
+	{
+		id: 'breadboard-uno-distance',
+		name: 'Uno distance sensor on a breadboard',
+		description:
+			'An HC-SR04 with TRIG on 9 and ECHO on 10. The sketch sends a 10 µs pulse, times ECHO, and prints the distance in cm on serial about eight times a second. Turn the distance while it runs. Beyond 400 cm there is no echo.',
+		stopTime: 2,
+		build: () =>
+			build(
+				[
+					{
+						kind: 'ic:ArduinoUno',
+						name: 'U1',
+						x: 0,
+						y: 0,
+						params: { firmware: intelHex(DISTANCE_PROGRAM.flatMap(([words]) => words)), sketch: DISTANCE_SKETCH }
+					},
+					{ kind: 'ultrasonic', name: 'U2', x: 0, y: 0 }
+				],
+				[]
+			),
+		breadboard: (schematic) =>
+			plugged(schematic, {}, [
+				['U1.5V', 'bottom+8', 'red', UNDER_5V],
+				['U1.GND', 'bottom-6', 'black', UNDER_GND],
+				// The rails along the top get theirs from the ones along the bottom.
+				['bottom+1', 'top+1', 'red'],
+				['bottom-2', 'top-2', 'black'],
+				['U2.VCC', 'top+4', 'red'],
+				['U2.GND', 'top-6', 'black'],
+				['U1.D9', 'U2.TRIG', 'orange', OVER_TO_TRIG],
+				['U1.D10', 'U2.ECHO', 'green', OVER_TO_ECHO]
+			])
 	},
 	{
 		id: 'breadboard-uno-thermometer',
