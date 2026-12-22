@@ -287,7 +287,11 @@ function drawMotor(painter: Painter, view: DynamicView, instance: Instance): voi
 	const sensed = view.frame.segmentCurrent.get(`${instance.id}:speed`);
 	if (sensed === undefined) return;
 	const standing = instance.rotation === 90 || instance.rotation === 270;
-	const at = standing ? { x: instance.x + MOTOR_RADIUS + 4, y: instance.y + 26 } : { x: instance.x, y: instance.y + MOTOR_RADIUS + 24 };
+	// Its current is written there too when the values are shown.
+	const down = view.showValues ? LINE : 0;
+	const at = standing
+		? { x: instance.x + MOTOR_RADIUS + 4, y: instance.y + 26 + down }
+		: { x: instance.x, y: instance.y + MOTOR_RADIUS + 24 + down };
 	writeSpeed(painter, sensed, at, standing ? 'left' : 'center', view.ink);
 }
 

@@ -34,7 +34,7 @@ import {
 import { DEFAULT_FAMILY, logicFamily, type LogicFamily } from './logic';
 import { BARS, DIGITS, SEGMENTS } from './led';
 import { CURRENT_FLOOR } from './animate';
-import { MOTOR_KIND } from './motor';
+import { MOTOR_KIND, isSpeed } from './motor';
 import type { Connectivity } from './nets';
 import type { NetNames } from './netlist';
 import type { PortInjection } from '../spice';
@@ -543,7 +543,8 @@ export function rescale(context: FlowContext, run: TransientRun, from: number, t
 	const take = (from: number, to: number) => {
 		for (let i = 0; i < run.nodeCount; i++) {
 			const samples = run.signalsByIndex[i];
-			if (!samples) continue;
+			// A motor's speed is hundreds of volts to the engine, and would fade every colour.
+			if (!samples || isSpeed(run.unknownNames[i])) continue;
 			for (let k = from; k <= to; k++) {
 				const v = samples[k];
 				if (v < low) low = v;

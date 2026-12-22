@@ -33,7 +33,7 @@
  * a bug in this file, and is not shown.
  */
 
-import { chipOf, defaultParams, definitionFor, LABEL_TAG, pinPosition, rotatePoint } from '../schematic/model';
+import { chipOf, defaultParams, definitionFor, LABEL_TAG, pinPosition, rotatePoint, transformPoint } from '../schematic/model';
 import type { Instance, PinDef, Point, Rotation, Schematic, Wire } from '../schematic/model';
 import { buildConnectivity, pinKey, type Connectivity } from '../schematic/nets';
 import { instanceBounds } from '../schematic/scene';
@@ -511,7 +511,7 @@ export function arrangeSchematic(
 	};
 	/** The way a placed part's pin points, out from the part. */
 	const facing = (part: Instance, pin: PinDef): Direction => {
-		const p = rotatePoint(pin.x, pin.y, part.rotation);
+		const p = transformPoint(pin.x, pin.y, part.rotation, part.mirrored);
 		if (Math.abs(p.x) >= Math.abs(p.y)) return p.x < 0 ? 'left' : 'right';
 		return p.y < 0 ? 'up' : 'down';
 	};
@@ -554,7 +554,7 @@ export function arrangeSchematic(
 		for (const edge of ['down', 'up'] as const) {
 			const legs = pinsOf(copy)
 				.filter((pin) => facing(copy, pin) === edge)
-				.sort((a, b) => a.x - b.x);
+				.sort((a, b) => pinPosition(copy, a).x - pinPosition(copy, b).x);
 			// One leg above has room for its label where it is.
 			if (edge === 'up' && legs.length < 2) {
 				for (const pin of legs) attach(pinPosition(copy, pin), 'up', netOf(copy, pin));
@@ -569,7 +569,7 @@ export function arrangeSchematic(
 				const at = pinPosition(copy, pin);
 				const run = 20 * (1 + (side === 'left' ? i : legs.length - 1 - i));
 				const turn = { x: at.x, y: at.y + (edge === 'down' ? run : -run) };
-				const end = { x: copy.x + outermost.x + (side === 'left' ? -20 : 20), y: turn.y };
+				const end = { x: pinPosition(copy, outermost).x + (side === 'left' ? -20 : 20), y: turn.y };
 				wire([at, turn, end]);
 				attach(end, side, net);
 			}

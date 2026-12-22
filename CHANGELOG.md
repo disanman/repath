@@ -23,8 +23,8 @@ motor on a breadboard* and *Uno relay on a breadboard*, in the examples, drive
 each through a transistor. Take out the relay's diode to see the spike of its
 coil. A relay's NO or NC left open no longer gives a warning.
 
-**A transistor that switches a coil runs over a long window.** Past about a second
-on screen it stopped with "the time step became too small".
+**A transistor that switches a relay or a motor runs over a long window.** With a
+second or more on screen it stopped with "the time step became too small".
 ([#175](https://github.com/repath-sim/repath/pull/175))
 
 ---

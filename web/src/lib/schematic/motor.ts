@@ -27,6 +27,9 @@ const SPEED_SENSE = 1e9;
 
 const RPM = 60 / (2 * Math.PI);
 
+/** Whether an unknown of a run is a motor's speed, which is no voltage of the circuit's. */
+export const isSpeed = (unknown: string) => unknown.endsWith('__speed)');
+
 /** The speed in r/min, from the current of the sensing resistor. */
 export const motorSpeed = (sensed: number) => sensed * SPEED_SENSE * SPEED_PER_VOLT * RPM;
 
