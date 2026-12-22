@@ -453,6 +453,9 @@ export function railWarningsBeyond(inside: readonly string[], whole: readonly st
 	});
 }
 
+/** What is said of a drawing with nothing at 0 V. Named, so that a face with no symbols can say it another way. */
+export const NO_GROUND = 'No ground. Add a ground symbol as the 0 V reference.';
+
 /**
  * `ties` are conductors the drawing does not show, joined to the ones the
  * blocks' unfolding adds: a lowered breadboard's strips, jumpers and legs.
@@ -537,7 +540,7 @@ function compileFresh(
 	if (schematic.instances.length === 0) {
 		errors.push('The circuit is empty. Add a part or open an example.');
 	} else if (!grounded && connectivity.nets.some((n) => n.hasAnalog)) {
-		errors.push('No ground. Add a ground symbol as the 0 V reference.');
+		errors.push(NO_GROUND);
 	}
 
 	// The points the drawing's own wires pass through, for telling a box's pin

@@ -1304,15 +1304,21 @@ function labelSymbol(across: boolean): SymbolGeometry {
 }
 
 /** SVG `d` for a shape, so the palette can render one element per shape. */
-export function shapeToPathData(shape: Shape, rotation: Rotation = 0): string {
+export function shapeToPathData(shape: Shape, rotation: Rotation = 0, mirrored = false): string {
 	switch (shape.kind) {
 		case 'path':
 			return shape.d;
 		case 'sign': {
 			// The bar that has to come out horizontal on the page, in the part's
-			// own frame: the part's turn undone.
-			const along = rotatePoint(shape.r, 0, ((360 - rotation) % 360) as Rotation);
-			const across = rotatePoint(0, shape.r, ((360 - rotation) % 360) as Rotation);
+			// own frame: the part's placement undone. The placement is the flip and
+			// then the turn, so undoing it is the turn back and then the flip again.
+			const back = ((360 - rotation) % 360) as Rotation;
+			const inFrame = (x: number, y: number) => {
+				const turned = rotatePoint(x, y, back);
+				return mirrored ? { x: -turned.x, y: turned.y } : turned;
+			};
+			const along = inFrame(shape.r, 0);
+			const across = inFrame(0, shape.r);
 			const bar = (u: { x: number; y: number }) =>
 				`M${fix(shape.x - u.x)} ${fix(shape.y - u.y)} L${fix(shape.x + u.x)} ${fix(shape.y + u.y)}`;
 			return shape.plus ? `${bar(along)} ${bar(across)}` : bar(along);

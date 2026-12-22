@@ -163,6 +163,24 @@ export function buildCommands(app: App, context: CommandContext): Command[] {
 			run: () => app.rotateSelection()
 		},
 		{
+			id: 'flip-horizontal',
+			label: 'Flip selection left to right',
+			group: 'Edit',
+			shortcut: 'H',
+			keywords: ['mirror', 'flip', 'reflect', 'orientation'],
+			available: hasSelection,
+			run: () => app.flipSelection('h')
+		},
+		{
+			id: 'flip-vertical',
+			label: 'Flip selection top to bottom',
+			group: 'Edit',
+			shortcut: 'Shift+H',
+			keywords: ['mirror', 'flip', 'reflect', 'orientation'],
+			available: hasSelection,
+			run: () => app.flipSelection('v')
+		},
+		{
 			id: 'duplicate',
 			label: 'Duplicate selection',
 			group: 'Edit',
