@@ -7,6 +7,8 @@
 	 * picking, snapping and tool behaviour lives in `$lib/canvas` and
 	 * `$lib/schematic`, where it can be tested without a browser.
 	 */
+	import { later, t } from '$lib/i18n';
+	import Message from '$lib/i18n/Message.svelte';
 	import { untrack } from 'svelte';
 	import { CanvasEditor, type Painter, type ViewportState } from '$lib/canvas';
 	import { followDepth } from '$lib/canvas/levels';
@@ -349,7 +351,10 @@
 			const parsed = parseQuantity(raw, value.unit);
 			refusal =
 				parsed === null
-					? `"${raw.trim()}" is not a value in ${value.unit}. Examples: 330, 4k7, 4.7 k${value.unit}.`
+					? later('"{text}" is not a value in {unit}. Examples: 330, 4k7, 4.7 k{unit}.', {
+							text: raw.trim(),
+							unit: value.unit
+						})
 					: app.setParam(box.id, value.key, parsed);
 		}
 		if (refusal) app.notice = refusal;
@@ -930,7 +935,7 @@
 />
 
 <div class="stage">
-	<div class="host" bind:this={host} role="application" aria-label="Schematic editor"></div>
+	<div class="host" bind:this={host} role="application" aria-label={t('Schematic editor')}></div>
 	<!--
 		Inside a block, the canvas is the block and not the drawing, and that has
 		to be said out loud: an edit here reaches every copy. The way back is here
@@ -939,14 +944,16 @@
 	{#if app.inside}
 		<div class="inside">
 			<span>
-				Inside <strong>{app.inside.name}</strong>. Edits change every copy. Wire a pin to a
-				<em>Port</em> to add a pin to the box.
+				<Message text={'Inside {block}. Edits change every copy. Wire a pin to a {port} to add a pin to the box.'}>
+					{#snippet block()}<strong>{app.inside?.name}</strong>{/snippet}
+					{#snippet port()}<em>{t('Port')}</em>{/snippet}
+				</Message>
 			</span>
-			<Pressable onclick={() => app.leaveBlock()}>Leave block</Pressable>
+			<Pressable onclick={() => app.leaveBlock()}>{t('Leave block')}</Pressable>
 		</div>
 	{/if}
 	{#if app.locked && !app.playerOnly}
-		<p class="run-note" role="status" data-nudged={nudged ? '' : undefined}>Running. Stop to edit.</p>
+		<p class="run-note" role="status" data-nudged={nudged ? '' : undefined}>{t('Running. Stop to edit.')}</p>
 	{/if}
 	{#if labelBox}
 		<TextInput
@@ -954,7 +961,7 @@
 			style="left: {labelBox.x - 4}px; top: {labelBox.y - 3}px; font-size: {Math.max(labelBox.size, 11)}px"
 			value={labelBox.text}
 			size={Math.max(4, labelBox.text.length + 2)}
-			aria-label={labelBox.slot === 'name' ? 'Part name' : 'Part value'}
+			aria-label={labelBox.slot === 'name' ? t('Part name') : t('Part value')}
 			spellcheck="false"
 			autofocus
 			onfocus={(e) => e.currentTarget.select()}
@@ -975,7 +982,7 @@
 			style="left: {renameBox.x}px; top: {renameBox.y}px; font-size: {renameBox.size}px"
 			value={renameBox.name}
 			size={Math.max(4, renameBox.name.length + 1)}
-			aria-label="Group name"
+			aria-label={t('Group name')}
 			autofocus
 			onfocus={(e) => e.currentTarget.select()}
 			onblur={(e) => finishRename(e.currentTarget.value)}

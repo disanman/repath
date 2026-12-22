@@ -10,6 +10,7 @@
  * runs, and runs wrong, as it would on the bench.
  */
 
+import { later, listed, sentences } from '../i18n';
 import { chipOf, definitionFor, type Instance, type Schematic } from '../schematic/model';
 import { shortedWarning } from '../schematic/netlist';
 import { pinKey, type Connectivity } from '../schematic/nets';
@@ -144,7 +145,7 @@ function plug(schematic: Schematic, breadboard: Breadboard): Plugged {
 
 /** How a hole or socket is printed: `c12`, `U1 13`. */
 function holeName(plugged: Plugged, end: LegEnd): string {
-	if (!('on' in end)) return 'the air';
+	if (!('on' in end)) return later('the air');
 	const holder = plugged.boards.has(end.on) ? undefined : plugged.instances.get(end.on);
 	return holder ? `${holder.name} ${socketPrint(holder, end.hole)}` : end.hole;
 }
@@ -155,31 +156,37 @@ function stripName(plugged: Plugged, node: string): string {
 	const holder = node.slice(0, cut);
 	const name = node.slice(cut + 1);
 	const instance = plugged.boards.has(holder) ? undefined : plugged.instances.get(holder);
-	return instance ? `${instance.name} ${socketPrint(instance, name)}` : name;
+	if (instance) return `${instance.name} ${socketPrint(instance, name)}`;
+	const [side, sign] = name.split(' ');
+	if (side === 'top') return later('top {sign}', { sign });
+	return side === 'bottom' ? later('bottom {sign}', { sign }) : name;
+}
+
+/** A rail as a sentence names it, `the top + rail`, or null for a strip that is not one. */
+function railCalled(rail: string): string | null {
+	const [side, sign] = rail.split(' ');
+	if (side === 'top') return later('the top {sign} rail', { sign });
+	return side === 'bottom' ? later('the bottom {sign} rail', { sign }) : null;
 }
 
 /** A strip as a sentence names it: `strip 12 a-e`, `the top + rail`, `socket U1 13`. */
 function inStrip(plugged: Plugged, node: string): string {
 	const name = stripName(plugged, node);
-	if (isSocket(plugged, node)) return `socket ${name}`;
-	return /^(top|bottom) /.test(name) ? `the ${name} rail` : `strip ${name}`;
+	if (isSocket(plugged, node)) return later('socket {name}', { name });
+	return railCalled(node.slice(node.indexOf(':') + 1)) ?? later('strip {name}', { name });
 }
 
 /** A leg as a sentence names it: `D1's cathode`, `BT1's minus lead`, `R1's leg a`. */
 function legName(part: Instance, leg: string): string {
-	if (part.kind === 'led') return `${part.name}'s ${leg}`;
-	if (part.kind === 'battery') return `${part.name}'s ${leg} lead`;
-	if (part.kind === 'potentiometer' && leg === 'wiper') return `${part.name}'s wiper`;
-	return `${part.name}'s leg ${leg}`;
-}
-
-/** What a part's legs are called together: a battery has leads. */
-const legsWord = (part: Instance) => (part.kind === 'battery' ? 'leads' : 'legs');
-
-/** `a`, `a and b`, `a, b and c`. */
-function listed(items: readonly string[]): string {
-	if (items.length <= 1) return items.join('');
-	return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+	const name = part.name;
+	if (part.kind === 'led') {
+		return leg === 'anode' ? later("{name}'s anode", { name }) : later("{name}'s cathode", { name });
+	}
+	if (part.kind === 'battery') {
+		return leg === 'plus' ? later("{name}'s plus lead", { name }) : later("{name}'s minus lead", { name });
+	}
+	if (part.kind === 'potentiometer' && leg === 'wiper') return later("{name}'s wiper", { name });
+	return later("{name}'s leg {leg}", { name, leg });
 }
 
 /** A link as a sentence names it, read from `from`: `the jumper from c12 to c20`. */
@@ -187,13 +194,48 @@ function linkName(plugged: Plugged, link: Link, from: string): string {
 	switch (link.kind) {
 		case 'jumper': {
 			const [near, far] = nodeOf(plugged, link.jumper.from) === from ? ['from', 'to'] as const : ['to', 'from'] as const;
-			return `the jumper from ${holeName(plugged, link.jumper[near])} to ${holeName(plugged, link.jumper[far])}`;
+			return later('the jumper from {start} to {end}', {
+				start: holeName(plugged, link.jumper[near]),
+				end: holeName(plugged, link.jumper[far])
+			});
 		}
 		case 'legs':
-			return `${link.part.name}'s legs ${link.names[0]} and ${link.names[1]}`;
+			return later("{part}'s legs {first} and {second}", {
+				part: link.part.name,
+				first: link.names[0],
+				second: link.names[1]
+			});
 		case 'pins':
-			return `${link.part.name}'s pins ${link.names[0]} and ${link.names[1]}`;
+			return later("{part}'s pins {first} and {second}", {
+				part: link.part.name,
+				first: link.names[0],
+				second: link.names[1]
+			});
 	}
+}
+
+/** A part shorted by something else: `links` is what joins the two strips, empty when nothing plugged in does. */
+function joinedBy(
+	part: Instance,
+	single: boolean,
+	values: { part: string; start: string; end: string; links: string }
+): string {
+	if (part.kind === 'pushbutton') {
+		if (!values.links) return later('{part} is always closed: its sides are in {start} and {end}, and these are joined.', values);
+		return single
+			? later('{part} is always closed: its sides are in {start} and {end}, and {links} joins them.', values)
+			: later('{part} is always closed: its sides are in {start} and {end}, and {links} join them.', values);
+	}
+	if (part.kind === 'battery') {
+		if (!values.links) return later('{part} is shorted: its leads are in {start} and {end}, and these are joined.', values);
+		return single
+			? later('{part} is shorted: its leads are in {start} and {end}, and {links} joins them.', values)
+			: later('{part} is shorted: its leads are in {start} and {end}, and {links} join them.', values);
+	}
+	if (!values.links) return later('{part} is shorted: its legs are in {start} and {end}, and these are joined.', values);
+	return single
+		? later('{part} is shorted: its legs are in {start} and {end}, and {links} joins them.', values)
+		: later('{part} is shorted: its legs are in {start} and {end}, and {links} join them.', values);
 }
 
 /**
@@ -330,10 +372,10 @@ export function findMistakes(schematic: Schematic, breadboard: Breadboard, board
 			const where = inStrip(plugged, shared);
 			const message =
 				part.kind === 'pushbutton'
-					? `${part.name} is always closed: a leg of each side is in ${where}. Turn it a quarter turn.`
+					? later('{part} is always closed: a leg of each side is in {where}. Turn it a quarter turn.', { part: part.name, where })
 					: part.kind === 'battery'
-						? `Both leads of ${part.name} are in ${where}. This shorts the battery.`
-						: `Both legs of ${part.name} are in ${where}, so no current goes through it.`;
+						? later('Both leads of {part} are in {where}. This shorts the battery.', { part: part.name, where })
+						: later('Both legs of {part} are in {where}, so no current goes through it.', { part: part.name, where });
 			mistakes.push({ id: `short:${part.id}`, message, strips: [shared], marks: [part.id], select: part.id, replaces });
 			continue;
 		}
@@ -342,30 +384,26 @@ export function findMistakes(schematic: Schematic, breadboard: Breadboard, board
 		const start = path?.[0]?.at ?? one.nodes[0];
 		const last = path?.[path.length - 1];
 		const end = last ? (last.link.a === last.at ? last.link.b : last.link.a) : two.nodes[0];
-		const sides = part.kind === 'pushbutton' ? 'sides' : legsWord(part);
-		const lead =
-			part.kind === 'pushbutton'
-				? `${part.name} is always closed: its ${sides} are in`
-				: `${part.name} is shorted: its ${sides} are in`;
-		const where = `${stripName(plugged, start)} and ${stripName(plugged, end)}`;
 		// One jumper joins them; two jumpers, or a part's two legs, join them.
 		const single = path?.length === 1 && path[0].link.kind === 'jumper';
-		const how = path?.length
-			? `, and ${listed(path.map((step) => linkName(plugged, step.link, step.at)))} ${single ? 'joins' : 'join'} them.`
-			: ', and these are joined.';
+		const message = joinedBy(part, single, {
+			part: part.name,
+			start: stripName(plugged, start),
+			end: stripName(plugged, end),
+			links: listed((path ?? []).map((step) => linkName(plugged, step.link, step.at)))
+		});
 		const marks = [part.id];
 		for (const step of path ?? []) {
 			const id = step.link.kind === 'jumper' ? step.link.jumper.id : step.link.part.id;
 			if (!marks.includes(id)) marks.push(id);
 		}
-		const message = `${lead} ${where}${how}`;
 		mistakes.push({ id: `short:${part.id}`, message, strips: [start, end], marks, select: part.id, replaces });
 	}
 
 	// Floating legs: one in the air, or a pin whose strips have nothing else in them.
 	for (const { part, pins, air } of placed) {
 		for (const leg of air) {
-			const message = `${legName(part, leg)} is not plugged in.`;
+			const message = later('{leg} is not plugged in.', { leg: legName(part, leg) });
 			mistakes.push({ id: `air:${part.id}:${leg}`, message, strips: [], marks: [part.id], select: part.id });
 		}
 		for (const [pin, { legs, nodes }] of pins) {
@@ -378,8 +416,21 @@ export function findMistakes(schematic: Schematic, breadboard: Breadboard, board
 			const strips = listed(nodes.map((node) => stripName(plugged, node)));
 			const message =
 				legs.length === 1
-					? `${legName(part, legs[0])} is in ${inStrip(plugged, nodes[0])} and nothing else is.`
-					: `${part.name}'s ${legsWord(part)} ${listed(legs)} are in ${strips}, and nothing else is.`;
+					? later('{leg} is in {strip} and nothing else is.', {
+							leg: legName(part, legs[0]),
+							strip: inStrip(plugged, nodes[0])
+						})
+					: part.kind === 'battery'
+						? later("{part}'s leads {legs} are in {strips}, and nothing else is.", {
+								part: part.name,
+								legs: listed(legs),
+								strips
+							})
+						: later("{part}'s legs {legs} are in {strips}, and nothing else is.", {
+								part: part.name,
+								legs: listed(legs),
+								strips
+							});
 			mistakes.push({ id: `alone:${part.id}:${pin}`, message, strips: nodes, marks: [part.id], select: part.id });
 		}
 	}
@@ -391,7 +442,7 @@ export function findMistakes(schematic: Schematic, breadboard: Breadboard, board
 			['to', 'from']
 		] as const;
 		if (!('on' in jumper.from) && !('on' in jumper.to)) {
-			const message = 'A jumper is not plugged in.';
+			const message = later('A jumper is not plugged in.');
 			mistakes.push({ id: `air:${jumper.id}`, message, strips: [], marks: [jumper.id], select: jumper.id });
 			continue;
 		}
@@ -401,7 +452,7 @@ export function findMistakes(schematic: Schematic, breadboard: Breadboard, board
 			if (!('on' in end)) {
 				mistakes.push({
 					id: `air:${jumper.id}:${near}`,
-					message: `One end of the jumper from ${other} is not plugged in.`,
+					message: later('One end of the jumper from {other} is not plugged in.', { other }),
 					strips: [],
 					marks: [jumper.id],
 					select: jumper.id
@@ -413,7 +464,10 @@ export function findMistakes(schematic: Schematic, breadboard: Breadboard, board
 			const beside = besideHole(plugged, end, node);
 			mistakes.push({
 				id: `alone:${jumper.id}:${near}`,
-				message: `The jumper from ${other} ends in ${end.hole}, where nothing else is.${beside ? ` ${beside}` : ''}`,
+				message: sentences([
+					later('The jumper from {other} ends in {hole}, where nothing else is.', { other, hole: end.hole }),
+					...(beside ? [beside] : [])
+				]),
 				strips: [node],
 				marks: [jumper.id],
 				select: jumper.id
@@ -445,7 +499,10 @@ export function findMistakes(schematic: Schematic, breadboard: Breadboard, board
 			if (!connectivity.nets[net]?.pins.some((ref) => ref.instance.id !== LOWERED_GROUND)) continue;
 			mistakes.push({
 				id: `rail:${node}`,
-				message: `The ${rail} rail is not connected to anything that powers it.`,
+				message: 
+					side === 'top'
+						? later('The top {sign} rail is not connected to anything that powers it.', { sign })
+						: later('The bottom {sign} rail is not connected to anything that powers it.', { sign }),
 				strips: [node],
 				marks: [],
 				select: null
@@ -463,7 +520,7 @@ export function findMistakes(schematic: Schematic, breadboard: Breadboard, board
 		if (connectivity.nets.some((net) => net.isGround && find(net.index) === target)) continue;
 		mistakes.push({
 			id: `ground:${part.id}`,
-			message: `${part.name} is not connected to 0 V.`,
+			message: later('{part} is not connected to 0 V.', { part: part.name }),
 			strips: pins.get('minus')?.nodes ?? [],
 			marks: [part.id],
 			select: part.id
@@ -501,7 +558,9 @@ function besideHole(plugged: Plugged, end: { on: string; hole: string }, node: s
 	}
 	if (!best) return null;
 	const { occupant } = best;
-	return occupant.kind === 'leg' ? `${occupant.part.name} is in ${occupant.hole}.` : `A jumper is in ${occupant.hole}.`;
+	return occupant.kind === 'leg' 
+		? later('{part} is in {hole}.', { part: occupant.part.name, hole: occupant.hole })
+		: later('A jumper is in {hole}.', { hole: occupant.hole });
 }
 
 /** A voltage as a mistake says it: to a tenth of a volt, `5 V`, `0 V`. */
@@ -536,10 +595,12 @@ export function reversedLeds(
 		const strips = [placement.legs.anode, placement.legs.cathode]
 			.map((end) => end && nodeOf(plugged, end))
 			.filter((node): node is string => !!node);
-		const where = `its long leg is at ${volts(low)} and its short leg at ${volts(high)}`;
 		mistakes.push({
 			id: `reversed:${part.id}`,
-			message: `${part.name} is the wrong way round: ${where}.`,
+			message: later(
+				'{part} is the wrong way round: its long leg is at {anode} and its short leg at {cathode}.',
+				{ part: part.name, anode: volts(low), cathode: volts(high) }
+			),
 			strips,
 			marks: [part.id],
 			select: part.id

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { t } from '$lib/i18n';
+	import { say, t } from '$lib/i18n';
 	import Message from '$lib/i18n/Message.svelte';
 	import { Pressable } from '$lib/ui';
 	import { CircleX, Cpu, Flame, Info, TriangleAlert } from '@lucide/svelte';
@@ -101,7 +101,7 @@
 				</li>
 			{/each}
 		</ul>
-		<p class="m-0 text-2xs text-muted">{failure.message}</p>
+		<p class="m-0 text-2xs text-muted">{say(failure.message)}</p>
 	</section>
 {/if}
 
@@ -164,10 +164,10 @@
 					{#if mistake.select}
 						<Pressable
 							class="cursor-pointer border-0 bg-transparent p-0 text-left text-strong hover:underline"
-							onclick={() => (app.selection = [mistake.select!])}>{mistake.message}</Pressable
+							onclick={() => (app.selection = [mistake.select!])}>{say(mistake.message)}</Pressable
 						>
 					{:else}
-						{mistake.message}
+						{say(mistake.message)}
 					{/if}
 				</li>
 			{/each}
@@ -186,7 +186,7 @@
 		</h3>
 		<ul class="m-0 flex list-none flex-col gap-1 p-0 text-2xs leading-snug text-strong">
 			{#each warnings.slice(0, SHOWN) as warning, i (i)}
-				<li>{warning}</li>
+				<li>{say(warning)}</li>
 			{/each}
 			{#if warnings.length > SHOWN}
 				<li class="text-muted">{t('+{count} more', { count: warnings.length - SHOWN })}</li>
