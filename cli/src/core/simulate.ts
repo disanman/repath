@@ -18,7 +18,7 @@ import { measure, measureBurst, measureLogic, valueAt } from '$lib/measure';
 import { locateFailure, partOf } from '$lib/schematic/culprits';
 import { withoutInitialConditions } from '$lib/schematic/netlist';
 import { formatWithUnit } from '$lib/units';
-import { netCalled, type Circuit } from './circuit';
+import { netCalled, probesOf, type Circuit } from './circuit';
 import { quoted } from './catalog';
 import { choices, refuse, Refusal, type Fault } from './faults';
 import { GROUND } from './wiring';
@@ -103,12 +103,9 @@ type Signal =
 function readSignals(circuit: Circuit, asked: string[] | undefined): Signal[] {
 	const { compiled, nets, opened } = circuit;
 	const faults: Fault[] = [];
-	const watched = opened.probes
-		.map((probe) => (probe.startsWith('pin:') ? compiled.connectivity.netOfPin.get(probe.slice(4)) : undefined))
-		.map((index) => nets.find((net) => index !== undefined && net.indices.includes(index))?.name)
-		.filter((name): name is string => name !== undefined);
+	const watched = probesOf(circuit).map(({ net }) => net);
 	const named = nets.filter((net) => net.named && net.name !== GROUND).map((net) => net.name);
-	const wanted = asked?.length ? asked : [...new Set(watched.length > 0 ? watched : named)].slice(0, 8);
+	const wanted = asked?.length ? asked : (watched.length > 0 ? watched : named).slice(0, 8);
 	if (wanted.length === 0) {
 		refuse({
 			code: 'nothing_to_measure',
@@ -385,6 +382,8 @@ function readLogic(
 	asked: number[]
 ): Reading {
 	const levelAt = (t: number): LogicState => {
+		// The edges of a burst are counted, not kept.
+		if (bursts.some((b) => t >= b.from && t < b.to)) return 'unknown';
 		let level: LogicState = 'unknown';
 		for (const event of list) {
 			if (event.time > t) break;
@@ -502,6 +501,8 @@ function difference(a: Phasor, b: Phasor): Phasor {
 		const im = a.magnitude[i] * Math.sin(a.phase[i] * turn) - b.magnitude[i] * Math.sin(b.phase[i] * turn);
 		magnitude[i] = Math.hypot(re, im);
 		phase[i] = Math.atan2(im, re) / turn;
+		// Continuous, as the engine's own is, or halfway between −179° and 179° reads 0°.
+		if (i > 0) phase[i] -= 360 * Math.round((phase[i] - phase[i - 1]) / 360);
 	}
 	return { magnitude, phase };
 }

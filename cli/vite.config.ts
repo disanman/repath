@@ -9,7 +9,15 @@ const ENGINE = path('../web/src/lib/wasm/repath_bg.wasm');
 
 export default defineConfig({
 	publicDir: false,
-	resolve: { alias: { $lib: path('../web/src/lib'), $cli: path('./src') } },
+	resolve: {
+		alias: {
+			$lib: path('../web/src/lib'),
+			$cli: path('./src'),
+			// For the suite, which is outside this folder and so finds no package by itself.
+			'@modelcontextprotocol/client/stdio': path('./node_modules/@modelcontextprotocol/client/dist/stdio.mjs'),
+			'@modelcontextprotocol/client': path('./node_modules/@modelcontextprotocol/client/dist/index.mjs')
+		}
+	},
 	// One file with everything in it, so that running it needs no install.
 	ssr: { noExternal: true },
 	build: {
