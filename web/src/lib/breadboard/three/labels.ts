@@ -50,6 +50,7 @@ export function capacitorCode(farads: number): string | null {
 		digits = Math.round(digits / 10);
 		zeros += 1;
 	}
-	if (zeros > 7 || Math.abs(digits * 10 ** zeros - picofarads) > 0.005 * picofarads) return null;
+	// The room is for the arithmetic only: 100.4 nF is not 104.
+	if (zeros > 7 || Math.abs(digits * 10 ** zeros - picofarads) > 1e-6 * picofarads) return null;
 	return zeros === 0 ? String(digits) : `${digits}${zeros}`;
 }

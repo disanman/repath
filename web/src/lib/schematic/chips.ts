@@ -483,54 +483,56 @@ function latch(tag: string, data: string, enable: string, q: string): ChipBlock[
 /**
  * The seven equations that turn four bits into a digit.
  *
- * Minimised over the ten codes that are digits, with the other six treated as
- * don't-cares — which is why a real 4511 blanks on 10 through 15 rather than
- * showing something: the equations were never asked about those.
- *
- * `bit` names the four data inputs from least significant, and every product is
- * spelled out rather than shared, because a shared term is a net the reader has
- * to hold in their head while checking the one they care about.
+ * Written as the codes that leave each bar dark, which is how the silicon has
+ * them: that settles the six codes that are not digits too, and gives the 6 with
+ * no top bar and the 9 with no bottom one that both parts show.
  */
 function bcd7seg(a: string, bIn: string, c: string, d: string): ChipBlock[] {
 	const an = 'seg_an';
 	const bn = 'seg_bn';
 	const cn = 'seg_cn';
+	const dn = 'seg_dn';
 	return [
 		{ kind: 'not', inputs: [a], output: an },
 		{ kind: 'not', inputs: [bIn], output: bn },
 		{ kind: 'not', inputs: [c], output: cn },
+		{ kind: 'not', inputs: [d], output: dn },
+		{ kind: 'and', inputs: [bIn, d], output: 'p_db' },
+		{ kind: 'and', inputs: [a, bIn, c], output: 'p_cba' },
 
-		// a = D + B + C·A + C'·A'
-		{ kind: 'and', inputs: [c, a], output: 'p_ca' },
-		{ kind: 'and', inputs: [cn, an], output: 'p_cnan' },
-		{ kind: 'or', inputs: [d, bIn, 'p_ca', 'p_cnan'], output: 'sa' },
+		// a is dark for D'·C'·B'·A + C·A' + D·B
+		{ kind: 'and', inputs: [a, bn, cn, dn], output: 'p_one' },
+		{ kind: 'and', inputs: [an, c], output: 'p_can' },
+		{ kind: 'nor', inputs: ['p_one', 'p_can', 'p_db'], output: 'sa' },
 
-		// b = C' + B·A + B'·A'
-		{ kind: 'and', inputs: [bIn, a], output: 'p_ba' },
-		{ kind: 'and', inputs: [bn, an], output: 'p_bnan' },
-		{ kind: 'or', inputs: [cn, 'p_ba', 'p_bnan'], output: 'sb' },
+		// b for C·B'·A + C·B·A' + D·B
+		{ kind: 'and', inputs: [a, bn, c], output: 'p_cbna' },
+		{ kind: 'and', inputs: [an, bIn, c], output: 'p_cban' },
+		{ kind: 'nor', inputs: ['p_cbna', 'p_cban', 'p_db'], output: 'sb' },
 
-		// c = C + B' + A
-		{ kind: 'or', inputs: [c, bn, a], output: 'sc' },
+		// c for C'·B·A' + D·C
+		{ kind: 'and', inputs: [an, bIn, cn], output: 'p_cnban' },
+		{ kind: 'and', inputs: [c, d], output: 'p_dc' },
+		{ kind: 'nor', inputs: ['p_cnban', 'p_dc'], output: 'sc' },
 
-		// d = D + B·A' + C'·A' + C'·B + C·B'·A, which is one term more than an OR
-		// takes, so it arrives in two.
-		{ kind: 'and', inputs: [bIn, an], output: 'p_ban' },
-		{ kind: 'and', inputs: [cn, bIn], output: 'p_cnb' },
-		{ kind: 'and', inputs: [c, bn, a], output: 'p_cbna' },
-		{ kind: 'or', inputs: [d, 'p_ban', 'p_cnan', 'p_cnb'], output: 'sd_part' },
-		{ kind: 'or', inputs: ['sd_part', 'p_cbna'], output: 'sd' },
+		// d for C'·B'·A + C·B'·A' + C·B·A
+		{ kind: 'and', inputs: [a, bn, cn], output: 'p_cnbna' },
+		{ kind: 'and', inputs: [an, bn, c], output: 'p_cbnan' },
+		{ kind: 'nor', inputs: ['p_cnbna', 'p_cbnan', 'p_cba'], output: 'sd' },
 
-		// e = B·A' + C'·A'
-		{ kind: 'or', inputs: ['p_ban', 'p_cnan'], output: 'se' },
+		// e for A + C·B'
+		{ kind: 'and', inputs: [bn, c], output: 'p_cbn' },
+		{ kind: 'nor', inputs: [a, 'p_cbn'], output: 'se' },
 
-		// f = D + C·B' + C·A' + B'·A'
-		{ kind: 'and', inputs: [c, bn], output: 'p_cbn' },
-		{ kind: 'and', inputs: [c, an], output: 'p_can' },
-		{ kind: 'or', inputs: [d, 'p_cbn', 'p_can', 'p_bnan'], output: 'sf' },
+		// f for B·A + C'·B + D'·C'·A
+		{ kind: 'and', inputs: [a, bIn], output: 'p_ba' },
+		{ kind: 'and', inputs: [bIn, cn], output: 'p_cnb' },
+		{ kind: 'and', inputs: [a, cn, dn], output: 'p_dncna' },
+		{ kind: 'nor', inputs: ['p_ba', 'p_cnb', 'p_dncna'], output: 'sf' },
 
-		// g = D + C·B' + C'·B + B·A'
-		{ kind: 'or', inputs: [d, 'p_cbn', 'p_cnb', 'p_ban'], output: 'sg' }
+		// g for D'·C'·B' + C·B·A
+		{ kind: 'and', inputs: [bn, cn, dn], output: 'p_dncnbn' },
+		{ kind: 'nor', inputs: ['p_dncnbn', 'p_cba'], output: 'sg' }
 	];
 }
 
@@ -849,13 +851,16 @@ const LOGIC_CHIPS: readonly ChipDef[] = [
 			...latch('lc', 'C', 'open', 'qc'),
 			...latch('ld', 'D', 'open', 'qd'),
 			...bcd7seg('qa', 'qb', 'qc', 'qd'),
+			// The CMOS part shows nothing for a code that is not a digit.
+			{ kind: 'or', inputs: ['qb', 'qc'], output: 'over' },
+			{ kind: 'nand', inputs: ['qd', 'over'], output: 'digit' },
 			// Lamp test wins over blanking, and both are active low: hold LT down and
 			// every segment lights whatever the data says, which is how somebody finds
 			// the dead one.
 			{ kind: 'not', inputs: ['LT'], output: 'lamp' },
 			...['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((seg) => ({
 				kind: 'and' as const,
-				inputs: ['BI', `s${seg}`],
+				inputs: ['BI', 'digit', `s${seg}`],
 				output: `k${seg}`
 			})),
 			...['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((seg) => ({
@@ -886,14 +891,14 @@ const LOGIC_CHIPS: readonly ChipDef[] = [
 			{ kind: 'and', inputs: ['rbin', 'zero'], output: 'ripple' },
 			{ kind: 'not', inputs: ['ripple'], output: 'show' },
 			...['a', 'b', 'c', 'd', 'e', 'f', 'g'].flatMap((seg) => [
-				// Lamp test wins over both kinds of blanking, which is what makes it a
-				// test: it has to light a segment the data would have left dark.
-				{ kind: 'and' as const, inputs: ['BI', 'show', `s${seg}`], output: `k${seg}` },
+				// Lamp test wins over ripple blanking, and the blanking input over
+				// both: on this part, unlike the 4511, it has the last word.
+				{ kind: 'and' as const, inputs: ['show', `s${seg}`], output: `k${seg}` },
 				{ kind: 'or' as const, inputs: ['lamp', `k${seg}`], output: `on_${seg}` },
-				// Low means lit on this part, so the last thing every segment meets is
-				// an inverter. Wire one of these to a common-cathode digit and it shows
+				// Low means lit on this part, so the last thing every segment meets
+				// inverts. Wire one of these to a common-cathode digit and it shows
 				// the photographic negative of the number.
-				{ kind: 'not' as const, inputs: [`on_${seg}`], output: seg }
+				{ kind: 'nand' as const, inputs: ['BI', `on_${seg}`], output: seg }
 			])
 		],
 		caveat:
