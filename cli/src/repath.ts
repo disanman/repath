@@ -2,14 +2,15 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { readQuantity } from './core/catalog';
+import { DEFAULT_CLOCK } from '$lib/schematic/chips-mcu';
 import { describe, readCircuit, writeCircuit, type Check } from './core/circuit';
-import { Refusal, sentence, type Fault } from './core/faults';
+import { Refusal, sentence } from './core/faults';
 import { Description, readAs } from './core/language';
-import { simulateAc, simulateTransient, type AcAnswer, type TransientAnswer } from './core/simulate';
+import { QuestionSchema } from './core/question';
+import { simulate, type Answer } from './core/simulate';
 import { loadEngine } from './host/engine';
 import { draw } from './host/picture';
-import { isCompiler, serveCompiler } from './host/compiler';
+import { isCompiler, serveCompiler, warm } from './host/compiler';
 import { isRun, serveRun } from './host/runner';
 import { serve } from './mcp/server';
 
@@ -21,6 +22,7 @@ const USAGE = `repath <command>
   run <file>                   Simulate a circuit and measure it
   draw <file> <picture>        Draw a circuit as a PNG
   mcp --dir <folder>           Serve the circuits in a folder to an AI agent, over stdio
+      --warm                   Build the Arduino core at the start, so that no sketch waits for it
 
 Options for run
   -s, --signal <signal>        V(net), V(R1.a), V(a,b) or I(R1). Repeat for more
@@ -28,6 +30,8 @@ Options for run
       --stop <time>            How long to simulate
       --from <time>            Measure from this time on
       --ac                     Sweep in frequency
+      --question <json file>   More to ask, in the shape of the simulate tool: actions, limits, dc sweeps.
+                               With limits, the exit code is 1 when one is not kept
       --json                   Print the answer as JSON`;
 
 const EXIT = { fine: 0, wrong: 1, usage: 2 } as const;
@@ -44,8 +48,10 @@ async function main(args: string[]): Promise<number> {
 			stop: { type: 'string' },
 			from: { type: 'string' },
 			ac: { type: 'boolean' },
+			question: { type: 'string' },
 			json: { type: 'boolean' },
 			dir: { type: 'string' },
+			warm: { type: 'boolean' },
 			help: { type: 'boolean', short: 'h' }
 		}
 	});
@@ -71,14 +77,7 @@ async function main(args: string[]): Promise<number> {
 		case 'build': {
 			const from = file(0, 'description');
 			const to = file(1, 'file to write');
-			let description: unknown;
-			try {
-				description = JSON.parse(readFileSync(from === '-' ? 0 : from, 'utf8'));
-			} catch (cause) {
-				if (!(cause instanceof SyntaxError)) throw cause;
-				throw new Refusal([{ code: 'unreadable', message: `The description is not JSON. ${cause.message}` }]);
-			}
-			const { text, notes } = writeCircuit(readAs(Description, description));
+			const { text, notes } = writeCircuit(readAs(Description, readJson(from === '-' ? 0 : from, 'description')));
 			writeFileSync(to, text);
 			report([...readCircuit(text).checks, ...notes]);
 			return EXIT.fine;
@@ -91,25 +90,24 @@ async function main(args: string[]): Promise<number> {
 		}
 		case 'run': {
 			const circuit = readCircuit(readFileSync(file(0, 'file'), 'utf8'));
-			const faults: Fault[] = [];
-			const ac = values.ac ?? circuit.settings.analysis === 'frequency';
-			const seconds = (text: string | undefined, at: string) =>
-				text === undefined ? undefined : (readQuantity(text, 's', at, faults) ?? undefined);
-			const question = {
-				signals: values.signal,
-				at: values.at?.map((text) => readQuantity(text, ac ? 'Hz' : 's', '--at', faults) ?? 0),
-				stop: seconds(values.stop, '--stop'),
-				from: seconds(values.from, '--from')
+			const given = {
+				...(values.question ? (readJson(values.question, 'question') as object) : {}),
+				...(values.ac ? { analysis: 'ac' } : {}),
+				...(values.signal ? { signals: values.signal } : {}),
+				...(values.at ? { at: values.at } : {}),
+				...(values.stop ? { stop: values.stop } : {}),
+				...(values.from ? { from: values.from } : {})
 			};
-			if (faults.length > 0) throw new Refusal(faults);
+			const asked = readAs(QuestionSchema, given);
 			loadEngine();
-			const answer = ac ? await simulateAc(circuit, question) : simulateTransient(circuit, question);
+			const answer = await simulate(circuit, asked);
 			console.log(values.json ? JSON.stringify(answer, null, 2) : table(answer));
-			return EXIT.fine;
+			return answer.limits?.passed === false ? EXIT.wrong : EXIT.fine;
 		}
 		case 'mcp':
 			if (!values.dir) throw new UsageError('Name the folder of circuits with --dir.');
 			serve(values.dir);
+			if (values.warm) warm(DEFAULT_CLOCK);
 			return EXIT.fine;
 		case undefined:
 			throw new UsageError('Name a command.');
@@ -118,12 +116,21 @@ async function main(args: string[]): Promise<number> {
 	}
 }
 
+function readJson(from: string | 0, what: string): unknown {
+	try {
+		return JSON.parse(readFileSync(from, 'utf8'));
+	} catch (cause) {
+		if (!(cause instanceof SyntaxError)) throw cause;
+		throw new Refusal([{ code: 'unreadable', message: `The ${what} is not JSON. ${cause.message}` }]);
+	}
+}
+
 function report(checks: readonly Check[]): void {
 	for (const { level, message } of checks) console.log(`${level}: ${message}`);
 }
 
 /** An answer as lines a person can read: one for each signal. */
-function table(answer: TransientAnswer | AcAnswer): string {
+function table(answer: Answer): string {
 	const lines: string[] = [];
 	const line = (name: string, fields: object) => {
 		const shown = Object.entries(fields)
@@ -140,6 +147,9 @@ function table(answer: TransientAnswer | AcAnswer): string {
 		}
 		for (const burned of answer.burned_out ?? []) line(`${burned.part} burned out`, { ...burned, part: undefined });
 		if (answer.partial) lines.push(`Stopped at ${answer.simulated_s} s of ${answer.partial.wanted_s} s. ${answer.partial.reason}`);
+	}
+	for (const { signal, measure, passed, ...rest } of answer.limits?.results ?? []) {
+		line(`${passed ? 'pass' : 'FAIL'}  ${signal}${measure ? ` ${measure}` : ''}`, rest);
 	}
 	return lines.join('\n');
 }
