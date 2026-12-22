@@ -158,11 +158,10 @@ pub struct Capacitor {
     /// Initial voltage across the capacitor, applied when the transient starts.
     ///
     /// Without `use_initial_conditions` the operating point holds the capacitor
-    /// at this voltage, like SPICE's `.IC`: as a source, through 1 µΩ. Whatever
-    /// that source has to drive at the operating point it drives, so a charged
-    /// capacitor straight across an inductor, which is a short at DC, starts
-    /// the run with the current the short draws from it. To start a tank with a
-    /// charged capacitor and no current, run from initial conditions.
+    /// at this voltage, like SPICE's `.IC`: as a source, through 1 µΩ. The
+    /// inductors do not answer it: they carry the current they have at rest
+    /// without it, or a charged capacitor straight across one, which is a short
+    /// at DC, would start the run with the current that short draws.
     pub ic: Option<f64>,
     /// The operating point is being solved as though `ic` were not there.
     discharged: bool,
