@@ -1045,6 +1045,41 @@ Flat is the default.
    top-down inset.
    *Checked by:* the gesture decisions as pure functions in Node; browser
    checks with touch at the three widths.
+   *Done in #PR.* What step 7 built is what a finger uses: `Editor3D` already
+   gave a finger the tool's presses and a wider reach (14 px against 6) and
+   held a press on bare table back. What this adds:
+   - `three/touch.ts` decides what two fingers ask of the camera, as pure
+     functions: `stepTouch` takes the gesture so far and the fingers now, and
+     returns the pan, the zoom, the turn and the tilt of this step. Nothing is
+     asked until the pair has gone 12 px, counted as the middle's travel, the
+     change of the distance between the fingers, or the arc the line between
+     them has turned. The fingers are heard one event each, so what is counted
+     is what they do together. A tilt is the fingers going the same way (cosine
+     0.75), more up and down than sideways, with the distance changing by under
+     a fifth; anything else is a pinch. It is decided once and held until a
+     finger lifts. On deciding, everything since the landing is given at once.
+   - A pinch pans by the middle, zooms about it, and turns by the turn of the
+     line between the fingers, about the point under the middle: after each the
+     table point under the middle is put back under it, so they add. A tilt keeps
+     the sideways part for the pan and gives the rest as the tilt, up the screen
+     being towards the horizon, as for an upward right drag.
+   - `Pointers` hands the navigator the two fingers always in the order they
+     landed (it gave the one that moved first, so the turn of the line between
+     them changed sign from one event to the next), and says when the pair ends
+     (`pinchEnd`) so the decision is forgotten. The flat view's pinch does not
+     care about the order.
+   - The inset is `BoardPreview.inset`, as in the flat view: `ghostOf` passes it
+     on, `three/inset.ts` places the square (above the finger, below it where
+     there is no room above, inside the view) and `Stage.setInset` draws the scene a
+     second time from an orthographic camera straight above the end, into that
+     square with a scissor, after the counts of the frame are taken. It is square,
+     not round as the flat inset is: a scissor is a rectangle, and a round one
+     would take a render target and a quad for corners nobody sees. A frame in
+     the page marks it. It frames eight holes across at any zoom.
+   - Where the window is narrow the board still opens on Top (`DRAWER_QUERY`).
+   - Nothing in the doc's list was left out. Not done: snapping to Top while a
+     part is held, which the risk note kept in reserve; with the inset it was not
+     needed to build the LED circuit at 390 px.
 9. **Mistakes, names and access.** Marks for mistakes and failed solves,
    HTML labels, the hole cursor and its keys (both views), `describeBoard`,
    the live region, the reduced-motion pass.
