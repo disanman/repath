@@ -24,7 +24,7 @@ labelled.
 
 **A label that names a wire is not a mistake.** One label on a wire between two
 parts says what the net is called, and no longer warns that it joins nothing.
-([#PR](https://github.com/repath-sim/repath/pull/PR))
+([#141](https://github.com/repath-sim/repath/pull/141))
 
 ---
 
