@@ -1,7 +1,6 @@
 import { t, tn } from '$lib/i18n';
 import type { App } from '$lib/state.svelte';
 import { toasts } from '$lib/ui/toast/toasts.svelte';
-import { t } from '$lib/i18n';
 import { linkWarning } from '$lib/share';
 import { toSVG } from '$lib/schematic/svg';
 
