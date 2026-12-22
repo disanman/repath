@@ -12,35 +12,13 @@ import type { Rect } from '../../canvas/geometry';
 import { PITCH, STRIPS, holeOffset } from '../board';
 import { holeKey, type Breadboard } from '../lower';
 import type { Table } from '../table';
+import { mixColour } from './inks';
 import { SKIN, type Piece } from './pieces';
 import type { BoardScene } from './scene';
 import { BOARD_TOP, MM, SOCKET_TOP } from './space';
 
 /** How wide a frame's line is, how high it stands, and how far it is from what it is round. */
 export const FRAME = { line: 0.12 * PITCH, height: 0.4 * MM, pad: 0.42 * PITCH };
-
-/** A colour as red, green and blue, 0 to 255; null for one that is neither `#rgb`, `#rrggbb` nor `rgb()`. */
-export function parseColour(colour: string): [number, number, number] | null {
-	const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(colour.trim());
-	if (hex) {
-		const digits = hex[1].length === 3 ? [...hex[1]].map((d) => d + d).join('') : hex[1];
-		return [0, 2, 4].map((i) => parseInt(digits.slice(i, i + 2), 16)) as [number, number, number];
-	}
-	const rgb = /^rgba?\(\s*(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)/i.exec(colour.trim());
-	return rgb ? [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])] : null;
-}
-
-/** A colour part of the way to another; the first as it is where either cannot be read. */
-export function mixColour(from: string, to: string, amount: number): string {
-	const a = parseColour(from);
-	const b = parseColour(to);
-	if (!a || !b) return from;
-	const part = (i: number) =>
-		Math.round(a[i] + (b[i] - a[i]) * amount)
-			.toString(16)
-			.padStart(2, '0');
-	return `#${part(0)}${part(1)}${part(2)}`;
-}
 
 /** A frame of four thin bars round a rectangle of the table, standing on a height. */
 export function frame(rect: Rect, on: number, colour: string): Piece[] {
@@ -122,7 +100,10 @@ export function markedPieces(pieces: readonly Piece[], colour: string): Piece[] 
 	return pieces.map((piece): Piece => {
 		if (piece.material === 'shadow' || piece.material === 'mark') return piece;
 		const tinted = mixColour(piece.colour, colour, TINT);
-		if (piece.shape === 'tube') return { ...piece, colour: tinted, geometry: { ...piece.geometry, radius: piece.geometry.radius * THICKER } };
+		// A leg is a tube too, and is not made thicker: only the wire of a jumper or a lead is.
+		if (piece.shape === 'tube' && piece.material !== 'metal') {
+			return { ...piece, colour: tinted, geometry: { ...piece.geometry, radius: piece.geometry.radius * THICKER } };
+		}
 		// A painted face keeps its paint: it is tinted over it.
 		const painted = (piece.shape === 'extrude' || piece.shape === 'quad') && piece.geometry.texture;
 		return painted ? { ...piece, colour: tinted, tint: colour } : { ...piece, colour: tinted };

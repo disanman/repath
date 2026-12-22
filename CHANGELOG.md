@@ -38,6 +38,22 @@ breadboard, as the app draws it. `repath draw` saves one from a terminal.
 
 ---
 
+## 21 December 2026 — The 3D preview looks like a real board
+
+**Parts look like the ones on your desk.** You can see into an LED: its die,
+its two posts, and which one is the cathode. Lit, it is the brightest thing on
+the board. Metal shines, wires are round and bend without corners, holes have
+depth, and each part casts a shadow on what it stands on. The battery has its
+label, with `+` and `−` at the snap each is by. A ceramic capacitor has its
+code: 104 is 100 nF.
+
+**The Uno's pins can be read from the front.** Each name is also on the
+outside of its header, and what stands on the board is there: the USB socket
+with its opening, the jack, the chip in its socket, the crystal.
+([#142](https://github.com/repath-sim/repath/pull/142))
+
+---
+
 ## 21 December 2026 — Flip a part over
 
 **H flips the selection left to right, and Shift+H top to bottom**, from the
