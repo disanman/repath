@@ -11,11 +11,15 @@ import { LONG_LINK, shareUrl } from '$lib/share';
 import { describeType, readQuantity, resolveType, searchTypes } from '../core/catalog';
 import { describe, editCircuit, readCircuit, writeCircuit, PART_LIMIT, type Check, type Circuit } from '../core/circuit';
 import { refuse, Refusal, type Fault } from '../core/faults';
+import { ON_BOARD } from '../core/holes';
 import { Description, Patch, Value } from '../core/language';
 import { SIGNAL_LIMIT, TIMES_LIMIT } from '../core/simulate';
+import { draw } from '../host/picture';
 import { run } from '../host/runner';
 import type { Workspace } from '../host/workspace';
 
+/** The widest picture, in pixels. Beyond this a model is shown it smaller anyway. */
+const WIDEST = 1600;
 /** Where a link opens. */
 const SITE = new URL('https://repath-lake.vercel.app/');
 
@@ -29,7 +33,15 @@ export interface Tool<In extends z.ZodType = z.ZodType, Out extends z.ZodType = 
 	reads?: true;
 	/** Called again with the same arguments, it changes nothing more. */
 	repeats?: true;
-	run: (args: z.infer<In>, signal: AbortSignal) => Promise<z.input<Out>> | z.input<Out>;
+	run: (args: z.infer<In>, signal: AbortSignal) => Promise<z.input<Out> | Shown<z.input<Out>>> | z.input<Out>;
+}
+
+/** An answer with a picture beside it. */
+export class Shown<T = unknown> {
+	constructor(
+		readonly answer: T,
+		readonly png: Buffer
+	) {}
 }
 
 const tool = <In extends z.ZodType, Out extends z.ZodType>(definition: Tool<In, Out>) => definition as unknown as Tool;
@@ -38,8 +50,8 @@ const File = z.string().describe('File name in the folder of circuits. Example: 
 const Revision = z.string().describe('The revision your last read or write of the file returned');
 
 const Checks = z
-	.array(z.object({ level: z.enum(['error', 'warning']), message: z.string() }))
-	.describe('What looks wrong. An error keeps the circuit from running. Empty is good');
+	.array(z.object({ level: z.enum(['error', 'warning', 'note']), message: z.string() }))
+	.describe('What looks wrong. An error keeps the circuit from running. Empty is good. A note is only information');
 
 const Saved = z.object({ file: z.string(), revision: z.string(), checks: Checks });
 
@@ -103,7 +115,7 @@ export const toolsOf = (files: Workspace): Tool[] => [
 	tool({
 		name: 'describe_part',
 		title: 'Describe a part',
-		description: 'The pins and the parameters of one part type, with units, defaults, choices and ranges.',
+		description: 'The pins and the parameters of one part type, with units, defaults, choices and ranges, and its legs on a breadboard.',
 		input: z.strictObject({ type: z.string().describe('A type from search_parts. Example: "resistor", "ic:ArduinoUno"') }),
 		output: z.object({
 			type: z.string(),
@@ -132,6 +144,7 @@ export const toolsOf = (files: Workspace): Tool[] => [
 					advanced: z.boolean().optional()
 				})
 			),
+			breadboard: z.string().describe('How it goes on a breadboard'),
 			caveat: z.string().optional().describe('What the model leaves out')
 		}),
 		reads: true,
@@ -162,6 +175,7 @@ export const toolsOf = (files: Workspace): Tool[] => [
 		description: `Create a circuit file from named parts and what each pin is on. repath draws it. No coordinates.
 A pin is on a net name ("out") or on another pin ("U1.D13"). GND is 0 V, and every circuit needs it.
 Example: {"parts": {"V1": {"type": "vsource", "params": {"value": "9 V"}, "pins": {"plus": "vcc", "minus": "GND"}}, "R1": {"type": "resistor", "params": {"resistance": "4k7"}, "pins": {"a": "vcc", "b": "GND"}}}}
+For a breadboard, add "view": "breadboard". repath chooses the holes and the jumpers, or takes yours. These parts go on one: ${ON_BOARD.join(', ')}. 0 V is the GND of the Uno, or the minus of a battery.
 At most ${PART_LIMIT} parts. If anything is wrong, nothing is written and every fault is listed. Read the checks in the answer.`,
 		input: z.strictObject({
 			file: File,
@@ -181,7 +195,7 @@ At most ${PART_LIMIT} parts. If anything is wrong, nothing is written and every 
 		title: 'Edit a circuit',
 		description: `Change part of a circuit. Give only what changes, in the shape of write_circuit. null removes.
 Example: {"parts": {"R1": {"params": {"resistance": "2k2"}}, "C2": null}}
-All of it is applied, or none. A new value moves nothing. New wiring draws the schematic again.`,
+All of it is applied, or none. A new value moves nothing. New wiring draws the schematic again. On a breadboard it moves only what it must.`,
 		input: z.strictObject({
 			file: File,
 			revision: Revision,
@@ -306,6 +320,23 @@ ac: gain in dB and phase of each signal, its peak, and its -3 dB corners. One vo
 			if (faults.length > 0) throw new Refusal(faults);
 			const answer = await run(text, question, ac, args.timeout_s, signal);
 			return { file: args.file, revision, ...answer };
+		}
+	}),
+
+	tool({
+		name: 'render_circuit',
+		title: 'Look at a circuit',
+		description: 'A picture of the circuit as the repath app draws it: the schematic, or the breadboard. Marks on a breadboard are its warnings.',
+		input: z.strictObject({
+			file: File,
+			width: z.number().int().min(200).max(WIDEST).default(1000).describe('Most pixels across. More for a large circuit')
+		}),
+		output: z.object({ file: z.string(), revision: z.string(), width: z.number(), height: z.number() }),
+		reads: true,
+		run: async ({ file, width: most }) => {
+			const { text, revision } = await files.read(file);
+			const { png, width, height } = await draw(readCircuit(text), { width: most, height: most });
+			return new Shown({ file, revision, width, height }, png);
 		}
 	}),
 
