@@ -1,6 +1,6 @@
 # The breadboard in 3D
 
-**Status: steps 1 to 4 of the ten under "PR by PR" are done** (#134, #135, #136, and the run). The questions
+**Status: steps 1 to 6 of the ten under "PR by PR" are done** (#134, #135, #136, the run, the previews, and the pointers). The questions
 under "Risks, and questions for the owner" are settled with the answers
 proposed there. Written for review before the first line of it, as
 [breadboard.md](breadboard.md) was.
@@ -924,6 +924,27 @@ it shows cannot be edited yet.
    with a navigator; `CanvasEditor` uses it. No visible change, nothing 3D.
    *Checked by:* the schematic's and the board's tool tests and browser
    gesture checks, unchanged.
+   *Done in the pointers' pull request.* `Pointers` in `canvas/pointers.ts`
+   takes a `PointerOwner`: the element, a `Navigator` (`panBy`, `zoomAt`,
+   `pinch`, which a `Viewport` already is), the tool and its context, the
+   screen-to-world map, `viewChanged`, `setCursor`, and `nothingUnder`. It
+   owns the listeners, the drag threshold, the click count, the fingers and
+   the pinch, and what a press belongs to (`claim`: the `tool`, a `pan`, or a
+   finger on nothing to `hold` back). `CanvasEditor` keeps the layers, the
+   fit, the resize, the keys and the pick radius, and is the first owner. The
+   flat editor's rule for a press (middle button or Alt pans; a finger on
+   nothing is held; the rest is the tool's) is the one place `claim` is
+   decided, so step 7 adds a case there for the camera (a right press or
+   Ctrl turns it, a mouse on bare plastic pans) rather than a second copy of
+   the bookkeeping, and gives the navigator an orbit. What the editor does
+   with a pointer was written down first, as tests that pass on both: they
+   say, and the move keeps, that a drag is counted from the last move and not
+   from the press (the board's tool measures from the press itself), that a
+   finger is captured twice, that a lost capture is not heard, that a pan
+   reports the world under the pointer before its own move, and that the
+   finger left over from a pinch is hovering, not pressing. There is no Space
+   drag and no long press in the editor: Space is a key, and a held finger is
+   a tap whenever it lifts.
 7. **Editing in 3D, mouse and trackpad.** The stage as a second owner of
    `pointers.ts` and of the board tools. Place, move, bend, turn, jumper,
    delete, with the lifted part and the lit strips; camera against edit as
