@@ -31,7 +31,8 @@ export function insetBox(finger: Vec2, view: { width: number; height: number }):
 	const size = Math.min(INSET_SIZE, view.width - 2 * MARGIN, view.height - 2 * MARGIN);
 	const above = finger.y - RISE - size / 2;
 	const below = finger.y + RISE - size / 2;
-	const y = above >= MARGIN ? above : below + size <= view.height - MARGIN ? below : MARGIN;
+	// A finger captured past the edge of the view still leaves the square inside it.
+	const y = Math.min(Math.max(above >= MARGIN ? above : below, MARGIN), view.height - MARGIN - size);
 	const x = Math.min(Math.max(finger.x - size / 2, MARGIN), view.width - MARGIN - size);
 	return { x, y, size };
 }

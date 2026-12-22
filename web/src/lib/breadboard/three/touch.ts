@@ -22,6 +22,10 @@ import type { Pair } from '../../canvas/pointers';
 export const DECIDE = 12;
 /** The least that the fingers' directions agree on, as a cosine, for them to be moving together. */
 const TOGETHER = 0.75;
+/** The least a finger has gone to have been heard moving. */
+const HEARD = 1;
+/** How far one finger goes alone before the other is taken to be staying. */
+const APART = 2 * DECIDE;
 /** How much the distance between the fingers may change, as a part of it, in a tilt. */
 const STEADY = 0.2;
 
@@ -96,6 +100,9 @@ export function stepTouch(gesture: TouchGesture, now: Pair): { gesture: TouchGes
 	if (!mode) {
 		const far = Math.max(travelled(gesture.start, now), Math.abs(spreadOf(now) - spreadOf(gesture.start)), arc(gesture.start, now));
 		if (far < DECIDE) return { gesture: { ...gesture, last: now }, step: null };
+		// One finger heard before the other has moved a pair by itself. Wait for the other, unless it is not coming: a finger that stays is a pinch about it.
+		const [a, b] = [moved(gesture.start[0], now[0]), moved(gesture.start[1], now[1])];
+		if (Math.min(a, b) < HEARD && Math.max(a, b) < APART) return { gesture: { ...gesture, last: now }, step: null };
 		mode = decide(gesture.start, now);
 		from = gesture.start;
 	}
@@ -110,6 +117,10 @@ export function stepTouch(gesture: TouchGesture, now: Pair): { gesture: TouchGes
 		about: centre
 	};
 	return { gesture: { start: gesture.start, last: now, mode }, step };
+}
+
+function moved(from: Vec2, to: Vec2): number {
+	return Math.hypot(to.x - from.x, to.y - from.y);
 }
 
 /** How far the middle of the fingers has gone. */
