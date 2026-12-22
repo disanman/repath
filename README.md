@@ -480,6 +480,33 @@ node dist/repath.mjs build divider.json divider.repath   # open it in the app
 node dist/repath.mjs show divider.repath                 # and back to a description
 ```
 
+## With an AI agent
+
+The same program is an [MCP](https://modelcontextprotocol.io) server, so an agent
+can find parts, write a circuit, check it, run it, measure it and hand you a link.
+Build it as above, and name one folder for its circuits. For Claude Code:
+
+```sh
+claude mcp add repath -- node /path/to/repath/cli/dist/repath.mjs mcp --dir /path/to/circuits
+```
+
+Claude Desktop, Cursor and most others take the same as JSON:
+
+```json
+{
+  "mcpServers": {
+    "repath": {
+      "command": "node",
+      "args": ["/path/to/repath/cli/dist/repath.mjs", "mcp", "--dir", "/path/to/circuits"]
+    }
+  }
+}
+```
+
+It reads and writes `.repath` files in that folder and nothing else. It talks to
+the program that started it, opens no port and sends nothing anywhere. How it is
+made, and why: [docs/design/agents.md](docs/design/agents.md).
+
 ## Roadmap
 
 The full list — including every known limitation and what is deliberately out of
