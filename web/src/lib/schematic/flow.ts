@@ -80,6 +80,8 @@ const PIN_FLOW: Record<string, Array<[pin: string, sign: number, series?: string
 	temperature: [
 		['VCC', -1, ':rail'],
 		['GND', 1, ':icc'],
+		// And what a pull-up on its output sends in, which comes out at ground.
+		['GND', -1, ':amp:vm'],
 		['OUT', 1]
 	],
 	// Common to NO first, so a thrown changeover animates along the side it is on.

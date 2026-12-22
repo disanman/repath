@@ -11,10 +11,11 @@
  */
 
 import type { Rect } from '../canvas/geometry';
-import { chipOf, type Instance, type Point, type Schematic } from '../schematic/model';
+import type { Instance, Point, Schematic } from '../schematic/model';
 import { COLUMNS, HOLES, PITCH, holeAtOffset, holePoint, type Board } from './board';
 import { socketsOf } from './footprints';
 import { holeKey, type Breadboard, type LegEnd } from './lower';
+import { holderShape, moduleOf } from './modules';
 
 /** The plastic around the holes, from a board's top-left hole. */
 export const BOARD_BODY: Readonly<Rect> = { x: -2 * PITCH, y: -1.5 * PITCH, w: (COLUMNS + 3) * PITCH, h: 20 * PITCH };
@@ -37,7 +38,7 @@ export function batterySnaps(at: Point): { plus: Point; minus: Point } {
 export interface Table {
 	/** Every hole and socket where it is drawn, by `holeKey`. */
 	holes: Map<string, Point>;
-	/** Where each board-holding part (an Uno) is centred. */
+	/** Where each part that holds sockets (an Uno, a module) is centred. */
 	holders: Map<string, Point>;
 	/** Where each battery's body is centred. */
 	batteries: Map<string, Point>;
@@ -49,7 +50,7 @@ export interface Table {
 
 /** Where a header pin's socket is on a board-holding part: its pin, moved in from the edge by the lead. */
 export function socketOffset(instance: Instance, socket: string): Point | null {
-	const board = chipOf(instance.kind)?.board;
+	const board = holderShape(instance.kind);
 	const tip = board?.pins[socket];
 	if (!board || !tip) return null;
 	const sideways = Math.abs(tip.x) >= Math.abs(tip.y);
@@ -82,17 +83,27 @@ export function layTable(schematic: Schematic, breadboard: Breadboard): Table {
 	const below = first.y + BOARD_BODY.y + BOARD_BODY.h + GAP;
 	const middle = first.y + BOARD_BODY.y + BOARD_BODY.h / 2;
 
+	const above = Math.min(first.y, ...breadboard.boards.map((board) => board.y)) + BOARD_BODY.y - GAP;
+	const lattice = (x: number, y: number): Point => ({
+		x: Math.round(x / PITCH) * PITCH,
+		y: Math.round(y / PITCH) * PITCH
+	});
+
 	let stacked = 0;
+	let across = 0;
 	for (const instance of schematic.instances) {
-		const shape = chipOf(instance.kind)?.board;
+		const shape = holderShape(instance.kind);
 		if (!shape) continue;
-		// Its right edge a gap from the board, centred on it, one under another.
-		const right = shape.body.x + shape.body.w;
-		const at = {
-			x: Math.round((left - right) / PITCH) * PITCH,
-			y: Math.round((middle + stacked) / PITCH) * PITCH
-		};
-		stacked += shape.body.h + GAP;
+		let at: Point;
+		if (moduleOf(instance.kind)) {
+			// In a row over the highest board, from its left, the sockets towards it.
+			at = lattice(first.x + BOARD_BODY.x + across - shape.body.x, above - (shape.body.y + shape.body.h));
+			across += shape.body.w + GAP;
+		} else {
+			// Its right edge a gap from the board, centred on it, one under another.
+			at = lattice(left - (shape.body.x + shape.body.w), middle + stacked);
+			stacked += shape.body.h + GAP;
+		}
 		holders.set(instance.id, at);
 		for (const socket of socketsOf(instance)) {
 			const offset = socketOffset(instance, socket)!;

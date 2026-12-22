@@ -113,6 +113,11 @@ const UNDER_5V: Point[] = [
 	{ x: -360, y: 420 },
 	{ x: 200, y: 420 }
 ];
+/** Pin 9 to the signal socket of a servo, which is over the board. */
+const OVER_D9_TO_SERVO: Point[] = [
+	{ x: -360, y: -60 },
+	{ x: 120, y: -60 }
+];
 
 /**
  * A breadboard for parts `build` made, found by name: each part's legs by
@@ -2765,6 +2770,48 @@ export const EXAMPLES: Example[] = [
 					['U1.A0', 'a8', 'yellow', UNDER_A0],
 					['a6', 'bottom-4', 'black'],
 					['bottom+7', 'a10', 'red']
+				]
+			)
+	},
+	{
+		id: 'breadboard-uno-servo',
+		name: 'Uno servo on a breadboard',
+		description:
+			'The Servo library Knob sketch on a breadboard. The potentiometer on A0 sets the servo on pin 9: 0° at 0 V, 180° at 5 V. The servo lies beside the board, with jumpers in its plug. Turn the knob while it runs.',
+		stopTime: 2,
+		build: () =>
+			build(
+				[
+					{
+						kind: 'ic:ArduinoUno',
+						name: 'U1',
+						x: 0,
+						y: 0,
+						params: { firmware: intelHex(KNOB_PROGRAM.flatMap(([words]) => words)), sketch: KNOB_SKETCH }
+					},
+					{ kind: 'servo', name: 'SV1', x: 0, y: 0 },
+					{ kind: 'potentiometer', name: 'RV1', x: 0, y: 0, params: { position: 0.25 } }
+				],
+				[]
+			),
+		breadboard: (schematic) =>
+			plugged(
+				schematic,
+				{
+					RV1: { a: 'c6', wiper: 'c8', b: 'c10' }
+				},
+				[
+					['U1.5V', 'bottom+8', 'red', UNDER_5V],
+					['U1.GND', 'bottom-6', 'black', UNDER_GND],
+					['U1.A0', 'a8', 'yellow', UNDER_A0],
+					['a6', 'bottom-4', 'black'],
+					['bottom+7', 'a10', 'red'],
+					// The rails along the top get theirs from the ones along the bottom.
+					['bottom+1', 'top+1', 'red'],
+					['bottom-2', 'top-2', 'black'],
+					['SV1.GND', 'top-3', 'black'],
+					['SV1.VCC', 'top+4', 'red'],
+					['U1.D9', 'SV1.SIG', 'orange', OVER_D9_TO_SERVO]
 				]
 			)
 	},

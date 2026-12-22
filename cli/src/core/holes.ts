@@ -16,8 +16,9 @@ import {
 } from '$lib/breadboard/board';
 import { turnStep } from '$lib/breadboard/edit';
 import { FOOTPRINTS, footprintOf, type Footprint } from '$lib/breadboard/footprints';
+import { holderShape } from '$lib/breadboard/modules';
 import { BUILT_IN } from '$lib/parts/library';
-import { chipOf, type Point, type Rotation } from '$lib/schematic/model';
+import type { Point, Rotation } from '$lib/schematic/model';
 import type { Fault } from './faults';
 
 /** Which hole each leg is in, by leg name. */
@@ -138,7 +139,7 @@ const stepFrom = (hole: string, step: { col: number; row: number }): string | nu
 /** The types that go on a breadboard, the ones with sockets beside it included. */
 export const ON_BOARD: readonly string[] = [
 	...Object.keys(FOOTPRINTS),
-	...BUILT_IN.map(({ kind }) => kind).filter((kind) => chipOf(kind)?.board)
+	...BUILT_IN.map(({ kind }) => kind).filter((kind) => holderShape(kind))
 ];
 
 /** How a type goes on a breadboard, in words. */

@@ -254,6 +254,16 @@ export class Painter {
 		ctx.restore();
 	}
 
+	/** Run `draw` about `translate`, so many times larger. */
+	enlarged(translate: Vec2, times: number, draw: () => void): void {
+		const { ctx } = this;
+		ctx.save();
+		ctx.translate(translate.x, translate.y);
+		ctx.scale(times, times);
+		draw();
+		ctx.restore();
+	}
+
 	/**
 	 * Run `draw` in a part's own frame, wherever it is placed and however it is
 	 * turned and flipped.

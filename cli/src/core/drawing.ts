@@ -4,7 +4,7 @@
  * Nothing here knows how a canvas is made: that is the host's to say.
  */
 
-import { drawBreadboard, drawTable } from '$lib/breadboard/draw';
+import { drawBreadboard, drawModules, drawTable } from '$lib/breadboard/draw';
 import { COLUMNS, holeOffset, PITCH } from '$lib/breadboard/board';
 import { layTable } from '$lib/breadboard/table';
 import { rectFromBounds, type Rect } from '$lib/canvas/geometry';
@@ -51,17 +51,19 @@ export function pictureOf(circuit: Circuit, size: { width: number; height: numbe
 			painter.begin(1);
 			drawTable(painter, CANVAS_PALETTE, visible);
 			if (breadboard && table && circuit.board) {
-				drawBreadboard(painter, {
+				const board = {
 					schematic,
 					breadboard,
 					table,
 					theme: CANVAS_PALETTE,
 					holeNet: circuit.board.holeNet,
 					hoverNet: null,
-					faultNets: new Set(),
-					faultParts: new Set(),
+					faultNets: new Set<number>(),
+					faultParts: new Set<string>(),
 					mistakes: circuit.board.mistakes
-				});
+				};
+				drawBreadboard(painter, board);
+				drawModules(painter, board, null);
 				return;
 			}
 			drawSchematic(
