@@ -1,0 +1,356 @@
+/**
+ * What a pointer does to a canvas: the press, the drag and the release a tool
+ * is handed, and the pans, pinches and wheel turns that move the view instead.
+ *
+ * This is the bookkeeping that is hard to get right and easy to get wrong
+ * twice, so it is kept in one place and given to each view that has a tool:
+ * the drag threshold, the click count, a finger on empty space that is held
+ * back until it moves, the second finger that turns a drag into a pinch.
+ * Two sets of listeners on one canvas would fight over exactly those cases.
+ *
+ * What it does not know is how the view is drawn or moved. Its owner says how
+ * to turn a screen point into a world one, what is under a press, and gives
+ * a navigator to send pans, pinches and wheel turns to. The flat editor's
+ * navigator is its `Viewport`; a camera that is not flat has one of its own.
+ */
+
+import type { Vec2 } from './geometry';
+import type { EditorPointer, EditorWheel, Tool, ToolContext } from './tool';
+
+/** Two points: the two fingers of a pinch, or where they were. */
+export type Pair = readonly [Vec2, Vec2];
+
+/** Where pans, pinches and wheel turns go. Everything is in CSS pixels of the screen. */
+export interface Navigator {
+	/** Move the view by a screen-space delta. */
+	panBy(dx: number, dy: number): void;
+	/** Zoom by a factor above one to magnify, keeping what is under `anchor` under it. */
+	zoomAt(anchor: Vec2, factor: number): void;
+	/** Follow two fingers: what was under each stays under it. */
+	pinch(before: Pair, after: Pair): void;
+}
+
+/**
+ * What a press belongs to: the tool, or the view. `hold` is a press that is
+ * not known yet: it is kept back until it moves, when it pans, or lifts where
+ * it landed, when the tool is given the tap it was owed.
+ */
+export type Claim = 'tool' | 'pan' | 'hold';
+
+/** What the pointers need of the one that owns them. */
+export interface PointerOwner {
+	/** The element the events are heard on, and the origin of every screen point. */
+	readonly element: HTMLElement;
+	readonly navigator: Navigator;
+	/** The tool in hand; null with none. */
+	tool(): Tool | null;
+	/** What a tool is given with a pointer, as it is now: the pick radius follows what is pointing. */
+	context(): ToolContext;
+	/** A screen point in the world. */
+	toWorld(screen: Vec2): Vec2;
+	/** The view has been moved by the navigator. */
+	viewChanged(): void;
+	setCursor(cursor: string | null): void;
+	/**
+	 * Whether a press at a world point lands on nothing a tool would hold. A
+	 * finger there is held back. Asked with `touching` already set for this press.
+	 */
+	nothingUnder(world: Vec2): boolean;
+}
+
+/** Screen pixels of movement before a click becomes a drag. */
+const DRAG_THRESHOLD = 3;
+
+/** Whether a press pans whatever the tool is doing: the middle button, or Alt with the primary one. */
+const pansWhatever = (event: PointerEvent) => event.button === 1 || (event.button === 0 && event.altKey);
+
+export class Pointers {
+	/** Whether the last press or move was a finger, so tolerances can grow to fit one. */
+	touching = false;
+
+	/**
+	 * Last known pointer position in world units, or null before the pointer has
+	 * ever been over the element. Paste-at-cursor needs this, and there is no DOM
+	 * element to ask.
+	 */
+	world: Vec2 | null = null;
+
+	private owner: PointerOwner;
+	private element: HTMLElement;
+
+	/** Presses counted at roughly the same spot, so a tool can see a double-click. */
+	private clickCount = 1;
+	private lastPress: { time: number; x: number; y: number; count: number } | null = null;
+
+	private gesture: {
+		pointerId: number;
+		origin: Vec2;
+		last: Vec2;
+		lastScreen: Vec2;
+		dragging: boolean;
+		panning: boolean;
+		/**
+		 * A finger on empty space, not yet handed to the tool.
+		 *
+		 * With a mouse, pressing on nothing starts a marquee; with a finger it is
+		 * far more often the start of a pan, and there is no middle button to say
+		 * so. So the press is held back until it either moves — a pan — or lifts
+		 * where it landed, at which point the tool gets the tap it was owed.
+		 */
+		deferred: PointerEvent | null;
+	} | null = null;
+
+	/** Fingers on the element, by pointer id, in CSS pixels. */
+	private touches = new Map<number, Vec2>();
+	/** Two fingers down: the gesture is a pinch, whatever the tool wanted. */
+	private pinch: { a: number; b: number } | null = null;
+
+	constructor(owner: PointerOwner) {
+		this.owner = owner;
+		this.element = owner.element;
+		const element = this.element;
+		element.addEventListener('pointerdown', this.onPointerDown);
+		element.addEventListener('pointermove', this.onPointerMove);
+		element.addEventListener('pointerup', this.onPointerUp);
+		element.addEventListener('pointercancel', this.onPointerUp);
+		element.addEventListener('pointerleave', this.onPointerLeave);
+		element.addEventListener('wheel', this.onWheel, { passive: false });
+		element.addEventListener('contextmenu', this.onContextMenu);
+	}
+
+	dispose(): void {
+		const element = this.element;
+		element.removeEventListener('pointerdown', this.onPointerDown);
+		element.removeEventListener('pointermove', this.onPointerMove);
+		element.removeEventListener('pointerup', this.onPointerUp);
+		element.removeEventListener('pointercancel', this.onPointerUp);
+		element.removeEventListener('pointerleave', this.onPointerLeave);
+		element.removeEventListener('wheel', this.onWheel);
+		element.removeEventListener('contextmenu', this.onContextMenu);
+	}
+
+	private localPoint(event: PointerEvent | WheelEvent): Vec2 {
+		const rect = this.element.getBoundingClientRect();
+		return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+	}
+
+	/**
+	 * Pointer capture keeps a drag alive past the edge of the element. It throws
+	 * if the pointer has already gone, and an exception here would abandon the
+	 * rest of the handler mid-gesture.
+	 */
+	private capture(pointerId: number, on: boolean): void {
+		try {
+			if (on) this.element.setPointerCapture(pointerId);
+			else this.element.releasePointerCapture(pointerId);
+		} catch {
+			// The gesture still works; it just stops tracking outside the element.
+		}
+	}
+
+	private toPointer(event: PointerEvent, screen: Vec2): EditorPointer {
+		const world = this.owner.toWorld(screen);
+		const gesture = this.gesture;
+		return {
+			world,
+			screen,
+			origin: gesture?.origin ?? world,
+			delta: gesture ? { x: world.x - gesture.last.x, y: world.y - gesture.last.y } : { x: 0, y: 0 },
+			button: event.button,
+			buttons: event.buttons,
+			shift: event.shiftKey,
+			ctrl: event.ctrlKey,
+			alt: event.altKey,
+			meta: event.metaKey,
+			pointerId: event.pointerId,
+			detail: this.clickCount,
+			dragging: gesture?.dragging ?? false,
+			native: event
+		};
+	}
+
+	/** What a press belongs to. */
+	private claim(event: PointerEvent, world: Vec2): Claim {
+		// Middle button or Alt always pans, whatever the tool is doing.
+		if (pansWhatever(event)) return 'pan';
+		return this.touching && this.owner.nothingUnder(world) ? 'hold' : 'tool';
+	}
+
+	private onPointerDown = (event: PointerEvent) => {
+		// A field left mid-edit is finished before the press does anything. The
+		// browser would blur it too, but only after this handler has changed the
+		// selection, and by then the panel it was in shows another part — or none
+		// — and what was typed into it never reaches the part it was typed for.
+		const focused = document.activeElement;
+		if (focused instanceof HTMLElement && focused !== document.body) focused.blur();
+
+		const screen = this.localPoint(event);
+		const world = this.owner.toWorld(screen);
+		this.touching = event.pointerType === 'touch';
+
+		if (this.touching) {
+			this.touches.set(event.pointerId, screen);
+			this.capture(event.pointerId, true);
+			if (this.touches.size === 2) {
+				// A second finger makes it a pinch. Whatever the first one had begun
+				// is called off rather than finished, since no release is coming for
+				// it that means anything.
+				if (this.gesture && !this.gesture.panning && !this.gesture.deferred) {
+					this.owner.tool()?.cancel?.(this.owner.context());
+				}
+				this.gesture = null;
+				const [a, b] = [...this.touches.keys()];
+				this.pinch = { a, b };
+				event.preventDefault();
+				return;
+			}
+			if (this.touches.size > 2 || this.pinch) return;
+		}
+
+		// A double-click, counted from the presses rather than read off the event:
+		// a `pointerdown` reports a click count of zero, and only the mouse events
+		// that shadow it carry one. Same window and slop a browser uses, so it
+		// agrees with what the rest of the page would call a double-click.
+		const previous = this.lastPress;
+		const quick = previous && event.timeStamp - previous.time < 400;
+		const still =
+			previous && Math.abs(screen.x - previous.x) < 6 && Math.abs(screen.y - previous.y) < 6;
+		this.clickCount = quick && still ? previous.count + 1 : 1;
+		this.lastPress = { time: event.timeStamp, x: screen.x, y: screen.y, count: this.clickCount };
+
+		const claim = this.claim(event, world);
+		const panning = claim === 'pan';
+		const deferred = claim === 'hold';
+		this.gesture = {
+			pointerId: event.pointerId,
+			origin: world,
+			last: world,
+			lastScreen: screen,
+			dragging: false,
+			panning,
+			deferred: deferred ? event : null
+		};
+		this.capture(event.pointerId, true);
+
+		if (panning) {
+			this.owner.setCursor('grabbing');
+			event.preventDefault();
+			return;
+		}
+		if (deferred) return;
+		this.owner.tool()?.pointerDown?.(this.toPointer(event, screen), this.owner.context());
+	};
+
+	private onPointerMove = (event: PointerEvent) => {
+		const screen = this.localPoint(event);
+		this.world = this.owner.toWorld(screen);
+		this.touching = event.pointerType === 'touch';
+		const gesture = this.gesture;
+
+		if (this.pinch) {
+			const previous = this.touches.get(event.pointerId);
+			const { a, b } = this.pinch;
+			if (previous && (event.pointerId === a || event.pointerId === b)) {
+				this.touches.set(event.pointerId, screen);
+				const other = this.touches.get(event.pointerId === a ? b : a);
+				if (other) {
+					this.owner.navigator.pinch([previous, other], [screen, other]);
+					this.owner.viewChanged();
+				}
+			}
+			return;
+		}
+		if (this.touching) this.touches.set(event.pointerId, screen);
+
+		if (gesture?.deferred) {
+			const moved = Math.hypot(screen.x - gesture.lastScreen.x, screen.y - gesture.lastScreen.y);
+			if (moved <= DRAG_THRESHOLD) return;
+			// It went somewhere: a finger dragging empty space is moving the page.
+			gesture.deferred = null;
+			gesture.panning = true;
+		}
+
+		if (gesture?.panning) {
+			this.owner.navigator.panBy(screen.x - gesture.lastScreen.x, screen.y - gesture.lastScreen.y);
+			gesture.lastScreen = screen;
+			gesture.last = this.owner.toWorld(screen);
+			this.owner.viewChanged();
+			return;
+		}
+
+		if (gesture && !gesture.dragging) {
+			const moved = Math.hypot(screen.x - gesture.lastScreen.x, screen.y - gesture.lastScreen.y);
+			if (moved > DRAG_THRESHOLD) gesture.dragging = true;
+		}
+
+		const pointer = this.toPointer(event, screen);
+		if (gesture) {
+			gesture.last = pointer.world;
+			gesture.lastScreen = screen;
+		}
+		this.owner.tool()?.pointerMove?.(pointer, this.owner.context());
+	};
+
+	private onPointerUp = (event: PointerEvent) => {
+		const screen = this.localPoint(event);
+		const gesture = this.gesture;
+		this.capture(event.pointerId, false);
+		this.touches.delete(event.pointerId);
+
+		if (this.pinch) {
+			// The pinch ends when either finger lifts. The one still down is not
+			// handed to the tool as a fresh press: it did not land where it is now.
+			if (this.touches.size < 2) this.pinch = null;
+			return;
+		}
+		// A finger left over from a pinch, or a third one, has no gesture.
+		if (!gesture) return;
+
+		if (gesture.deferred) {
+			// Lifted where it landed: a tap, which the tool now gets as the press
+			// and release it would have seen from a mouse.
+			const down = gesture.deferred;
+			gesture.deferred = null;
+			this.owner.tool()?.pointerDown?.(this.toPointer(down, gesture.lastScreen), this.owner.context());
+		}
+		const pointer = this.toPointer(event, screen);
+		this.gesture = null;
+
+		if (gesture.panning) {
+			this.owner.setCursor(this.owner.tool()?.cursor ?? null);
+			return;
+		}
+		this.owner.tool()?.pointerUp?.(pointer, this.owner.context());
+	};
+
+	private onPointerLeave = () => {
+		if (this.gesture) return;
+		this.owner.tool()?.pointerLeave?.(this.owner.context());
+	};
+
+	private onWheel = (event: WheelEvent) => {
+		event.preventDefault();
+		const screen = this.localPoint(event);
+		const wheel: EditorWheel = {
+			world: this.owner.toWorld(screen),
+			screen,
+			deltaY: event.deltaY,
+			shift: event.shiftKey,
+			ctrl: event.ctrlKey
+		};
+		if (this.owner.tool()?.wheel?.(wheel, this.owner.context()) === true) return;
+
+		if (event.shiftKey && !event.ctrlKey) {
+			this.owner.navigator.panBy(-event.deltaY, 0);
+		} else {
+			// A circuit editor is not a document: the wheel zooms, as it does in
+			// every schematic tool people already know.
+			this.owner.navigator.zoomAt(screen, Math.exp(-event.deltaY * 0.0015));
+		}
+		this.owner.viewChanged();
+	};
+
+	private onContextMenu = (event: MouseEvent) => {
+		event.preventDefault();
+	};
+}
