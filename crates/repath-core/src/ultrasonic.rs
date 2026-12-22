@@ -42,9 +42,15 @@ pub fn echo_width(metres: f64) -> f64 {
 enum Phase {
     Idle,
     /// The burst is out until `sent`; what is in front is read at `look`.
-    Sending { look: f64, sent: f64, metres: Option<f64> },
+    Sending {
+        look: f64,
+        sent: f64,
+        metres: Option<f64>,
+    },
     /// ECHO is high until then.
-    Hearing { until: f64 },
+    Hearing {
+        until: f64,
+    },
 }
 
 #[derive(Debug, Clone)]
