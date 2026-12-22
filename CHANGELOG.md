@@ -20,7 +20,7 @@ its own signs; before, both lit a mix of bars.
 **The blanking pin of a 7447 wins over its lamp test.** With BI low every
 segment is off, whatever LT says. On the 4511 it is the other way round, and
 stays so.
-([#PR](https://github.com/repath-sim/repath/pull/PR))
+([#155](https://github.com/repath-sim/repath/pull/155))
 
 ---
 
