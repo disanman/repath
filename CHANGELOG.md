@@ -55,6 +55,24 @@ examples, prints the temperature on serial.
 
 ---
 
+## 22 December 2026 — In eight languages
+
+**repath speaks Spanish, Brazilian Portuguese, French, German, Japanese, Hindi and
+Arabic, besides English.** It starts in the language the browser asks for. The
+language menu in the toolbar changes it, and so does the command palette; this
+device remembers. The parts, the examples, the inspector, the scope and what the
+app says of a circuit are translated, and search finds a part by its name in the
+language, by the other names people give it (*condensador*, *resistencia*) and by
+its English one. In Arabic the page is mirrored; the drawing, the plots and the
+values are not. A saved circuit, a link and a run are the same in any language.
+
+No native speaker has read the translations yet, and the menu says so.
+Corrections are welcome, a single word too: CONTRIBUTING says how. What the
+engine and the Arduino compiler say is still in English.
+([#168](https://github.com/repath-sim/repath/pull/168))
+
+---
+
 ## 22 December 2026 — Take the drawing out as an SVG
 
 **File → Export as SVG** writes the schematic as a file that opens as a picture

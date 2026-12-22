@@ -57,5 +57,5 @@
 			}
 		}}
 	/>
-	{#if unit}<span>{unit}</span>{/if}
+	{#if unit}<span class="unit">{unit}</span>{/if}
 </label>

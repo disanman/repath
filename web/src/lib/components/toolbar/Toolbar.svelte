@@ -63,7 +63,7 @@
 		two colours are the brand's fixed Signal blue and Settled green for dark
 		grounds, not theme tokens, so a theme change cannot recolour the logo.
 	-->
-	<strong class="flex shrink-0 items-baseline text-md font-semibold tracking-[-0.035em]">
+	<strong class="brand flex shrink-0 items-baseline text-md font-semibold tracking-[-0.035em]">
 		<svg class="size-[0.95em] translate-y-[0.065em]" viewBox="24 16 96 96" aria-hidden="true">
 			<defs>
 				<linearGradient id="toolbar-signal" x1="40" x2="104" gradientUnits="userSpaceOnUse">
@@ -98,7 +98,7 @@
 		>
 			<Search />
 			<span class="max-[1200px]:hidden">{t('Find…')}</span>
-			<kbd class="ml-auto font-mono text-3xs max-[1200px]:hidden">Ctrl K</kbd>
+			<kbd class="ms-auto font-mono text-3xs max-[1200px]:hidden">Ctrl K</kbd>
 		</Button>
 		<span class="contents narrow:hidden"><ToolbarSeparator /></span>
 
