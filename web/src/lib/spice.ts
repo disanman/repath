@@ -954,15 +954,18 @@ export interface PortInjection {
  * net whose only part was an imported one animated as carrying nothing at all.
  */
 export function portInjections(sub: Subcircuit, instanceName: string): PortInjection[] {
-	const ports = new Set(sub.ports);
+	// By the name SPICE knows a node by, which is any case, to the spelling the
+	// placed part's pin has.
+	const ports = new Map(sub.ports.map((port) => [port.toUpperCase(), port]));
 	const out: PortInjection[] = [];
 	for (const element of sub.elements) {
 		const flow = TERMINAL_FLOW[element.kind];
 		element.nodes.forEach((node, index) => {
 			const terminal = flow[index];
-			if (!terminal || !ports.has(node)) return;
+			const port = ports.get(node.toUpperCase());
+			if (!terminal || port === undefined) return;
 			out.push({
-				port: node,
+				port,
 				element: `${instanceName}.${element.name}${terminal.series ?? ''}`,
 				sign: terminal.sign
 			});
