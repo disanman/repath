@@ -22,6 +22,16 @@ breadboard*, in the examples, turns a servo with a knob.
 
 ---
 
+## 22 December 2026 — No frequency for a trace that has none
+
+A ring that starts again on every edge of a square wave was given one frequency:
+the mean of the ring and of the waits between, which belonged to neither. A
+3.4 kHz ring on a 100 Hz square read 709 Hz. Now the scope and `repath run` give
+a frequency only where the cycles are alike. Zoom in on the ring, or make the
+run shorter, to read it.
+
+---
+
 ## 22 December 2026 — A temperature sensor
 
 **The TMP36 and the LM35**, the three-legged sensors of a first Arduino kit, are
