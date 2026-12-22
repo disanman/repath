@@ -81,8 +81,10 @@ function build(parts: Placed[], wires: Array<[number, number, number, number]>):
 
 /** A PN2222A, which takes the current of a small motor or a relay: its published SPICE figures. */
 const PN2222A = { is: 14.34e-15, bf: 255.9, vaf: 74.03, cjc: 7.306e-12, tf: 411e-12 };
-/** A 1N4007, across a coil. */
-const RECTIFIER = { model: 'rectifier', ...DIODE_PRESETS.rectifier };
+/** A 1N4148, across the coil of a small relay. */
+const SIGNAL_DIODE = { model: 'silicon', ...DIODE_PRESETS.silicon };
+/** A 1N5819, across one that is switched hundreds of times a second: it has no charge to clear first. */
+const SCHOTTKY = { model: 'schottky', ...DIODE_PRESETS.schottky };
 
 /** The one board a breadboard example is built on. */
 const BOARD = 'board';
@@ -2977,7 +2979,7 @@ export const EXAMPLES: Example[] = [
 		id: 'breadboard-uno-motor',
 		name: 'Uno motor on a breadboard',
 		description:
-			'The Fade sketch on a DC motor. Pin 9 switches an NPN through 270 Ω, 490 times a second, and the NPN switches the motor on a 6 V battery. The speed goes up and down with the duty. The diode takes the current of the winding when the NPN opens: take it out to see the spike. Turn the load on the motor while it runs.',
+			'The Fade sketch on a DC motor. Pin 9 switches an NPN through 270 Ω, 490 times a second, and the NPN switches the motor on a 6 V battery. The speed goes up and down with the duty. The fast diode takes the current of the winding when the NPN opens: take it out to see the spike. Turn the load on the motor while it runs.',
 		stopTime: 4,
 		build: () =>
 			build(
@@ -2993,7 +2995,7 @@ export const EXAMPLES: Example[] = [
 					{ kind: 'battery', name: 'BT1', x: 0, y: 0, params: { voltage: 6, r_int: 0.4 } },
 					{ kind: 'resistor', name: 'R1', x: 0, y: 0, params: { resistance: 270, tolerance: 5 } },
 					{ kind: 'npn', name: 'Q1', x: 0, y: 0, params: PN2222A },
-					{ kind: 'diode', name: 'D1', x: 0, y: 0, params: RECTIFIER }
+					{ kind: 'diode', name: 'D1', x: 0, y: 0, params: SCHOTTKY }
 				],
 				[]
 			),
@@ -3038,7 +3040,7 @@ export const EXAMPLES: Example[] = [
 					{ kind: 'relay', name: 'K1', x: 0, y: 0 },
 					{ kind: 'resistor', name: 'R1', x: 0, y: 0, params: { resistance: 270, tolerance: 5 } },
 					{ kind: 'npn', name: 'Q1', x: 0, y: 0, params: PN2222A },
-					{ kind: 'diode', name: 'D1', x: 0, y: 0, params: RECTIFIER },
+					{ kind: 'diode', name: 'D1', x: 0, y: 0, params: SIGNAL_DIODE },
 					{ kind: 'resistor', name: 'R2', x: 0, y: 0, params: { resistance: 330, tolerance: 5 } },
 					{ kind: 'led', name: 'D2', x: 0, y: 0, params: { colour: 'green' } }
 				],

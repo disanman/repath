@@ -573,6 +573,8 @@ function compileFresh(
 			// Nor is a matrix module's DOUT: it is there to chain the next
 			// module on, and the last one in a chain, or the only one, has it open.
 			if (instance.kind === MATRIX_KIND && pin.name === 'DOUT') continue;
+			// Nor is the contact of a relay that a circuit has no use for.
+			if (instance.kind === 'relay' && (pin.name === 'no' || pin.name === 'nc')) continue;
 			// Nor is a logic output nothing reads: a flip-flop's Q̅, the spare half
 			// of a dual part, the last stage of a divider whose carry goes nowhere.
 			// A real board leaves those open as a matter of course; what is worth a

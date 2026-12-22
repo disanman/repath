@@ -17,8 +17,11 @@
 
 export const MOTOR_KIND = 'motor';
 
-/** Radians a second for each volt on the engine's speed node. */
-export const SPEED_PER_VOLT = 10;
+/**
+ * Radians a second for each volt on the engine's speed node. Its friction comes
+ * on over the first volt, so a stalled motor creeps by some of this: 20 r/min.
+ */
+export const SPEED_PER_VOLT = 4;
 /** The resistor on the speed node that the drawing reads the speed from, in ohms. */
 const SPEED_SENSE = 1e9;
 
