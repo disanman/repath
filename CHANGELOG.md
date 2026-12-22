@@ -36,7 +36,7 @@ when the browser cancelled it. A drag was counted from the last move, so a slow
 hand never started one. A pan moved the view before the pointer's place was read.
 A pointer the browser took away left a gesture half done.
 
-[#PR](https://github.com/repath-sim/repath/pull/PR)
+([#166](https://github.com/repath-sim/repath/pull/166))
 
 ---
 

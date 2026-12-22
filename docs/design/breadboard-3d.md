@@ -998,7 +998,7 @@ Flat is the default.
    *Checked by:* tools driven through a 3D pointer in Node; browser checks
    that each gesture edits or moves the camera and never both; a trace
    recorded in 3D replays to the same board in the flat view.
-   *Done in the editing pull request.* `three/editor.ts` is the second owner
+   *Done in #166.* `three/editor.ts` is the second owner
    of `canvas/pointers.ts`, and the tools are the flat view's, unchanged: it
    hands them `BoardSource.pick` from the camera's ray. What it adds to the
    table above:
