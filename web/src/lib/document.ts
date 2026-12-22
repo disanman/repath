@@ -33,7 +33,16 @@ export function saveToFile(app: App): void {
  * saved inside a block is the whole circuit, as Save to file is.
  */
 export function saveSvgToFile(app: App): void {
+	// A board has no schematic drawing: its parts have no place on a sheet.
+	if (app.breadboard !== null) {
+		toasts.show('A breadboard has no schematic to export. Open it as a schematic first.');
+		return;
+	}
 	const drawing = app.toDocument().schematic;
+	if (drawing.instances.length === 0 && drawing.wires.length === 0) {
+		toasts.show('Nothing to export: the drawing is empty.');
+		return;
+	}
 	// On white paper: a schematic is read, and dark ink on nothing is invisible in
 	// a light viewer or on a print-out.
 	const blob = new Blob([toSVG(drawing, { background: '#ffffff', ink: '#111111' })], {

@@ -14,8 +14,16 @@
  * reading, and a printer gets a vector file rather than a raster one.
  */
 
-import { printedLabels, labelPosition, JUNCTION_RADIUS } from './draw';
-import { type Instance, type Schematic } from './model';
+import {
+	JUNCTION_RADIUS,
+	labelPlacement,
+	labelPosition,
+	labelTagCentre,
+	portNameCentre,
+	printedLabels,
+	probeLabelPlace
+} from './draw';
+import { LABEL_TAG, clippedName, netNameOf, type Instance, type Schematic } from './model';
 import { junctionDots } from './nets';
 import { instanceBounds, wireBounds } from './scene';
 import { shapeToPathData, symbolGeometry, turnsApart } from './symbols';
@@ -48,9 +56,17 @@ function n(value: number): string {
 	return String(rounded === 0 ? 0 : rounded);
 }
 
-/** Text as XML: a value may hold anything a person typed. */
+/**
+ * What XML 1.0 cannot hold at all, even as a character reference: most control
+ * characters and a surrogate with no partner. A name pasted in from a terminal can
+ * carry one, and one is enough to make a viewer refuse the whole file.
+ */
+const NOT_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+/** Text as XML, in content or in an attribute: a value may hold anything a person typed. */
 function xml(text: string): string {
 	return text
+		.replace(NOT_XML, '')
 		.replace(/&/g, '&amp;')
 		.replace(/</g, '&lt;')
 		.replace(/>/g, '&gt;')
@@ -69,6 +85,9 @@ function placement(instance: Instance): string {
 	return `translate(${n(instance.x)} ${n(instance.y)})${turn}${flip}`;
 }
 
+/** The canvas names its alignments left, center and right; SVG start, middle and end. */
+const ALIGN = { left: 'start', center: 'middle', right: 'end' } as const;
+
 function text(
 	content: string,
 	at: { x: number; y: number },
@@ -84,23 +103,46 @@ function text(
 	const baseline =
 		options.baseline === 'middle' ? 'central' : options.baseline === 'top' ? 'hanging' : 'auto';
 	const weight = options.weight ? ` font-weight="${options.weight}"` : '';
-	return `<text x="${n(at.x)}" y="${n(at.y)}" text-anchor="${anchor}" dominant-baseline="${baseline}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="${n(options.size)}"${weight} fill="${options.ink}">${xml(content)}</text>`;
+	return `<text x="${n(at.x)}" y="${n(at.y)}" text-anchor="${anchor}" dominant-baseline="${baseline}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="${n(options.size)}"${weight} fill="${xml(options.ink)}">${xml(content)}</text>`;
+}
+
+/** The name a net label, a port or a probe wears, as text. */
+function named(instance: Instance, ink: string): string[] {
+	const size = 8;
+	if (instance.kind === 'label') {
+		const name = netNameOf(instance);
+		return [text(clippedName(name ?? instance.name, LABEL_TAG.chars), labelTagCentre(instance), { size, ink })];
+	}
+	if (instance.kind === 'port') return [text(instance.name, portNameCentre(instance), { size, ink })];
+	if (instance.kind === 'probe') {
+		const place = probeLabelPlace(instance);
+		return [
+			text(String(instance.params.label ?? '') || instance.name, place.at, {
+				size: 10,
+				ink,
+				align: ALIGN[place.align],
+				baseline: place.baseline
+			})
+		];
+	}
+	return [];
 }
 
 /** Every part's symbol, as paths in its own frame, and its printed labels. */
 function part(instance: Instance, options: Required<Pick<SvgOptions, 'ink' | 'labels'>>): string[] {
 	const geometry = symbolGeometry(instance.kind, instance.params);
-	// A part's turn is carried by the group, except for the few symbols whose
-	// marks must stay upright on the page — those are built turned, exactly as the
-	// canvas builds them, and the group turns them again.
-	const turn = turnsApart(geometry) && !instance.mirrored ? instance.rotation : 0;
+	// A part's turn and flip are carried by the group, except for the few symbols
+	// whose marks must stay level on the page — those are built against both,
+	// exactly as the canvas builds them, and the group places them again.
+	const turn = turnsApart(geometry) ? instance.rotation : 0;
+	const ink = xml(options.ink);
 	const out: string[] = [`<g transform="${placement(instance)}">`];
 	for (const shape of geometry.shapes) {
-		const d = shapeToPathData(shape, turn);
+		const d = shapeToPathData(shape, turn, instance.mirrored === true);
 		out.push(
 			shape.fill
-				? `<path d="${d}" fill="${options.ink}" stroke="none"/>`
-				: `<path d="${d}" fill="none" stroke="${options.ink}" stroke-width="${n(SYMBOL_WIDTH)}" stroke-linecap="round" stroke-linejoin="round"/>`
+				? `<path d="${d}" fill="${ink}" stroke="none"/>`
+				: `<path d="${d}" fill="none" stroke="${ink}" stroke-width="${n(SYMBOL_WIDTH)}" stroke-linecap="round" stroke-linejoin="round"/>`
 		);
 	}
 	out.push('</g>');
@@ -108,14 +150,19 @@ function part(instance: Instance, options: Required<Pick<SvgOptions, 'ink' | 'la
 	// Symbol text is placed by the turn but printed upright, as on the canvas.
 	for (const label of geometry.labels) {
 		const at = labelPosition(label, instance.rotation, instance.mirrored);
+		const run = labelPlacement(label.anchor, instance.rotation, instance.mirrored);
 		out.push(
 			text(label.text, { x: instance.x + at.x, y: instance.y + at.y }, {
 				size: label.size ?? 11,
 				ink: options.ink,
-				align: label.anchor ?? 'middle'
+				align: ALIGN[run.align],
+				baseline: run.baseline
 			})
 		);
 	}
+	// The names the canvas writes in place of the printed labels: a net label's
+	// name in its tag, a port's in its flag, a probe's beyond its ring.
+	if (options.labels) out.push(...named(instance, options.ink));
 	return out;
 }
 
@@ -128,6 +175,7 @@ function part(instance: Instance, options: Required<Pick<SvgOptions, 'ink' | 'la
 export function toSVG(schematic: Schematic, options: SvgOptions = {}): string {
 	const margin = options.margin ?? DEFAULT_MARGIN;
 	const ink = options.ink ?? DEFAULT_INK;
+	const wireInk = xml(ink);
 	const withLabels = options.labels ?? true;
 
 	// The drawing's own bounds, parts and wires together. A part's symbol reaches
@@ -179,14 +227,14 @@ export function toSVG(schematic: Schematic, options: SvgOptions = {}): string {
 	for (const instance of schematic.instances) {
 		for (const label of symbolGeometry(instance.kind, instance.params).labels) {
 			const at = labelPosition(label, instance.rotation, instance.mirrored);
-			growText(
-				{ x: instance.x + at.x, y: instance.y + at.y },
-				label.text,
-				label.size ?? 11,
-				label.anchor ?? 'middle'
-			);
+			const run = labelPlacement(label.anchor, instance.rotation, instance.mirrored);
+			growText({ x: instance.x + at.x, y: instance.y + at.y }, label.text, label.size ?? 11, ALIGN[run.align]);
 		}
 		if (!withLabels) continue;
+		if (instance.kind === 'probe') {
+			const place = probeLabelPlace(instance);
+			growText(place.at, String(instance.params.label ?? '') || instance.name, 10, ALIGN[place.align]);
+		}
 		for (const label of printed.get(instance.id) ?? []) {
 			growText(label.at, label.text, 10, label.align === 'left' ? 'start' : 'middle');
 		}
@@ -200,7 +248,7 @@ export function toSVG(schematic: Schematic, options: SvgOptions = {}): string {
 	const body: string[] = [];
 	if (options.background) {
 		body.push(
-			`<rect x="${n(left)}" y="${n(top)}" width="${n(width)}" height="${n(height)}" fill="${options.background}"/>`
+			`<rect x="${n(left)}" y="${n(top)}" width="${n(width)}" height="${n(height)}" fill="${xml(options.background)}"/>`
 		);
 	}
 
@@ -209,7 +257,7 @@ export function toSVG(schematic: Schematic, options: SvgOptions = {}): string {
 	for (const wire of schematic.wires) {
 		const points = wire.points.map((p) => `${n(p.x)},${n(p.y)}`).join(' ');
 		body.push(
-			`<polyline points="${points}" fill="none" stroke="${ink}" stroke-width="${n(WIRE_WIDTH)}" stroke-linecap="round" stroke-linejoin="round"/>`
+			`<polyline points="${points}" fill="none" stroke="${wireInk}" stroke-width="${n(WIRE_WIDTH)}" stroke-linecap="round" stroke-linejoin="round"/>`
 		);
 	}
 
@@ -217,7 +265,7 @@ export function toSVG(schematic: Schematic, options: SvgOptions = {}): string {
 	// canvas draws them from the same list, and without them a crossing and a
 	// junction are the same picture, which is a different circuit on paper.
 	for (const dot of junctionDots(schematic)) {
-		body.push(`<circle cx="${n(dot.x)}" cy="${n(dot.y)}" r="${n(JUNCTION_RADIUS)}" fill="${ink}"/>`);
+		body.push(`<circle cx="${n(dot.x)}" cy="${n(dot.y)}" r="${n(JUNCTION_RADIUS)}" fill="${wireInk}"/>`);
 	}
 
 	for (const instance of schematic.instances) {
