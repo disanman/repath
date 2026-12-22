@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { t } from '$lib/i18n';
+	import { say, t } from '$lib/i18n';
 	import { Button, TextArea } from '$lib/ui';
 	import { app } from '$lib/state.svelte';
 
@@ -14,7 +14,7 @@
 	function run() {
 		const { ids, error } = app.importSubcircuits(source);
 		if (error) {
-			outcome = error;
+			outcome = say(error);
 			return;
 		}
 		outcome = null;

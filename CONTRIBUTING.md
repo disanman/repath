@@ -76,7 +76,7 @@ cd ../cli && npm test       # the command line
 ```
 
 And the browser checks, in `tests/e2e`: the built site served by `vite preview`
-on `localhost:5202` and driven by a headless Chromium — every example opened
+on `127.0.0.1:5202` and driven by a headless Chromium — every example opened
 and run, the editing gestures, sharing and saving, the layout at three widths.
 CI runs them against the same build it deploys.
 
@@ -135,6 +135,10 @@ t('Place {part}', { part })                // one sentence, never glued from pie
 tn(count, '{count} net', '{count} nets')   // one that depends on a count
 tr(definition.label)                       // one that comes from a table
 ```
+
+A text made away from the screen, such as a warning about the circuit or a reason
+something was refused, is `later('…', values)`, and `say(text)` where it is shown:
+what a circuit comes out as may not depend on the language.
 
 One with markup in it is a `<Message text="…">`. The English is the key, so there
 is nothing else to fill in, and you are not asked to translate: until somebody

@@ -65,12 +65,59 @@ function find(key: string): Entry | undefined {
 function fill(message: string, values: Readonly<Record<string, Value>> | undefined): string {
 	if (!values) return message;
 	return message.replace(/\{(\w+)\}/g, (hole, name: string) => {
-		const value = values[name];
-		if (value === undefined) return hole;
+		const given = values[name];
+		if (given === undefined) return hole;
+		// A sentence inside another, as the reason in "Could not open it: …".
+		const value = typeof given === 'string' ? say(given) : given;
 		// Isolated, or "R1 → 5 V" is reordered by the right-to-left text around it.
 		return language.rtl ? `\u2068${value}\u2069` : String(value);
 	});
 }
+
+/**
+ * Texts made where the language must not matter, by the English they came out
+ * as: the message and its values, to be said in the language of the moment.
+ */
+const made = new Map<string, { message: string; values?: Readonly<Record<string, Value>> }>();
+const MADE = 5000;
+
+/**
+ * The English of a message, for a text that is worked out with something else,
+ * compared, or kept: a netlist's warnings, a refusal. It never looks up the
+ * language, so nothing worked out with it is worked out again for a new one.
+ * `say` puts it in the language where it is shown.
+ */
+export function later<const M extends string>(message: Written<M>, ...[values]: Values<M>): string {
+	const known = values as Readonly<Record<string, Value>> | undefined;
+	const english = known ? message.replace(/\{(\w+)\}/g, (hole, name: string) => String(known[name] ?? hole)) : message;
+	made.delete(english);
+	made.set(english, { message, values: known });
+	if (made.size > MADE) {
+		for (const [key, { values }] of made) {
+			if (!values) continue;
+			made.delete(key);
+			break;
+		}
+	}
+	return english;
+}
+
+/** What `later` gave, in the language. Any other text comes back as it is. */
+export function say(english: string): string {
+	const known = made.get(english);
+	return known ? fill(text(find(known.message), known.message), known.values) : english;
+}
+
+/** `a`, `a and b`, `a, b and c`, through `later`. */
+export function listed(items: readonly string[]): string {
+	if (items.length <= 1) return items[0] ?? '';
+	const start = items.slice(0, -1).reduce((first, next) => later('{first}, {next}', { first, next }));
+	return later('{first} and {last}', { first: start, last: items[items.length - 1] });
+}
+
+/** Whole sentences one after another, through `later`. */
+export const sentences = (items: readonly string[]): string =>
+	items.length === 0 ? '' : items.reduce((first, next) => later('{first} {next}', { first, next }));
 
 const text = (entry: Entry | undefined, key: string): string =>
 	entry === undefined ? key : typeof entry === 'string' ? entry : entry.other;

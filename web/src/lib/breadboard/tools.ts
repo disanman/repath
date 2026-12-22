@@ -13,6 +13,7 @@
  * in a source; without one they lay the table out from the app.
  */
 
+import { later } from '../i18n';
 import type { EditorPointer, EditorWheel, Tool, ToolContext } from '../canvas';
 import { recentParts } from '../parts/recent.svelte';
 import { app } from '../state.svelte';
@@ -391,7 +392,7 @@ export function createBoardTool(source: BoardSource = {}): BoardTool {
 				case 'jumper': {
 					if (!moved) break;
 					const to = holeAt(board.table, board.breadboard, pointer.world);
-					if (!to) say('A jumper ends in a hole.');
+					if (!to) say(later('A jumper ends in a hole.'));
 					else if (to.on !== done.from.on || to.hole !== done.from.hole) say(app.addJumper(done.from, to));
 					break;
 				}
