@@ -9,6 +9,7 @@
 	 * frequency and level, and the THD of the strongest is given, counting the
 	 * 2nd to the 10th harmonic.
 	 */
+	import { t, tn } from '$lib/i18n';
 	import { untrack } from 'svelte';
 	import { Select, UnitField } from '$lib/ui';
 	import { app } from '$lib/state.svelte';
@@ -50,25 +51,25 @@
 	const PADDING = { left: 58, right: 14, top: 10, bottom: 24 };
 	const FONT_PX = 11;
 
-	const WINDOW_ITEMS: Array<{ value: WindowKind; label: string; description: string }> = [
-		{ value: 'rectangular', label: 'Rectangular', description: 'No window. Exact only for whole periods; leaks otherwise.' },
-		{ value: 'hann', label: 'Hann', description: 'General purpose' },
-		{ value: 'blackman-harris', label: 'Blackman-Harris', description: 'Sidelobes −92 dB: small harmonics next to a large tone' },
-		{ value: 'flat-top', label: 'Flat top', description: 'Flat to 0.01 dB: for level readings' }
-	];
-	const SPAN_ITEMS: Array<{ value: SpectrumSpan; label: string; description: string }> = [
-		{ value: 'window', label: 'Screen', description: 'The visible screen' },
-		{ value: 'periods', label: 'Periods', description: 'Whole periods, up to the right edge of the screen' },
-		{ value: 'memory', label: 'Memory', description: 'All samples in memory: finest frequency step' }
-	];
-	const SCALE_ITEMS = [
-		{ value: 'db', label: 'dBV', description: 'dB re 1 V peak' },
-		{ value: 'linear', label: 'V', description: 'Peak volts' }
-	];
-	const AXIS_ITEMS = [
-		{ value: 'log', label: 'log f', description: 'Logarithmic frequency axis' },
-		{ value: 'linear', label: 'lin f', description: 'Linear frequency axis' }
-	];
+	const windowItems: Array<{ value: WindowKind; label: string; description: string }> = $derived([
+		{ value: 'rectangular', label: t('Rectangular'), description: t('No window. Exact only for whole periods; leaks otherwise.') },
+		{ value: 'hann', label: 'Hann', description: t('General purpose') },
+		{ value: 'blackman-harris', label: 'Blackman-Harris', description: t('Sidelobes −92 dB: small harmonics next to a large tone') },
+		{ value: 'flat-top', label: t('Flat top'), description: t('Flat to 0.01 dB: for level readings') }
+	]);
+	const spanItems: Array<{ value: SpectrumSpan; label: string; description: string }> = $derived([
+		{ value: 'window', label: t('Screen'), description: t('The visible screen') },
+		{ value: 'periods', label: t('Periods'), description: t('Whole periods, up to the right edge of the screen') },
+		{ value: 'memory', label: t('Memory'), description: t('All samples in memory: finest frequency step') }
+	]);
+	const scaleItems = $derived([
+		{ value: 'db', label: 'dBV', description: t('dB re 1 V peak') },
+		{ value: 'linear', label: 'V', description: t('Peak volts') }
+	]);
+	const axisItems = $derived([
+		{ value: 'log', label: t('log f'), description: t('Logarithmic frequency axis') },
+		{ value: 'linear', label: t('lin f'), description: t('Linear frequency axis') }
+	]);
 
 	/**
 	 * The spectrum, recomputed at most a few times a second while the run goes.
@@ -368,31 +369,31 @@
 	});
 </script>
 
-<section class="spectrum" aria-label="Spectrum">
+<section class="spectrum" aria-label={t('Spectrum')}>
 	<div class="controls">
-		<span class="title eyebrow">Spectrum</span>
+		<span class="title eyebrow">{t('Spectrum')}</span>
 		{#if sources.length > 1}
 			<Select
 				size="sm"
 				items={sources}
 				value={String(Math.min(app.spectrum.source, sources.length - 1))}
 				onChange={(value) => app.setSpectrum({ source: Number(value) })}
-				aria-label="Trace to transform"
+				aria-label={t('Trace to transform')}
 			/>
 		{/if}
 		<Select
 			size="sm"
-			items={WINDOW_ITEMS}
+			items={windowItems}
 			value={app.spectrum.window}
 			onChange={(value) => app.setSpectrum({ window: value as WindowKind })}
-			aria-label="FFT window"
+			aria-label={t('FFT window')}
 		/>
 		<Select
 			size="sm"
-			items={SPAN_ITEMS}
+			items={spanItems}
 			value={app.spectrum.span}
 			onChange={(value) => app.setSpectrum({ span: value as SpectrumSpan })}
-			aria-label="FFT span"
+			aria-label={t('FFT span')}
 		/>
 		{#if app.spectrum.span === 'periods'}
 			<UnitField
@@ -404,34 +405,34 @@
 					if (Number.isFinite(parsed) && parsed >= 1) app.setSpectrum({ periods: parsed });
 				}}
 				title={whole
-					? 'Number of periods. Whole periods put the tone on a bin.'
-					: 'No period found on screen: the span is the screen'}
-				aria-label="Periods to transform"
+					? t('Number of periods. Whole periods put the tone on a bin.')
+					: t('No period found on screen: the span is the screen')}
+				aria-label={t('Periods to transform')}
 			/>
 		{/if}
 		<Select
 			size="sm"
-			items={SCALE_ITEMS}
+			items={scaleItems}
 			value={app.spectrum.scale}
 			onChange={(value) => app.setSpectrum({ scale: value as 'db' | 'linear' })}
-			aria-label="Level scale"
+			aria-label={t('Level scale')}
 		/>
 		<Select
 			size="sm"
-			items={AXIS_ITEMS}
+			items={axisItems}
 			value={app.spectrum.axis}
 			onChange={(value) => app.setSpectrum({ axis: value as 'log' | 'linear' })}
-			aria-label="Frequency axis"
+			aria-label={t('Frequency axis')}
 		/>
 		{#if result}
-			<span class="facts" title="Frequency step · points · time span">
-				Δf {formatWithUnit(result.df, 'Hz', 3)} · {result.n} pts · {formatWithUnit(to - from, 's', 3)}
+			<span class="facts" title={t('Frequency step · points · time span')}>
+				Δf {formatWithUnit(result.df, 'Hz', 3)} · {tn(result.n, '{count} pt', '{count} pts')} · {formatWithUnit(to - from, 's', 3)}
 			</span>
 		{/if}
 	</div>
 	<div class="plot" bind:this={host}>
 		<canvas
-			aria-label="Spectrum plot"
+			aria-label={t('Spectrum plot')}
 			bind:this={canvas}
 			style:width="{size.width}px"
 			style:height="{size.height}px"
@@ -440,14 +441,14 @@
 		></canvas>
 		{#if !result}
 			<p class="empty">
-				{!time ? 'Press Run to see a spectrum.' : samples ? 'No samples in the span yet.' : 'Plot a trace to see its spectrum.'}
+				{!time ? t('Press Run to see a spectrum.') : samples ? t('No samples in the span yet.') : t('Plot a trace to see its spectrum.')}
 			</p>
 		{:else}
 			<div class="tones">
 				{#if readout}
 					<span class="dim">{formatWithUnit(readout.hz, 'Hz', 4)} · {levelText(readout.volts)}</span>
 				{/if}
-				<span title="Time average (bin 0)">
+				<span title={t('Time average (bin 0)')}>
 					<span class="dim">DC</span> {formatWithUnit(result.dc, 'V', 3)}
 				</span>
 				{#each tones as tone, i (tone.bin)}
@@ -458,7 +459,10 @@
 				{/each}
 				{#if thd}
 					<span
-						title="THD of tone 1, harmonics 2 to {THD_HARMONICS} ({thd.harmonics.length} below Nyquist)"
+						title={t('THD of tone 1, harmonics 2 to {last} ({count} below Nyquist)', {
+							last: THD_HARMONICS,
+							count: thd.harmonics.length
+						})}
 					>
 						<span class="dim">THD</span>
 						{(thd.thd * 100).toPrecision(3)}% ({dbv(thd.thd).toFixed(1)} dB)
@@ -466,9 +470,9 @@
 				{:else if tones.length > 0}
 					<span
 						class="dim"
-						title="Too few periods of tone 1 to separate its harmonics with this window. Widen the screen or use more periods."
+						title={t('Too few periods of tone 1 to separate its harmonics with this window. Widen the screen or use more periods.')}
 					>
-						THD needs ≥{periodsForDistortion(app.spectrum.window)} periods
+						{t('THD needs ≥{count} periods', { count: periodsForDistortion(app.spectrum.window) })}
 					</span>
 				{/if}
 			</div>
