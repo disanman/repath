@@ -105,31 +105,60 @@ export function generateSchematic(
 	breadboard: Breadboard,
 	connectivity: Connectivity = boardConnectivity(schematic, breadboard)
 ): Schematic {
-	const parts = schematic.instances;
-	const order = new Map(parts.map((part, i) => [part.id, i]));
-	const pinsOf = (part: Instance) => definitionFor(part).pins;
-	const netOf = (part: Instance, pin: PinDef) => connectivity.netOfPin.get(pinKey(part.id, pin.name)) ?? -1;
-	const isGround = (net: number) => connectivity.nets[net]?.isGround ?? false;
-
 	// Where each part is on the table, left to right, for the order of rows and
 	// slots: by its holes, on a board or in the Uno's sockets alike.
 	const table = layTable(schematic, breadboard);
-	const boardX = new Map<string, number>();
+	const across = new Map<string, number>();
 	for (const placement of breadboard.placements) {
 		let x = Infinity;
 		for (const end of Object.values(placement.legs)) {
 			const at = 'on' in end ? endPoint(table, end) : null;
 			if (at) x = Math.min(x, at.x);
 		}
-		boardX.set(placement.part, x);
+		across.set(placement.part, x);
 	}
+	const plugged = new Set<string>();
+	const mark = (end: LegEnd) => {
+		if ('on' in end) plugged.add(pinKey(end.on, end.hole));
+	};
+	for (const placement of breadboard.placements) Object.values(placement.legs).forEach(mark);
+	for (const jumper of breadboard.jumpers) [jumper.from, jumper.to].forEach(mark);
+	return arrangeSchematic(schematic, connectivity, { across, plugged });
+}
+
+/** What is known of a circuit besides its connections, to draw it by. */
+export interface Arrangement {
+	/** Where each part is, left to right, by id. Parts not in it come after, in the document's order. */
+	across?: ReadonlyMap<string, number>;
+	/** Of a board's pins that are one copper, the ones in use, by `pinKey`: the label goes on one of these. */
+	plugged?: ReadonlySet<string>;
+	/** Names already given to nets, by index. Each is on the drawing as a label. */
+	names?: ReadonlyMap<number, string>;
+	/** Steady voltage sources that feed the circuit, by id: drawn on the left as a battery is. */
+	supplies?: ReadonlySet<string>;
+}
+
+/**
+ * A drawing of any circuit, from what its pins are joined to. `connectivity` is
+ * by the ids of `schematic`'s own parts; where they stand in it means nothing.
+ */
+export function arrangeSchematic(
+	schematic: Schematic,
+	connectivity: Connectivity,
+	{ across: boardX = new Map(), plugged = new Set(), names: given = new Map(), supplies: feeding = new Set() }: Arrangement = {}
+): Schematic {
+	const parts = schematic.instances;
+	const order = new Map(parts.map((part, i) => [part.id, i]));
+	const pinsOf = (part: Instance) => definitionFor(part).pins;
+	const netOf = (part: Instance, pin: PinDef) => connectivity.netOfPin.get(pinKey(part.id, pin.name)) ?? -1;
+	const isGround = (net: number) => connectivity.nets[net]?.isGround ?? false;
 	const byBoard = (a: Instance, b: Instance) =>
 		(boardX.get(a.id) ?? Infinity) - (boardX.get(b.id) ?? Infinity) || order.get(a.id)! - order.get(b.id)!;
 
 	// Names. Those the document's own parts join by are never given to a net
 	// here, or the drawing would join what the board keeps apart.
-	const taken = new Set(parts.map(netNameOf).filter((name): name is string => name !== null));
-	const names = new Map<number, string>();
+	const taken = new Set([...parts.map(netNameOf).filter((name): name is string => name !== null), ...given.values()]);
+	const names = new Map(given);
 	/** A name made up for a net: `N1`, `N2`, never one already taken. */
 	let auto = 1;
 	const madeUp = (): string => {
@@ -154,7 +183,8 @@ export function generateSchematic(
 
 	// Supplies: the nets a board's rails or a battery hold.
 	const supplies = new Set<number>();
-	const sources = parts.filter((part) => isBoard(part) || part.kind === 'battery');
+	const isCell = (part: Instance) => part.kind === 'battery' || feeding.has(part.id);
+	const sources = parts.filter((part) => isBoard(part) || isCell(part));
 	for (const source of sources) {
 		const rails = chipOf(source.kind)?.power?.rails;
 		for (const pin of pinsOf(source)) {
@@ -167,9 +197,9 @@ export function generateSchematic(
 			if (rails) name(net, joined?.[0] ?? pin.name, `${source.name}.${pin.name}`);
 		}
 	}
-	for (const battery of sources.filter((source) => source.kind === 'battery')) {
+	for (const battery of sources.filter(isCell)) {
 		const [plus, minus] = ['plus', 'minus'].map((n) => pinsOf(battery).find((p) => p.name === n)!);
-		const volts = Number(battery.params.voltage ?? 9);
+		const volts = Number(battery.params.voltage ?? battery.params.value ?? 9);
 		const grounded = isGround(netOf(battery, minus));
 		name(netOf(battery, plus), grounded ? `${volts}V` : `${battery.name}+`, `${battery.name}+`);
 		name(netOf(battery, minus), `${battery.name}-`, `${battery.name}-`);
@@ -180,12 +210,6 @@ export function generateSchematic(
 	// Which of a board's header pins to label: one of each run of pins that are
 	// one copper (its three GND), the one with a jumper in it if any, and only
 	// on a net that something else is on too.
-	const used = new Set<string>();
-	const mark = (end: LegEnd) => {
-		if ('on' in end) used.add(`${end.on}:${end.hole}`);
-	};
-	for (const placement of breadboard.placements) Object.values(placement.legs).forEach(mark);
-	for (const jumper of breadboard.jumpers) [jumper.from, jumper.to].forEach(mark);
 	/** A pin's copper on its part: its joined run on a board, or the pin itself. */
 	const copper = (part: Instance, pin: PinDef) => {
 		const run = chipOf(part.kind)?.joined?.find((list) => list.includes(pin.name));
@@ -211,7 +235,7 @@ export function generateSchematic(
 		for (const run of runs.values()) {
 			const net = netOf(board, run[0]);
 			if ((coppers.get(net)?.size ?? 0) < 2) continue;
-			labelled.push(run.find((pin) => used.has(`${board.id}:${pin.name}`)) ?? run[0]);
+			labelled.push(run.find((pin) => plugged.has(pinKey(board.id, pin.name))) ?? run[0]);
 		}
 		headerPins.set(board.id, labelled);
 		for (const pin of labelled) name(netOf(board, pin), pin.name, `${board.name}.${pin.name}`);
@@ -512,7 +536,7 @@ export function generateSchematic(
 		return box;
 	};
 	const sourceBoards = sources.filter(isBoard);
-	const batteries = sources.filter((source) => source.kind === 'battery');
+	const batteries = sources.filter(isCell);
 	let boardY = 0;
 	for (const board of sourceBoards) {
 		const from = instances.length;
