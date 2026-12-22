@@ -34,8 +34,13 @@ export interface BoardPreview {
 		 */
 		table?: Table;
 	};
-	/** A jumper as it would lie, end to end through its bends. */
-	jumper?: { path: readonly Point[]; colour: JumperColour };
+	/**
+	 * A jumper as it would lie, end to end through its bends. `replaces` is the
+	 * jumper of the document it is a new place for, which a view that draws the
+	 * real one too may leave out while this is held; `held` is the end the
+	 * hand has, the first or the last of the path, which a view may draw lifted.
+	 */
+	jumper?: { path: readonly Point[]; colour: JumperColour; replaces?: string; held?: 'start' | 'end' };
 	/** Where ends would go, each with whether a hole would refuse it. */
 	ends: readonly PreviewEnd[];
 	/**

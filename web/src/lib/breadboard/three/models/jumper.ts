@@ -167,6 +167,17 @@ export function plugPieces(end: Vec3): Piece[] {
 	];
 }
 
+/**
+ * Which end of a jumper a piece of `jumperPieces` belongs to: the wire first,
+ * then the pieces of each end's plug, in the order `jumperPieces` lays them.
+ * Null for the wire itself.
+ */
+export function plugEnd(index: number): 'from' | 'to' | null {
+	const per = plugPieces([0, 0, 0]).length;
+	if (index < 1) return null;
+	return index <= per ? 'from' : 'to';
+}
+
 /** A wire along a path whose ends plug in or not: one that does starts inside its sleeve, where its pin leaves off. */
 export function wireTube(path: readonly Vec3[], colour: string, plugged: { from: boolean; to: boolean }): Piece {
 	const inside = (end: Vec3): Vec3 => [end[0], end[1] + SLEEVE - 1 * MM, end[2]];

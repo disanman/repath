@@ -23,7 +23,7 @@ import type { Breadboard, LegEnd } from '../lower';
 import { BOARD_BODY, holeAt, type Table } from '../table';
 import { unitAt, type Ray, type ViewSize } from './camera';
 import { headerRuns } from './models/holder';
-import { bendPlaces, jumperLift } from './models/jumper';
+import { bendPlaces, jumperLift, plugEnd } from './models/jumper';
 import type { Piece, Quat } from './pieces';
 import type { BoardScene } from './scene';
 import { BOARD_TOP, SOCKET_TOP, endScenePoint, type Vec3 } from './space';
@@ -280,10 +280,12 @@ export function pickRay(ray: Ray, input: PickInput, reach: (distance: number) =>
 	const wider = landed ? reach(landed.distance) / 2 : 0;
 	for (const item of scene.items) {
 		if (item.kind === 'board') continue;
-		for (const piece of item.pieces) {
+		for (const [index, piece] of item.pieces.entries()) {
 			const t = hitPiece(ray, piece, wider);
 			if (t === null || (body && t >= body.distance)) continue;
-			const pick: Pick = item.kind === 'jumper' ? { kind: 'jumper', jumper: item.id } : { kind: 'part', part: item.id };
+			// The sleeve of a plug is the end, as seen: a press on it takes the end, not the wire.
+			const end = item.kind === 'jumper' ? plugEnd(index) : null;
+			const pick: Pick = item.kind !== 'jumper' ? { kind: 'part', part: item.id } : end ? { kind: 'jumper-end', jumper: item.id, end } : { kind: 'jumper', jumper: item.id };
 			body = { pick, distance: t, holder: item.kind === 'holder' };
 		}
 	}
