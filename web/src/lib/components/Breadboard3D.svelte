@@ -7,9 +7,11 @@
 	 * Wiring only, as in `Breadboard.svelte`. What is drawn is `boardScene`, how
 	 * it is looked at is `OrbitRig`, and both are checked without a browser.
 	 *
-	 * A preview for now: it is looked at, not built in. The camera is moved by
-	 * the mouse and the wheel. A hole under the pointer lights its net and says
-	 * what it is, and a click picks a part or a jumper for the inspector. A run
+	 * It is built in as the flat board is: the board's own tools, given what the
+	 * camera sees under the pointer (`Editor3D`). What a tool holds is drawn
+	 * lifted over the board, where its legs would land. The camera is moved by
+	 * the middle button, the right one, Ctrl, the wheel, or a press on the bare
+	 * table. A hole under the pointer lights its net and says what it is. A run
 	 * is shown on it, and its push buttons and pots are worked with the pointer.
 	 */
 	import { t } from '$lib/i18n';
@@ -17,16 +19,18 @@
 	import type { Vec2 } from '$lib/canvas';
 	import { stripOf } from '$lib/breadboard/board';
 	import { partBody } from '$lib/breadboard/draw';
+	import { onBoard } from '$lib/breadboard/edit';
 	import { socketPrint } from '$lib/breadboard/footprints';
 	import type { Hovered } from '$lib/breadboard/hover';
 	import { BoardRun } from '$lib/breadboard/liveboard.svelte';
 	import { drawnRatio, webglProbe } from '$lib/breadboard/probe';
 	import { layTable } from '$lib/breadboard/table';
-	import { OrbitRig, mixPose, planeHit, unitAt, type Pose, type Preset } from '$lib/breadboard/three/camera';
+	import { createBoardPlaceTool, createBoardTool, type BoardSource, type BoardTool } from '$lib/breadboard/tools';
+	import { OrbitRig, mixPose, type Pose, type Preset } from '$lib/breadboard/three/camera';
+	import { Editor3D } from '$lib/breadboard/three/editor';
+	import { NO_GHOST, ghostOf } from '$lib/breadboard/three/ghost';
 	import { liveLook, liveTriangles } from '$lib/breadboard/three/live';
-	import { createLookTool } from '$lib/breadboard/three/look';
 	import { bodyFrame, markScene, netFrames, netHoles } from '$lib/breadboard/three/marks';
-	import { pickRay, reachAt } from '$lib/breadboard/three/pick';
 	import { pieceTriangles, type Piece } from '$lib/breadboard/three/pieces';
 	import { boardScene, sceneTriangles } from '$lib/breadboard/three/scene';
 	import { surfaceHeight } from '$lib/breadboard/three/space';
@@ -45,13 +49,6 @@
 	const RESTORE_WAIT = 3000;
 	/** How long a change of preset takes. */
 	const PRESET_TIME = 200;
-	/** Pixels a press moves before it is a drag: as the flat editor counts it. */
-	const DRAG_START = 3;
-	/** Radians of orbit for a pixel of drag. */
-	const ORBIT_RATE = 0.008;
-	/** How much nearer one unit of wheel goes, as a power of e; a pinch on a trackpad arrives finer. */
-	const WHEEL_RATE = 0.0015;
-	const PINCH_RATE = 0.01;
 
 	let host = $state<HTMLDivElement | null>(null);
 	let canvas = $state<HTMLCanvasElement | null>(null);
@@ -69,8 +66,31 @@
 	const compiled = $derived(app.compiledBreadboard);
 	let theme = $state.raw<Theme | null>(null);
 	const selection = $derived(new Set(app.selection));
-	/** The scene as it is drawn: what is selected is tinted, and a selected jumper is thicker. */
-	const drawn = $derived(scene && theme ? markScene(scene, selection, theme.accent) : scene);
+	let editor = $state.raw<Editor3D | null>(null);
+	/** Counts what the tool in hand says it previews: it is read again when it changes. */
+	let previews = $state(0);
+	/** What is held in the hand, drawn lifted. */
+	const ghost = $derived.by(() => {
+		void previews;
+		const active = editor;
+		if (!active || !app.breadboard || !table || !theme) return NO_GHOST;
+		return ghostOf(
+			active.current?.preview() ?? null,
+			{ schematic: app.schematic, breadboard: app.breadboard, table },
+			{ accent: theme.accent, danger: theme.danger },
+			active.pointerAt
+		);
+	});
+	/** The parts and jumpers the held ones replace, joined: the board is made again only when they change. */
+	const hidden = $derived(ghost.hides.join('|'));
+	/** The scene as it is drawn: what is selected is tinted, and a selected jumper is thicker. What is held in the hand is not there. */
+	const drawn = $derived.by(() => {
+		if (!scene || !theme) return scene;
+		const marked = markScene(scene, selection, theme.accent);
+		if (hidden === '') return marked;
+		const away = new Set(hidden.split('|'));
+		return { ...marked, items: marked.items.filter((item) => !away.has(item.id)) };
+	});
 
 	/** What is drawn over the board: a frame round each strip of the hovered net, and round each selected part. */
 	const marks = $derived.by((): { pieces: Piece[]; holes: Map<string, string> } => {
@@ -91,6 +111,8 @@
 			const on = surfaceHeight(app.breadboard, { x: x + w / 2, y: y + h / 2 });
 			pieces.push(...bodyFrame(body.bounds, on, theme.accent));
 		}
+		pieces.push(...ghost.marks);
+		for (const [key, colour] of ghost.holes) holes.set(key, colour);
 		return { pieces, holes };
 	});
 
@@ -114,49 +136,112 @@
 		return { title: strip ? `${name} · ${strip}` : name, net: label, x: hovered.screen.x, y: hovered.screen.y };
 	});
 
-	const look = createLookTool({
-		pick: (screen) => {
-			if (!app.breadboard || !table || !scene) return null;
-			const input = { schematic: app.schematic, breadboard: app.breadboard, table, scene };
-			return pickRay(rig.ray(screen), input, reachAt(rig.size));
-		},
-		board: () => (app.breadboard && compiled ? { breadboard: app.breadboard, holeNet: compiled.holeNet } : null),
-		hover: (next) => {
-			hovered = next;
-			const net = next?.net ?? null;
-			if (net !== app.hoverNet) app.hoverNet = net;
-		},
-		select: (ids) => {
-			if (ids.length !== app.selection.length || ids.some((id, i) => id !== app.selection[i])) app.selection = ids;
-		},
-		operating: () => app.locked,
-		part: (id) => app.schematic.instances.find((i) => i.id === id),
-		press: (id) => app.pressButton(id),
-		release: () => app.releaseButton(),
-		turn: (id, key, value, first) => app.turn(id, key, value, first)
+	/** What the board last refused, said at its foot for a moment. */
+	let note = $state<string | null>(null);
+	let noteTimer: ReturnType<typeof setTimeout> | undefined;
+	function say(text: string) {
+		note = text;
+		clearTimeout(noteTimer);
+		noteTimer = setTimeout(() => (note = null), 3200);
+	}
+	$effect(() => () => clearTimeout(noteTimer));
+	// What the app refuses on its own, a turn from the inspector or a key.
+	$effect(() => {
+		const said = app.boardNote;
+		if (said) untrack(() => say(said.text));
+	});
+
+	/** Whether the run note is drawing the eye: for a moment after an edit was refused, as on the flat board. */
+	let nudged = $state(false);
+	let refusalsSeen = 0;
+	$effect(() => {
+		const count = app.refusals;
+		if (count === refusalsSeen) return;
+		refusalsSeen = count;
+		nudged = true;
+		const settle = setTimeout(() => (nudged = false), 900);
+		return () => clearTimeout(settle);
+	});
+
+	const source: BoardSource = {
+		table: () => table,
+		say,
+		// The editor asks what is under the pointer, with the camera's eye: what the tools may say of it is not the news.
+		hover: () => {},
+		pick: (at) => editor?.pickFor(at) ?? null
+	};
+	const boardTool = createBoardTool(source);
+	// Built once per kind and kept, as on the flat board: a tool holds the turn it was given.
+	const placeTools = new Map<string, BoardTool>();
+	function placeTool(kind: string): BoardTool {
+		let tool = placeTools.get(kind);
+		if (!tool) placeTools.set(kind, (tool = createBoardPlaceTool(kind, source)));
+		return tool;
+	}
+
+	$effect(() => {
+		const element = canvas;
+		if (!element) return;
+		const created = new Editor3D({
+			element,
+			rig,
+			input: () => (app.breadboard && table && scene ? { schematic: app.schematic, breadboard: app.breadboard, table, scene } : null),
+			hover: (next) => {
+				hovered = next;
+				const net = next?.net ?? null;
+				if (net !== app.hoverNet) app.hoverNet = net;
+			},
+			netOf: (key) => app.compiledBreadboard?.holeNet.get(key) ?? null,
+			wiring: () => app.tool.mode === 'wire',
+			placing: () => app.tool.mode === 'place',
+			moved: () => show(),
+			previewed: () => (previews += 1),
+			setCursor: (cursor) => {
+				element.style.cursor = cursor ?? '';
+			}
+		});
+		editor = created;
+		// A handle for the console and for checks run against the dev server, as the flat board has.
+		if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__editor3d = { editor: created, rig, app };
+		return () => {
+			created.dispose();
+			editor = null;
+			if (app.hoverNet !== null) app.hoverNet = null;
+		};
+	});
+
+	$effect(() => {
+		const active = editor;
+		const tool = app.tool;
+		if (!active) return;
+		// A part with no place on a board, still in the hand from the schematic, is put down.
+		if (tool.mode === 'place' && !onBoard(tool.kind)) {
+			untrack(() => (app.tool = { mode: 'select' }));
+			return;
+		}
+		untrack(() => active.setTool(tool.mode === 'place' ? placeTool(tool.kind) : boardTool));
 	});
 
 	// Another circuit, by undo or anything else, has other nets: the hovered one is of the old.
 	$effect(() => {
 		void compiled;
-		untrack(() => look.leave());
-	});
-	$effect(() => () => {
-		look.up();
-		if (app.hoverNet !== null) app.hoverNet = null;
+		untrack(() => {
+			hovered = null;
+			if (app.hoverNet !== null) app.hoverNet = null;
+		});
 	});
 
 	function reducedMotion(): boolean {
 		return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 	}
 
-	/** Where the pointer is over the view with no button held; null when it is not. */
+	/** Where the mouse is over the view with no button held; null when it is not. */
 	let pointer: Vec2 | null = null;
 
 	function show() {
 		stage?.setCamera(rig.frame, rig.pose.distance);
 		// The board moved under the pointer: what is under it now is asked again.
-		if (pointer && !drag) look.move(pointer);
+		if (pointer) editor?.hoverAt(pointer);
 		// Where the camera is, for a check that has to find a hole on the screen.
 		if (canvas) {
 			const { target, distance, turn, tilt } = rig.pose;
@@ -254,7 +339,7 @@
 		const restored = () => {
 			clearTimeout(waiting);
 			const now = untrack(() => drawn);
-			if (now) created.setScene(now);
+			if (now) created.setScene(now, true);
 			// The new scene has no run on it: the run effect puts it back.
 			restores += 1;
 			show();
@@ -292,7 +377,8 @@
 		const shown = drawn;
 		if (!active || !canvas || !shown) return;
 		active.setMarks(marks.pieces, marks.holes);
-		const marked = marks.pieces.reduce((sum, piece) => sum + pieceTriangles(piece), 0);
+		active.setGhost(ghost.pieces);
+		const marked = [...marks.pieces, ...ghost.pieces].reduce((sum, piece) => sum + pieceTriangles(piece), 0);
 		canvas.dataset.budget = String(sceneTriangles(shown) + marked + liveExtra);
 		canvas.dataset.marks = String(marks.pieces.length);
 	});
@@ -370,104 +456,15 @@
 		return () => (alive = false);
 	});
 
-	type Drag = { id: number; mode: 'pan' | 'orbit'; button: number; last: Vec2; started: boolean };
-	let drag: Drag | null = null;
-	/** The pointer that holds a control of a running circuit: a push button, a pot. */
-	let holding: number | null = null;
-
-	function at(event: PointerEvent | WheelEvent): Vec2 {
-		const box = canvas!.getBoundingClientRect();
-		return { x: event.clientX - box.left, y: event.clientY - box.top };
-	}
-
-	function onPointerDown(event: PointerEvent) {
-		if (drag || holding !== null || !canvas) return;
-		// During a run a press on a push button or a pot works it, and the camera stays.
-		if (event.button === 0 && !event.ctrlKey && look.down(at(event))) {
-			settle();
-			holding = event.pointerId;
-			canvas.setPointerCapture(event.pointerId);
-			return;
-		}
-		// The right button, or Ctrl with the left as a trackpad makes one, turns
-		// the camera. Everything else moves it over the table.
-		const orbit = event.button === 2 || (event.button === 0 && event.ctrlKey);
-		if (!orbit && event.button !== 0 && event.button !== 1) return;
-		if (event.button === 1) event.preventDefault();
-		settle();
-		drag = { id: event.pointerId, mode: orbit ? 'orbit' : 'pan', button: event.button, last: at(event), started: false };
-		canvas.setPointerCapture(event.pointerId);
-	}
-
-	function onPointerMove(event: PointerEvent) {
-		if (holding !== null) {
-			if (event.pointerId === holding) look.drag(at(event), event.shiftKey);
-			return;
-		}
-		if (!drag) {
-			// A finger has nothing under it until it presses.
-			if (event.pointerType !== 'touch') look.move((pointer = at(event)));
-			return;
-		}
-		if (event.pointerId !== drag.id) return;
-		const now = at(event);
-		if (!drag.started && Math.hypot(now.x - drag.last.x, now.y - drag.last.y) < DRAG_START) return;
-		if (!drag.started) {
+	/** The pointer, for what the camera moves under it: read from the mouse with no button down. */
+	function trackPointer(event: PointerEvent) {
+		if (event.pointerType === 'touch' || event.buttons !== 0) {
 			pointer = null;
-			look.leave();
-		}
-		drag.started = true;
-		if (drag.mode === 'orbit') {
-			rig.orbit(-(now.x - drag.last.x) * ORBIT_RATE, -(now.y - drag.last.y) * ORBIT_RATE);
-		} else {
-			rig.pan(drag.last, now);
-		}
-		drag.last = now;
-		show();
-	}
-
-	function onPointerUp(event: PointerEvent) {
-		if (holding !== null) {
-			if (event.pointerId !== holding) return;
-			holding = null;
-			look.up();
 			return;
 		}
-		if (!drag || event.pointerId !== drag.id) return;
-		// A press that did not move is a click: it picks what is under it.
-		const click = !drag.started && drag.mode === 'pan' && drag.button === 0 && event.type === 'pointerup';
-		drag = null;
-		if (click) look.click(at(event));
+		const box = canvas!.getBoundingClientRect();
+		pointer = { x: event.clientX - box.left, y: event.clientY - box.top };
 	}
-
-	// Not passive: the page must not scroll or zoom under the wheel.
-	$effect(() => {
-		const element = canvas;
-		if (!element) return;
-		const onWheel = (event: WheelEvent) => {
-			event.preventDefault();
-			// A pot of a running circuit under the pointer turns, a notch a step.
-			if (!event.ctrlKey && look.wheel(at(event), event.deltaY, event.shiftKey)) {
-				settle();
-				return;
-			}
-			settle();
-			if (event.shiftKey && !event.ctrlKey) {
-				// Sideways, by what the wheel's travel covers on the table at this distance.
-				const travel = (event.deltaX || event.deltaY) * unitAt(rig.size, rig.pose.distance);
-				const [x, , z] = rig.frame.right;
-				rig.panBy(x * travel, z * travel);
-			} else {
-				const anchor = at(event);
-				const rate = event.ctrlKey ? PINCH_RATE : WHEEL_RATE;
-				rig.dolly(Math.exp(event.deltaY * rate), planeHit(rig.ray(anchor)) ? anchor : undefined);
-			}
-			pointer = at(event);
-			show();
-		};
-		element.addEventListener('wheel', onWheel, { passive: false });
-		return () => element.removeEventListener('wheel', onWheel);
-	});
 
 	const PRESET_KEYS: Readonly<Record<string, Preset>> = { '0': 'fit', '1': 'top', '2': 'angle', '3': 'low' };
 
@@ -483,9 +480,15 @@
 			}
 			return;
 		}
+		// The tool in hand has first refusal: it may be mid-gesture, or turning a part in the hand.
+		if (editor?.keyDown(event)) {
+			event.preventDefault();
+			return;
+		}
 		if (event.altKey) return;
+		// A view that moves under a part in the hand would move it.
 		if (Object.hasOwn(PRESET_KEYS, event.key)) {
-			preset(PRESET_KEYS[event.key]);
+			if (!editor?.holding) preset(PRESET_KEYS[event.key]);
 			return;
 		}
 		switch (event.key) {
@@ -496,10 +499,24 @@
 				break;
 			case 'f':
 			case 'F':
-				fitToContent();
+				if (!editor?.holding) fitToContent();
+				break;
+			case 'Delete':
+			case 'Backspace':
+				event.preventDefault();
+				app.deleteSelection();
+				break;
+			case 'r':
+			case 'R':
+				app.rotateSelection();
+				break;
+			case 'w':
+			case 'W':
+				app.tool = app.tool.mode === 'wire' ? { mode: 'select' } : { mode: 'wire' };
 				break;
 			case 'Escape':
-				app.selection = [];
+				if (app.tool.mode !== 'select') app.tool = { mode: 'select' };
+				else app.selection = [];
 				break;
 		}
 	}
@@ -507,24 +524,26 @@
 
 <svelte:window onkeydown={onKeyDown} />
 
-<div class="host" bind:this={host} role="application" aria-label={t('Breadboard')} data-render="3d">
-	<canvas
-		bind:this={canvas}
-		data-layer="three"
-		onpointerdown={onPointerDown}
-		onpointermove={onPointerMove}
-		onpointerup={onPointerUp}
-		onpointercancel={onPointerUp}
-		onpointerleave={() => {
-			pointer = null;
-			look.leave();
-		}}
-		oncontextmenu={(event) => {
-			// The right button is the camera's. Linux and macOS ask for the menu at
-			// the press, before any drag can say so, so it is never opened here.
-			event.preventDefault();
-		}}
-	></canvas>
+<div class="stage">
+	<div class="host" bind:this={host} role="application" aria-label={t('Breadboard')} data-render="3d">
+		<canvas
+			bind:this={canvas}
+			data-layer="three"
+			onpointerdown={trackPointer}
+			onpointermove={trackPointer}
+			onpointerleave={() => (pointer = null)}
+			oncontextmenu={(event) => {
+				// The right button is the camera's. Linux and macOS ask for the menu at
+				// the press, before any drag can say so, so it is never opened here.
+				event.preventDefault();
+			}}
+		></canvas>
+	</div>
+	{#if app.locked}
+		<p class="note" role="status" data-nudged={nudged ? '' : undefined}>Running. Stop to edit.</p>
+	{:else if note}
+		<p class="note" role="status" data-testid="board-note">{note}</p>
+	{/if}
 	{#if readout}
 		<div class="readout" data-testid="hole-readout" style="left: {readout.x + 14}px; top: {readout.y + 14}px">
 			<strong>{readout.title}</strong>
@@ -535,6 +554,13 @@
 </div>
 
 <style>
+	.stage {
+		position: relative;
+		width: 100%;
+		height: 100%;
+		min-height: 0;
+	}
+
 	.host {
 		position: relative;
 		width: 100%;
@@ -550,7 +576,6 @@
 		display: block;
 		width: 100%;
 		height: 100%;
-		cursor: grab;
 	}
 
 	.readout {
@@ -576,5 +601,32 @@
 
 	.readout .volts {
 		color: var(--text);
+	}
+
+	/* At the foot of the board, out of the way of the parts: the run, or what was refused. */
+	.note {
+		position: absolute;
+		left: 50%;
+		bottom: 0.75rem;
+		transform: translateX(-50%);
+		max-width: calc(100% - 1.5rem);
+		margin: 0;
+		padding: 0.2rem 0.6rem;
+		border: 1px solid var(--border);
+		border-radius: 999px;
+		background: var(--raised);
+		color: var(--text);
+		font-size: var(--text-2xs);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		pointer-events: none;
+		transition-property: color, border-color;
+		transition-duration: var(--duration-base);
+		transition-timing-function: var(--ease-out-strong);
+	}
+
+	.note[data-nudged] {
+		border-color: var(--accent);
 	}
 </style>

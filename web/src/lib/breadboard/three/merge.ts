@@ -106,3 +106,31 @@ export function merge(parts: readonly Part[], inkOf: (part: Part) => string = (p
 	}
 	return out;
 }
+
+/** Merged blocks one after another, as if their parts had been merged together. */
+export function concat(blocks: readonly Merged[]): Merged {
+	const total = (pick: (block: Merged) => ArrayLike<number>) => blocks.reduce((sum, block) => sum + pick(block).length, 0);
+	const out: Merged = {
+		position: new Float32Array(total((b) => b.position)),
+		normal: new Float32Array(total((b) => b.normal)),
+		color: new Float32Array(total((b) => b.color)),
+		finish: new Float32Array(total((b) => b.finish)),
+		uv: new Float32Array(total((b) => b.uv)),
+		index: new Uint32Array(total((b) => b.index))
+	};
+	let vertices = 0;
+	let corners = 0;
+	let at = { position: 0, finish: 0 };
+	for (const block of blocks) {
+		out.position.set(block.position, at.position);
+		out.normal.set(block.normal, at.position);
+		out.color.set(block.color, at.position);
+		out.finish.set(block.finish, at.finish);
+		out.uv.set(block.uv, at.finish);
+		for (let i = 0; i < block.index.length; i++) out.index[corners + i] = block.index[i] + vertices;
+		vertices += block.position.length / 3;
+		corners += block.index.length;
+		at = { position: at.position + block.position.length, finish: at.finish + block.finish.length };
+	}
+	return out;
+}

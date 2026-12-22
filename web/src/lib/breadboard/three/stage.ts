@@ -52,7 +52,7 @@ import {
 	tableMaterial,
 	type LightLook
 } from './materials';
-import { merge, partsOf, type Merged, type Part } from './merge';
+import { concat, merge, partsOf, type Merged, type Part } from './merge';
 import { BOARD_PRINT } from './models/board';
 import type { HoleSet, Piece } from './pieces';
 import { boardPrintCanvas, holderPrintCanvas, labelCanvas } from './print';
@@ -147,6 +147,34 @@ function geometryOf(merged: Merged, painted = false): BufferGeometry {
 	return geometry;
 }
 
+/** What an item of the scene is made into: its plain solids, and its painted faces by texture. */
+interface Block {
+	sign: string;
+	solid: Merged | null;
+	painted: Map<string, Merged>;
+}
+
+/** The solids of an item, joined. Its lenses, caps and patches of shadow are not in it: the stage draws those one by one. */
+function blockOf(item: BoardScene['items'][number], sign: string): Block {
+	const solids: Part[] = [];
+	const painted = new Map<string, Part[]>();
+	for (const piece of item.pieces) {
+		if (piece.role === 'lens' || piece.role === 'cap' || piece.material === 'shadow') continue;
+		for (const part of partsOf(piece)) {
+			const texture = part.painted && (piece.shape === 'quad' || piece.shape === 'extrude') ? piece.geometry.texture?.name : undefined;
+			if (!texture) solids.push(part);
+			else if (painted.has(texture)) painted.get(texture)!.push(part);
+			else painted.set(texture, [part]);
+		}
+	}
+	return {
+		sign,
+		solid: solids.length > 0 ? merge(solids) : null,
+		// The paint has its own colours: a marked face is a part of the way to the mark's.
+		painted: new Map([...painted].map(([name, parts]) => [name, merge(parts, ({ piece }) => (piece.tint ? mixColour('#ffffff', piece.tint, TINT) : '#ffffff'))]))
+	};
+}
+
 /**
  * What is drawn when. First what is solid, nearest first: a print hides the
  * plastic just under it and the board hides the table, and what is hidden by
@@ -184,9 +212,20 @@ export class Stage {
 	/** What the editor marks: frames, drawn over the board, and the holes in another colour. */
 	private readonly marks = new Group();
 	private markOwned: Array<{ dispose(): void }> = [];
+	/** What is held in the hand while an edit is under way: drawn lit, as the board's own parts are. */
+	private readonly ghost = new Group();
+	private ghostOwned: Array<{ dispose(): void }> = [];
 	private marked: { pieces: readonly Piece[]; holes: ReadonlyMap<string, string> } = { pieces: [], holes: new Map() };
 	/** Whether any hole is in a colour that is not its own. */
 	private tinted = false;
+	/**
+	 * What each item of the scene was made into, by item, with the signature of
+	 * the pieces it was made from. An edit changes a few items: the rest are not
+	 * tessellated again, only joined.
+	 */
+	private blocks = new Map<string, Block>();
+	/** What the scene drawn was made of, to tell a scene that is the same. */
+	private sceneKey = '';
 	/** What a run changes: the caps it moves, the lenses it lights. */
 	private moving: Moving[] = [];
 	private lenses: Lens[] = [];
@@ -227,7 +266,7 @@ export class Stage {
 		this.ground.renderOrder = ORDER.table;
 		this.ground.visible = false;
 		this.ground.onBeforeRender = this.afterShadows;
-		this.scene.add(this.key, this.key.target, this.ground, this.content, this.marks, this.extras, this.lights);
+		this.scene.add(this.key, this.key.target, this.ground, this.content, this.ghost, this.marks, this.extras, this.lights);
 		// What was rendered once, and not from the scene, has to be rendered again. After three.js's own listener, before the page's.
 		canvas.addEventListener('webglcontextrestored', this.relight);
 	}
@@ -280,12 +319,30 @@ export class Stage {
 		this.invalidate();
 	}
 
-	/** Draw this board from now on. */
-	setScene(scene: BoardScene): void {
+	/**
+	 * Draw this board from now on. A scene the same as the one drawn is not
+	 * drawn again, unless `force`: after a lost context, say.
+	 */
+	setScene(scene: BoardScene, force = false): void {
+		const signs = scene.items.map((item) => JSON.stringify(item.pieces));
+		const key = [scene.items.map((item, i) => `${item.id}\n${signs[i]}`).join('\n'), JSON.stringify(scene.holes), JSON.stringify(scene.table), JSON.stringify(scene.bounds)].join('\n');
+		if (!force && key === this.sceneKey) return;
+		this.sceneKey = key;
 		this.clear();
-		const solids: Part[] = [];
 		const patches: Piece[] = [];
-		const painted = new Map<string, Part[]>();
+		const solids: Merged[] = [];
+		const painted = new Map<string, Merged[]>();
+		const kept = new Map<string, Block>();
+		scene.items.forEach((item, at) => {
+			const block = this.blocks.get(item.id)?.sign === signs[at] ? this.blocks.get(item.id)! : blockOf(item, signs[at]);
+			kept.set(item.id, block);
+			if (block.solid) solids.push(block.solid);
+			for (const [name, merged] of block.painted) {
+				if (painted.has(name)) painted.get(name)!.push(merged);
+				else painted.set(name, [merged]);
+			}
+		});
+		this.blocks = kept;
 		for (const item of scene.items) {
 			const body = item.pieces.filter((piece) => piece.role === 'lens' && !piece.light);
 			item.pieces.forEach((piece, index) => {
@@ -304,24 +361,16 @@ export class Stage {
 					patches.push(piece);
 					return;
 				}
-				for (const part of partsOf(piece)) {
-					const texture = part.painted && (piece.shape === 'quad' || piece.shape === 'extrude') ? piece.geometry.texture?.name : undefined;
-					if (!texture) solids.push(part);
-					else if (painted.has(texture)) painted.get(texture)!.push(part);
-					else painted.set(texture, [part]);
-				}
 			});
 		}
 		if (solids.length > 0) {
-			const mesh = this.add(geometryOf(merge(solids)), this.solid);
+			const mesh = this.add(geometryOf(concat(solids)), this.solid);
 			mesh.castShadow = mesh.receiveShadow = true;
 			mesh.renderOrder = ORDER.solid;
 			mesh.onBeforeRender = this.afterShadows;
 		}
-		for (const [name, parts] of painted) {
-			// The paint has its own colours: a marked face is a part of the way to the mark's.
-			const merged = merge(parts, ({ piece }) => (piece.tint ? mixColour('#ffffff', piece.tint, TINT) : '#ffffff'));
-			const mesh = this.add(geometryOf(merged, true), this.print(name));
+		for (const [name, blocks] of painted) {
+			const mesh = this.add(geometryOf(concat(blocks), true), this.print(name));
 			mesh.receiveShadow = true;
 			mesh.renderOrder = name === LABELS ? ORDER.label : ORDER.print;
 			mesh.onBeforeRender = this.afterShadows;
@@ -343,6 +392,28 @@ export class Stage {
 	setMarks(pieces: readonly Piece[], holes: ReadonlyMap<string, string>): void {
 		this.marked = { pieces, holes };
 		this.drawMarks();
+		this.invalidate();
+	}
+
+	/**
+	 * Draw `pieces` over the board, each as it is: the part or the jumper in the
+	 * hand, lifted from where it will land. A few pieces, made again at each
+	 * change; the board is not.
+	 */
+	setGhost(pieces: readonly Piece[]): void {
+		this.ghost.clear();
+		for (const thing of this.ghostOwned) thing.dispose();
+		this.ghostOwned = [];
+		// A patch of shadow is a flat black face as a solid: the part is lifted, and its shadow is not where it was.
+		const solids = pieces.filter((piece) => piece.material !== 'shadow');
+		if (solids.length > 0) {
+			const geometry = geometryOf(merge(solids.flatMap(partsOf)));
+			this.ghostOwned.push(geometry);
+			const mesh = new Mesh(geometry, this.solid);
+			mesh.frustumCulled = false;
+			mesh.renderOrder = ORDER.solid;
+			this.ghost.add(mesh);
+		}
 		this.invalidate();
 	}
 
@@ -563,9 +634,11 @@ export class Stage {
 	private clear(): void {
 		this.content.clear();
 		this.marks.clear();
-		for (const thing of [...this.owned, ...this.markOwned]) thing.dispose();
+		this.ghost.clear();
+		for (const thing of [...this.owned, ...this.markOwned, ...this.ghostOwned]) thing.dispose();
 		this.owned = [];
 		this.markOwned = [];
+		this.ghostOwned = [];
 		this.holes = null;
 		// The run is shown on what is drawn: with that gone it is shown on nothing until it is given again.
 		this.moving = [];
