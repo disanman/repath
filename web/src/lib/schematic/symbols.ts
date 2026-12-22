@@ -312,8 +312,8 @@ const STATIC: Record<string, SymbolGeometry> = {
 	},
 
 	supply: {
-		// Ground's mirror image: a stem up to an arrow, one line all the way. It
-		// had a rail across it with the arrowhead floating loose above.
+		// Ground's mirror image: a stem up to an arrow, saying which way the
+		// potential goes, in one line with nothing across it.
 		shapes: [path('M0 10 V-16 M-7 -9 L0 -16 L7 -9')],
 		labels: []
 	},
