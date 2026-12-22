@@ -20,7 +20,7 @@ changes values, and gives you a link or a file to open in the app. For now it
 makes schematics. Breadboards it can read, run and measure.
 
 It is run from a checkout, and works in one folder that you name. See the README.
-([#PR](https://github.com/repath-sim/repath/pull/PR))
+([#144](https://github.com/repath-sim/repath/pull/144))
 
 ---
 
