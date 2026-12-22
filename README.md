@@ -463,6 +463,17 @@ node dist/repath.mjs run circuit.repath --signal "V(out)" --signal "I(R1)"
 node dist/repath.mjs run circuit.repath --ac --signal "V(out)" --at 1kHz
 ```
 
+`--question` asks more, from a JSON file: buttons and knobs worked during the
+run, a sweep of a source, and limits the circuit must keep. The exit code is 1
+when it does not, so a script can test a circuit.
+
+```json
+{
+  "actions": [{ "at": "0.1 s", "part": "S1", "to": "pressed", "for": "50 ms" }],
+  "limits": [{ "signal": "V(out)", "min": "0 V", "max": "3.4 V" }]
+}
+```
+
 It also makes a circuit from a description in JSON, which says what each pin is
 on and leaves the drawing to repath:
 
@@ -491,25 +502,16 @@ Build it as above, and name one folder for its circuits. For Claude Code:
 claude mcp add repath -- node /path/to/repath/cli/dist/repath.mjs mcp --dir /path/to/circuits
 ```
 
-Claude Desktop, Cursor and most others take the same as JSON:
-
-```json
-{
-  "mcpServers": {
-    "repath": {
-      "command": "node",
-      "args": ["/path/to/repath/cli/dist/repath.mjs", "mcp", "--dir", "/path/to/circuits"]
-    }
-  }
-}
-```
+Claude Desktop, Cursor, VS Code and what to do when it does not connect:
+[cli/README.md](cli/README.md).
 
 Schematics and breadboards both work. On a breadboard the agent says what is
 joined, and repath chooses the holes and the jumpers. An Uno runs a sketch the
 agent writes. To compile one, stage the app's compiler first: `npm run avr` in
 `web/`. Without it the agent can still load a HEX file.
 
-It reads and writes `.repath` files in that folder and nothing else. It talks to
+It reads and writes `.repath` files in that folder. The one other thing it keeps
+is the compiled Arduino core, in your user's cache folder. It talks to
 the program that started it, opens no port and sends nothing anywhere. How it is
 made, and why: [docs/design/agents.md](docs/design/agents.md).
 

@@ -43,15 +43,23 @@ function register(server: McpServer, tool: Tool): void {
 			outputSchema: sent(tool.output, 'output', tool.output['~standard'].validate),
 			annotations: {
 				readOnlyHint: tool.reads ?? false,
-				destructiveHint: !tool.reads,
-				idempotentHint: tool.reads ?? tool.repeats ?? false,
+				// Of a tool that only reads, these two say nothing.
+				...(tool.reads ? {} : { destructiveHint: true, idempotentHint: tool.repeats ?? false }),
 				openWorldHint: false
 			}
 		},
 		async (args: unknown, ctx) => {
-			const { signal } = ctx.mcpReq;
+			const { signal, notify, _meta } = ctx.mcpReq;
+			const token = _meta?.progressToken;
+			let steps = 0;
+			const progress = (message: string) => {
+				if (token === undefined) return;
+				const params = { progressToken: token, progress: ++steps, message };
+				// A client that is gone cannot be told, and the answer will find that out.
+				void notify({ method: 'notifications/progress', params }).catch(() => {});
+			};
 			try {
-				const given = await tool.run(readAs(tool.input, args ?? {}), signal);
+				const given = await tool.run(readAs(tool.input, args ?? {}), { signal, progress });
 				const answer = clean(given instanceof Shown ? given.answer : given) as Record<string, unknown>;
 				const picture =
 					given instanceof Shown ? [{ type: 'image' as const, data: given.png.toString('base64'), mimeType: 'image/png' }] : [];

@@ -73,7 +73,39 @@ A circuit is named parts, and what each of their pins is on.
 - \`V(out)\` is a net to 0 V, \`V(R1.a)\` a pin, \`V(a,b)\` a difference, \`I(R1)\` a current through a part.
 - Use \`from\` to leave out the settling, and \`at\` to read levels at given times.
 - For a filter use analysis \`ac\`, with \`"ac": 1\` on the source.
-- Work out by hand what you expect, and compare.
+- For a transfer curve or a threshold use analysis \`dc\`: \`{ "analysis": "dc", "dc_source": "V2", "dc_start": "0 V", "dc_stop": "5 V", "at": ["2.5 V"] }\`. Each point is a circuit at rest, so a circuit with memory needs a transient run with a slow ramp.
+- Work out by hand what you expect, and hold the circuit to it with \`limits\`.
+
+## Working it by hand
+
+\`actions\` of simulate are what a person does during the run. The file does not change.
+
+\`\`\`json
+[
+  { "at": "0.1 s", "part": "S1", "to": "pressed", "for": "50 ms" },
+  { "at": "0.5 s", "part": "RV1", "set": { "position": "75%" } }
+]
+\`\`\`
+
+- A push-button is pressed or released, a switch closed or open, a logic toggle high or low.
+- \`set\` gives a part a new value, as a hand on a knob does. Not each value can change during a run: the fault says so.
+- Without \`for\`, it stays. An action at 0 is not one: set that in the circuit.
+- A contact bounces for as long as its \`bounce\` says.
+
+## Limits
+
+\`\`\`json
+[
+  { "signal": "V(out)", "min": "3.2 V", "max": "3.4 V" },
+  { "signal": "V(out)", "at": "0.2 s", "min": "4.5 V" },
+  { "signal": "V(out)", "measure": "frequency_hz", "min": "950 Hz", "max": "1050 Hz" },
+  { "signal": "D1", "measure": "on_fraction", "min": 0.4, "max": 0.6 }
+]
+\`\`\`
+
+- With no \`measure\` and no \`at\`, the level must stay inside for all of the run. \`from\` leaves out the start.
+- \`limits.passed\` is true only if each limit was kept and the run got to its end.
+- Do not make a limit wider to pass. Say what the circuit does.
 
 ## Checks and faults
 

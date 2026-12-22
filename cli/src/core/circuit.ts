@@ -30,7 +30,7 @@ import {
 } from './catalog';
 import { choices, refuse, Refusal, type Fault } from './faults';
 import { boardFaults, buildBoard, type BoardAsk } from './bench';
-import type { Description, JumperSpec, Patch, RunSpec } from './language';
+import { analysisOf, appAnalysis, type Description, type JumperSpec, type Patch, type RunSpec } from './language';
 import { GROUND, nameFault, partId, unnamed, wire, type PartIntent, type Wired } from './wiring';
 
 /** More parts than anyone draws, and few enough to lay out and check at once. */
@@ -204,7 +204,7 @@ export function describe(circuit: Circuit): Description {
 		...(opened.breadboard ? { jumpers: jumpersOf(circuit) } : {}),
 		// Said even when empty: left out, it means the named nets.
 		probes: probesOf(circuit).map(({ net }) => net),
-		run: describeRun(opened.stopTime, settings, document.settings)
+		run: describeRun(opened.stopTime, parts, settings, document.settings)
 	};
 }
 
@@ -244,12 +244,21 @@ function describeParams(part: Instance): Params {
 	return out;
 }
 
-function describeRun(stopTime: number, settings: RunSettings, given: CircuitSettings): RunSpec {
+/** What a source is set in, which is what a sweep of it goes along. */
+const sweepUnit = (parts: ReadonlyArray<{ name: string; kind: string }>, source: string | undefined): 'V' | 'A' =>
+	parts.find(({ name }) => name === source)?.kind === 'isource' ? 'A' : 'V';
+
+function describeRun(stopTime: number, parts: readonly Instance[], settings: RunSettings, given: CircuitSettings): RunSpec {
 	const base = readSettings();
 	const out: RunSpec = { stop: writeQuantity(stopTime, 's') };
-	if (settings.analysis === 'frequency') out.analysis = 'ac';
+	if (settings.analysis !== base.analysis) out.analysis = analysisOf(settings.analysis);
 	if (given.acStart !== undefined && settings.acStart !== base.acStart) out.ac_start = writeQuantity(settings.acStart, 'Hz');
 	if (given.acStop !== undefined && settings.acStop !== base.acStop) out.ac_stop = writeQuantity(settings.acStop, 'Hz');
+	if (settings.dcSource !== base.dcSource) out.dc_source = settings.dcSource;
+	const unit = sweepUnit(parts, settings.dcSource);
+	if (settings.dcStart !== base.dcStart) out.dc_start = writeQuantity(settings.dcStart, unit);
+	if (settings.dcStop !== base.dcStop) out.dc_stop = writeQuantity(settings.dcStop, unit);
+	if (settings.dcStep !== base.dcStep) out.dc_step = writeQuantity(settings.dcStep, unit);
 	if (settings.temperature !== base.temperature) out.temperature = settings.temperature;
 	if (settings.logicFamily !== base.logicFamily) out.logic_family = settings.logicFamily;
 	if (settings.sample !== base.sample) out.sample = settings.sample;
@@ -306,7 +315,7 @@ export function writeCircuit(description: Description): Written {
 		if (spec.holes && !onBoard) faults.push(boardOnly(`${at}.holes`));
 	}
 	if (description.jumpers && !onBoard) faults.push(boardOnly('jumpers'));
-	const run = readRun(description.run ?? {}, usualStop(parts), {}, faults);
+	const run = readRun(description.run ?? {}, parts, usualStop(parts), {}, faults);
 	const wired = finish(parts, faults);
 	const probes = readProbes(description.probes, wired, faults);
 	if (faults.length > 0) throw new Refusal(faults);
@@ -424,6 +433,7 @@ export function editCircuit(circuit: Circuit, patch: Patch, { redraw = false }: 
 
 	const run = readRun(
 		patch.run === null ? {} : (patch.run ?? {}),
+		parts,
 		patch.run === null || patch.run?.stop === null ? usualStop(parts) : opened.stopTime,
 		patch.run === null ? {} : document.settings,
 		faults
@@ -617,6 +627,7 @@ interface Run {
 
 function readRun(
 	spec: { [K in keyof RunSpec]?: RunSpec[K] | null },
+	parts: readonly PartIntent[],
 	stopTime: number,
 	settings: CircuitSettings,
 	faults: Fault[]
@@ -633,9 +644,25 @@ function readRun(
 		else out.settings[key] = value;
 	};
 	if (spec.stop !== undefined && spec.stop !== null) out.stopTime = positive(spec.stop, 's', 'run.stop') ?? stopTime;
-	if (spec.analysis !== undefined) set('analysis', spec.analysis === 'ac' ? 'frequency' : null);
+	if (spec.analysis !== undefined) set('analysis', !spec.analysis || spec.analysis === 'transient' ? null : appAnalysis(spec.analysis));
 	if (spec.ac_start !== undefined) set('acStart', spec.ac_start === null ? null : positive(spec.ac_start, 'Hz', 'run.ac_start'));
 	if (spec.ac_stop !== undefined) set('acStop', spec.ac_stop === null ? null : positive(spec.ac_stop, 'Hz', 'run.ac_stop'));
+	if (spec.dc_source !== undefined) {
+		const names = parts.map(({ name }) => name);
+		if (spec.dc_source !== null && !names.includes(spec.dc_source)) {
+			faults.push({
+				code: 'unknown_part',
+				at: 'run.dc_source',
+				message: `There is no part ${spec.dc_source}.`,
+				...choices(spec.dc_source, names)
+			});
+		} else set('dcSource', spec.dc_source);
+	}
+	const unit = sweepUnit(parts, out.settings.dcSource);
+	for (const [field, key] of [['dc_start', 'dcStart'], ['dc_stop', 'dcStop'], ['dc_step', 'dcStep']] as const) {
+		const value = spec[field];
+		if (value !== undefined) set(key, value === null ? null : readQuantity(value, unit, `run.${field}`, faults));
+	}
 	if (spec.temperature !== undefined) set('temperature', spec.temperature);
 	if (spec.sample !== undefined) set('sample', spec.sample || null);
 	if (spec.logic_family !== undefined) {
