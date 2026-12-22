@@ -26,7 +26,7 @@ export const QuestionShape = {
 		.min(1)
 		.max(SIGNAL_LIMIT)
 		.optional()
-		.describe('V(net), V(R1.a), V(a,b) for a difference, I(R1) for a current. The probes or named nets unless said'),
+		.describe('V(net), V(R1.a), V(a,b) for a difference, I(R1) for the current into its first pin, so below 0 in a source that gives. The probes or named nets unless said'),
 	at: z
 		.array(Value)
 		.max(TIMES_LIMIT)

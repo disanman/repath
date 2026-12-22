@@ -4,8 +4,9 @@ import { z } from 'zod';
 import type { AcAnswer } from './ac';
 import { readQuantity, SHARE } from './catalog';
 import type { DcAnswer } from './dc';
-import type { Fault } from './faults';
+import { Refusal, type Fault } from './faults';
 import { Value, type Analysis } from './language';
+import type { Signal } from './signals';
 import type { TransientAnswer } from './transient';
 
 type Level = number | string;
@@ -38,8 +39,8 @@ export const LimitShape = z.strictObject({
 	measure: z
 		.enum(Object.keys(MEASURES) as [Measure, ...Measure[]])
 		.optional()
-		.describe('Left out: the level at the time in at, or without at the level all through the run. duty, overshoot and on_fraction are parts of 1'),
-	at: Value.optional().describe('One time, frequency or source value'),
+		.describe('Left out: the level at the time in at, or without at the level all through the run. duty, overshoot and on_fraction are parts of 1. For corner_hz, one corner from min to max is enough'),
+	at: Value.optional().describe('One time, frequency or source value: for a level, gain_db or phase_deg only'),
 	min: Value.optional(),
 	max: Value.optional(),
 	is: z.enum(['low', 'high']).optional().describe('For a logic signal')
@@ -87,7 +88,7 @@ export function readLimit(
 		faults.push({ code: 'missing_field', at: `${place}.at`, message: 'Say at which frequency.' });
 	}
 	if (measure && measure !== 'gain_db' && measure !== 'phase_deg' && at !== undefined) {
-		faults.push({ code: 'one_of', at: `${place}.at`, message: `${measure} is of the whole run. Leave out at, or leave out measure for the level at that time.` });
+		faults.push({ code: 'one_of', at: `${place}.at`, message: `${measure} is of the whole run. Leave out at, and give min and max.${analysis === 'ac' ? '' : ' Or leave out measure for the level at that time.'}` });
 	}
 	if (min === undefined && max === undefined && is === undefined) {
 		faults.push({ code: 'missing_field', at: place, message: 'Give min, max or both. For a logic signal, give is.' });
@@ -105,6 +106,17 @@ export function readLimit(
 	}
 	if (faults.length > known) return null;
 	return { signal, measure, at, min: low, max: high, is };
+}
+
+/** Refuse a level in volts of a logic signal, and low or high of a voltage: held to those, neither ever passes. */
+export function mustFit(limits: readonly Limit[], signals: readonly Signal[]): void {
+	const faults = limits.flatMap(({ signal, measure, is }, i): Fault[] => {
+		const kind = signals.find(({ text }) => text === signal)?.kind;
+		if (!kind || measure || (kind === 'logic') === (is !== undefined)) return [];
+		const message = kind === 'logic' ? `${signal} is a logic level. Give is: low or high.` : `${signal} is a ${kind}, and not a logic level. Give min, max or both.`;
+		return [{ code: 'one_of', at: `limits.${i}`, message }];
+	});
+	if (faults.length > 0) throw new Refusal(faults);
 }
 
 type Answer = TransientAnswer | AcAnswer | DcAnswer;

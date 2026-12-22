@@ -6,7 +6,7 @@ import { valueAt } from '$lib/measure';
 import { withoutInitialConditions } from '$lib/schematic/netlist';
 import type { Circuit } from './circuit';
 import { choices, refuse, Refusal, type Fault } from './faults';
-import { held, type Held } from './limits';
+import { held, mustFit, type Held } from './limits';
 import { quantity, readWanted, type Asked } from './question';
 import { failed, mustCompile, readSignals, round, ZERO } from './signals';
 
@@ -56,6 +56,8 @@ export async function simulateDc(circuit: Circuit, asked: Asked): Promise<Held<D
 			message: `A dc sweep reads voltages and currents, and ${logic.text} is a logic level.`
 		});
 	}
+
+	mustFit(wanted.limits, signals);
 
 	// A charge a part starts with belongs to a run in time, as in the app.
 	const netlist = withoutInitialConditions(circuit.compiled.netlist);

@@ -10,7 +10,7 @@ import { formatWithUnit } from '$lib/units';
 import { planActions } from './actions';
 import type { Circuit } from './circuit';
 import { choices, Refusal, type Fault } from './faults';
-import { held, type Held } from './limits';
+import { held, mustFit, type Held } from './limits';
 import { quantity, readWanted, SIGNAL_LIMIT, type Asked } from './question';
 import { failed, mustCompile, readSignals, round, ZERO, type Signal } from './signals';
 
@@ -92,6 +92,7 @@ export function simulateTransient(circuit: Circuit, asked: Asked, shouldStop: St
 	const works = planActions(circuit, asked.actions ?? [], stop, faults);
 	if (faults.length > 0) throw new Refusal(faults);
 	const signals = readSignals(circuit, wanted.signals);
+	mustFit(wanted.limits, signals);
 
 	let run: LiveRun;
 	try {

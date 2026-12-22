@@ -70,7 +70,7 @@ A circuit is named parts, and what each of their pins is on.
 
 ## Measuring
 
-- \`V(out)\` is a net to 0 V, \`V(R1.a)\` a pin, \`V(a,b)\` a difference, \`I(R1)\` a current through a part.
+- \`V(out)\` is a net to 0 V, \`V(R1.a)\` a pin, \`V(a,b)\` a difference, \`I(R1)\` the current into the first pin of a part. In a source that gives it is below 0: hold \`I(V1)\` to a \`min\` of -2 mA for less than 2 mA.
 - Use \`from\` to leave out the settling, and \`at\` to read levels at given times.
 - For a filter use analysis \`ac\`, with \`"ac": 1\` on the source.
 - For a transfer curve or a threshold use analysis \`dc\`: \`{ "analysis": "dc", "dc_source": "V2", "dc_start": "0 V", "dc_stop": "5 V", "at": ["2.5 V"] }\`. Each point is a circuit at rest, so a circuit with memory needs a transient run with a slow ramp.
