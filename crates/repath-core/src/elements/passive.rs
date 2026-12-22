@@ -315,7 +315,7 @@ impl Element for Capacitor {
     }
 
     fn corner(&mut self) {
-        self.charge.restart();
+        self.charge.restart(self.i_prev);
     }
 
     fn ac_stamp(&self, sys: &mut ComplexSystem, ctx: &AcCtx) {
@@ -484,7 +484,7 @@ impl Element for Inductor {
     }
 
     fn corner(&mut self) {
-        self.flux.restart();
+        self.flux.restart(self.v_prev);
     }
 
     fn ac_stamp(&self, sys: &mut ComplexSystem, ctx: &AcCtx) {
@@ -893,7 +893,8 @@ impl Element for Transformer {
     }
 
     fn corner(&mut self) {
-        self.flux.restart();
+        // The primary's, the one the trace follows, less what its copper drops.
+        self.flux.restart(self.v_prev[0] - self.r1 * self.i_prev[0]);
     }
 
     fn ac_stamp(&self, sys: &mut ComplexSystem, ctx: &AcCtx) {
