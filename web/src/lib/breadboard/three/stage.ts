@@ -404,8 +404,10 @@ export class Stage {
 		this.ghost.clear();
 		for (const thing of this.ghostOwned) thing.dispose();
 		this.ghostOwned = [];
-		if (pieces.length > 0) {
-			const geometry = geometryOf(merge(pieces.flatMap(partsOf)));
+		// A patch of shadow is a flat black face as a solid: the part is lifted, and its shadow is not where it was.
+		const solids = pieces.filter((piece) => piece.material !== 'shadow');
+		if (solids.length > 0) {
+			const geometry = geometryOf(merge(solids.flatMap(partsOf)));
 			this.ghostOwned.push(geometry);
 			const mesh = new Mesh(geometry, this.solid);
 			mesh.frustumCulled = false;

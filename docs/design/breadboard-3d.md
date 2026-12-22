@@ -1031,6 +1031,16 @@ Flat is the default.
      world read before a pan or pinch moved the view; `lostpointercapture` not
      heard; a drag counted from the last move and not from the press.
    - A press on a push button no longer selects it, as on the flat board.
+   - The sleeve of a jumper's plug is its end as seen: a press on it takes the
+     end (`plugEnd` in `models/jumper.ts` says which end a piece of the jumper is
+     of), and a press on the wire between takes the wire. The ends are also found
+     within reach of the hole, as before, for a plug seen from straight above.
+   - `Stage.setScene` keeps what each item was made into, by item and the
+     signature of its pieces, and joins the blocks again (`concat`): taking a
+     held part out of the scene, turning a trimmer or selecting a part tessellates
+     that item and no other, and a scene that is the same as the one drawn
+     draws nothing and leaves the shadow map as it is. The ghost and the marks
+     are meshes of their own and never touch the shadow map.
 8. **Touch.** One and two fingers as in the table, tilt against pinch, the
    top-down inset.
    *Checked by:* the gesture decisions as pure functions in Node; browser
