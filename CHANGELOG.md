@@ -18,6 +18,18 @@ switch and the wire rings. A counter counts the ring as three presses, an
 Arduino Uno on the same wire does too, and you fix it with a resistor or in the
 sketch. All of it is the app's own engine and drawing, running as you read. Its
 circuits open in the app. The app stays where it was, and so does every link.
+([#159](https://github.com/repath-sim/repath/pull/159))
+
+---
+
+## 22 December 2026 — An AI agent can program the Uno
+
+**"Blink an LED with an Uno" now works from start to finish.** An AI agent can
+write the sketch, compile it with the same compiler the app has, put it in the
+Uno and run it. It sees what the sketch printed, how often each LED blinked and
+what the sketch used that is not simulated. A sketch that does not compile
+changes nothing, and the agent gets the compiler's messages.
+([#152](https://github.com/repath-sim/repath/pull/152))
 
 ---
 

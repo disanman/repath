@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
+	import Message from '$lib/i18n/Message.svelte';
 	import type { Instance } from '$lib/schematic/model';
 	import { bjtFromCard, cardFor, diodeFromCard, mosfetFromCard, parseModelCards } from '$lib/spice';
 	import { app } from '$lib/state.svelte';
@@ -51,13 +53,15 @@
 </script>
 
 <section class="flex flex-col gap-1.5">
-	<h3 class={sectionTitle}>SPICE model</h3>
+	<h3 class={sectionTitle}>{t('SPICE model')}</h3>
 	{#if card}
 		<p class={hint}>
-			Uses <strong class="text-fg">{card.name}</strong>. It overrides the fields above.
+			<Message text={'Uses {model}. It overrides the fields above.'}>
+				{#snippet model()}<strong class="text-fg">{card.name}</strong>{/snippet}
+			</Message>
 		</p>
 		{#if card.ignored.length > 0}
-			<p class={hint}>Not modelled: {card.ignored.join(', ')}.</p>
+			<p class={hint}>{t('Not modelled: {names}.', { names: card.ignored.join(', ') })}</p>
 		{/if}
 	{/if}
 	<TextArea
@@ -78,7 +82,7 @@
 			clearTimeout(settling);
 			app.setParam(instance.id, 'spice', e.currentTarget.value);
 		}}
-		aria-label="SPICE model card"
+		aria-label={t('SPICE model card')}
 		class="w-full resize-y rounded-control border border-border bg-canvas px-2 py-1.5 font-mono text-3xs leading-normal text-fg outline-none field"
 	/>
 	{#if cardProblem}<p class={problem} role="alert">{cardProblem}</p>{/if}

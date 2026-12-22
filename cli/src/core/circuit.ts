@@ -14,7 +14,7 @@ import { parseDocument, serializeDocument, toDocument, type CircuitSettings, typ
 import { openCircuit, readSettings, type OpenedCircuit, type RunSettings } from '$lib/open';
 import { LOGIC_FAMILIES } from '$lib/schematic/logic';
 import { chipOf, definitionFor, netNameOf, type Instance, type Schematic } from '$lib/schematic/model';
-import { compileSchematic, NO_GROUND, type CompileResult } from '$lib/schematic/netlist';
+import { compileSchematic, NO_GROUND, noProgram, type CompileResult } from '$lib/schematic/netlist';
 import { pinKey, probePin, tidiedWires } from '$lib/schematic/nets';
 import {
 	isSymbol,
@@ -104,7 +104,10 @@ export function readCircuit(text: string): Circuit {
 				message: message === NO_GROUND ? `Nothing is on ${GROUND}, which is 0 V. Put a pin on it.` : message
 			})),
 			...mistakes.map(({ message }): Check => ({ level: 'warning', message })),
-			...unreplaced(compiled.warnings, mistakes).map((message): Check => ({ level: 'warning', message })),
+			...unreplaced(compiled.warnings, mistakes).map((message): Check => {
+				const idle = parts.find((part) => message === noProgram(part.name));
+				return { level: 'warning', message: idle ? `${idle.name} has no program, so it does nothing.` : message };
+			}),
 			// On a board the mistakes above say it, and by which strips.
 			...(board ? [] : shorted(nets, parts))
 		]
@@ -180,9 +183,12 @@ export function describe(circuit: Circuit): Description {
 	for (const part of parts) {
 		const params = describeParams(part);
 		const pins: Record<string, string> = {};
+		const same = chipOf(part.kind)?.joined ?? [];
 		for (const { name } of definitionFor(part).pins) {
 			const net = on.get(`${part.name}.${name}`);
-			if (net !== undefined) pins[name] = net;
+			// Of pins that are one conductor inside the part, the first says it for all.
+			const said = same.some((list) => list.indexOf(name) > 0);
+			if (net !== undefined && !said) pins[name] = net;
 		}
 		const holes = holesOf(circuit, part);
 		described[part.name] = {
@@ -513,6 +519,12 @@ function inPlace(circuit: Circuit, parts: readonly PartIntent[], probes: string[
 	});
 }
 
+/** The same document with other parameters in one part. */
+export function withParams(circuit: Circuit, name: string, params: Params): string {
+	const parts = intentsOf(circuit).map((part) => (part.name === name ? { ...part, params: { ...part.params, ...params } } : part));
+	return inPlace(circuit, parts, null, { stopTime: circuit.opened.stopTime, settings: circuit.document.settings ?? {} });
+}
+
 /** The parts of a circuit that was read, as they would have been asked for. */
 function intentsOf({ parts, nets }: Circuit): PartIntent[] {
 	const byPin = new Map<string, string>();
@@ -645,7 +657,12 @@ function readProbes(given: string[] | undefined, wired: Wired | null, faults: Fa
 	if (!wired) return [];
 	const handle = (pin: string) => probePin(partId(pin.slice(0, pin.indexOf('.'))), pin.slice(pin.indexOf('.') + 1));
 	const watchable = wired.nets.filter((net) => net.name !== GROUND);
-	if (!given) return watchable.filter((net) => net.name !== null).slice(0, 4).map((net) => handle(net.pins[0]));
+	if (!given) {
+		const named = watchable.filter((net) => net.name !== null);
+		// Where nothing has a name, what goes from one part to another.
+		const between = watchable.filter((net) => new Set(net.pins.map((pin) => pin.slice(0, pin.indexOf('.')))).size > 1);
+		return (named.length > 0 ? named : between).slice(0, 4).map((net) => handle(net.pins[0]));
+	}
 	const found: string[] = [];
 	given.forEach((text, i) => {
 		const net = watchable.find((n) => n.name === text || n.pins.includes(text));

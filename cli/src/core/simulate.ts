@@ -18,6 +18,8 @@ import { measure, measureBurst, measureLogic, valueAt } from '$lib/measure';
 import { locateFailure, partOf } from '$lib/schematic/culprits';
 import { withoutInitialConditions } from '$lib/schematic/netlist';
 import { formatWithUnit } from '$lib/units';
+import { unsimulatedMessage } from '$lib/schematic/chips-mcu';
+import { appendSerial } from '$lib/serial-log';
 import { netCalled, probesOf, type Circuit } from './circuit';
 import { quoted } from './catalog';
 import { choices, refuse, Refusal, type Fault } from './faults';
@@ -72,6 +74,18 @@ export interface TransientAnswer {
 	signals: Record<string, Reading>;
 	leds?: Record<string, { max_a: number; average_a: number; on_fraction: number; frequency_hz?: number }>;
 	burned_out?: Array<{ part: string; time_s: number; peak_a: number; rated_a: number }>;
+	/** What each program had to say, for those that said something. */
+	chips?: Record<string, ChipReport>;
+}
+
+export interface ChipReport {
+	/** What it printed, the end of it if that was long. */
+	serial?: string;
+	serial_bytes?: number;
+	/** What it used that is not simulated, or that did not answer. */
+	notices?: string[];
+	/** Why its processor stopped. */
+	stopped?: { reason: string; time_s: number };
 }
 
 export interface AcReading {
@@ -110,8 +124,11 @@ function readSignals(circuit: Circuit, asked: string[] | undefined): Signal[] {
 		refuse({
 			code: 'nothing_to_measure',
 			at: 'signals',
-			message: 'Say what to measure. Example: V(R1.a), I(R1).',
-			valid: nets.filter((net) => net.name !== GROUND && net.pins.length > 1).map((net) => `V(${net.name})`).slice(0, 20)
+			message: 'No net has a name, so say what to measure.',
+			valid: [
+				...nets.filter((net) => net.name !== GROUND && net.pins.length > 1).map((net) => `V(${net.name})`),
+				...currentCandidates(opened.schematic, compiled.netlist).map((part) => `I(${part.name})`)
+			].slice(0, 20)
 		});
 	}
 	if (wanted.length > SIGNAL_LIMIT) {
@@ -344,10 +361,12 @@ export function simulateTransient(circuit: Circuit, question: Question, shouldSt
 				max_a: round(m.max),
 				average_a: round(m.mean),
 				on_fraction: round(on.mean),
-				...(on.frequency !== null ? { frequency_hz: round(on.frequency) } : {})
+				// Of the current itself: an edge can cross the level of light twice, and would count as a blink more.
+				...(on.mean > 0 && on.mean < 1 && m.frequency !== null ? { frequency_hz: round(m.frequency) } : {})
 			};
 		}
 
+		const chips = chipReports(circuit, run);
 		return {
 			analysis: 'transient',
 			simulated_s: round(reached),
@@ -364,11 +383,31 @@ export function simulateTransient(circuit: Circuit, question: Question, shouldSt
 							rated_a: failure.rated
 						}))
 					}
-				: {})
+				: {}),
+			...(Object.keys(chips).length > 0 ? { chips } : {})
 		};
 	} finally {
 		run.free();
 	}
+}
+
+/** The most of what a program printed that is passed on: an agent reads all of it, and pays for it. */
+const SERIAL_LIMIT = 1500;
+
+function chipReports(circuit: Circuit, run: LiveRun): Record<string, ChipReport> {
+	const reports: Record<string, ChipReport> = {};
+	for (const { name, params } of circuit.parts) {
+		const state = 'firmware' in params ? run.mcuState(name, 0) : null;
+		if (!state) continue;
+		const { serial, sent, notices, fault } = state;
+		const report: ChipReport = {
+			...(sent > 0 ? { serial: appendSerial('', serial.map(({ byte }) => byte)).slice(-SERIAL_LIMIT), serial_bytes: sent } : {}),
+			...(notices.length > 0 ? { notices: notices.map(({ peripheral }) => unsimulatedMessage(peripheral)) } : {}),
+			...(fault ? { stopped: { reason: fault.message, time_s: round(fault.time) } } : {})
+		};
+		if (Object.keys(report).length > 0) reports[name] = report;
+	}
+	return reports;
 }
 
 /** The current an indicator LED can be seen at. */
