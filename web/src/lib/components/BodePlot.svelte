@@ -8,6 +8,7 @@
 	 * and here the two quantities have nothing to do with each other numerically —
 	 * the only thing they share is the frequency they were measured at.
 	 */
+	import { t, tc } from '$lib/i18n';
 	import { app } from '$lib/state.svelte';
 	import { formatWithUnit } from '$lib/units';
 	import { bodePanels, phaseStep, stepsWithin, type Rect } from '$lib/plot-layout';
@@ -273,8 +274,8 @@
 		ctx.fillStyle = colour('--label-dim');
 		ctx.textAlign = 'left';
 		ctx.textBaseline = 'top';
-		ctx.fillText('magnitude', PADDING.left + 6, PADDING.top + 2);
-		ctx.fillText('phase (dashed)', PADDING.left + 6, phaseTop + 2);
+		ctx.fillText(tc('axis', 'magnitude'), PADDING.left + 6, PADDING.top + 2);
+		ctx.fillText(tc('axis', 'phase (dashed)'), PADDING.left + 6, phaseTop + 2);
 	}
 
 	const readout = $derived.by(() => {
@@ -319,7 +320,7 @@
 
 <div class="bode" bind:this={host}>
 	<canvas
-		aria-label="Frequency response plot"
+		aria-label={t('Frequency response plot')}
 		bind:this={canvas}
 		style:width="{size.width}px"
 		style:height="{size.height}px"
@@ -329,10 +330,10 @@
 
 	{#if !app.acResult}
 		<p class="empty">
-			{app.running ? 'Sweeping…' : 'Press Run to sweep.'}
+			{app.running ? t('Sweeping…') : t('Press Run to sweep.')}
 		</p>
 	{:else if traces.length === 0}
-		<p class="empty">Tick a net to plot its response.</p>
+		<p class="empty">{t('Tick a net to plot its response.')}</p>
 	{/if}
 
 	{#if readout && readout.values.length > 0}

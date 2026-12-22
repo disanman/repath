@@ -38,6 +38,7 @@ schematic, both domains, no converters placed by hand.</sub>
 - **On a breadboard too.** Plug parts into an 830-hole board, wire them with
   jumpers to an Arduino Uno, and run it; the board names the beginner's mistakes.
 - **Shareable.** The whole circuit fits in a URL, so a link is a working circuit.
+  It can also go live into a page of your own: see [docs/embed.md](docs/embed.md).
 
 ## Contents
 

@@ -7,6 +7,7 @@
 	 * past. On, the rest — source, edge, level, holdoff, position, hysteresis —
 	 * with level and hysteresis on automatic until a value is typed.
 	 */
+	import { t, tc } from '$lib/i18n';
 	import { ArrowDownRight, ArrowUpRight } from '@lucide/svelte';
 	import { Button, Select, UnitField } from '$lib/ui';
 	import { app } from '$lib/state.svelte';
@@ -25,55 +26,55 @@
 
 	let { sources, status, resolved, arm }: Props = $props();
 
-	const MODES: Array<{ value: TriggerMode; label: string; description: string }> = [
-		{ value: 'off', label: 'Off', description: 'The screen rolls' },
-		{ value: 'auto', label: 'Auto', description: 'Holds on a trigger. Rolls if there is none for one screen.' },
-		{ value: 'normal', label: 'Normal', description: 'Shows only triggered screens. Holds the last one.' },
-		{ value: 'single', label: 'Single', description: 'Stops the run on the first trigger' }
-	];
+	const modes: Array<{ value: TriggerMode; label: string; description: string }> = $derived([
+		{ value: 'off', label: t('Off'), description: t('The screen rolls') },
+		{ value: 'auto', label: t('Auto'), description: t('Holds on a trigger. Rolls if there is none for one screen.') },
+		{ value: 'normal', label: t('Normal'), description: t('Shows only triggered screens. Holds the last one.') },
+		{ value: 'single', label: t('Single'), description: t('Stops the run on the first trigger') }
+	]);
 
-	const STATUS: Record<TriggerStatus, string> = {
-		triggered: "trig'd",
-		auto: 'auto',
-		waiting: 'waiting',
-		armed: 'armed',
-		captured: 'stopped'
-	};
+	const states: Record<TriggerStatus, string> = $derived({
+		triggered: tc('trigger', "trig'd"),
+		auto: tc('trigger', 'auto'),
+		waiting: tc('trigger', 'waiting'),
+		armed: tc('trigger', 'armed'),
+		captured: tc('trigger', 'stopped')
+	});
 
 	const on = $derived(app.trigger.mode !== 'off');
 </script>
 
-<section class="mt-2 flex flex-col gap-1 border-t border-border px-1.5 pt-2" aria-label="Trigger">
+<section class="mt-2 flex flex-col gap-1 border-t border-border px-1.5 pt-2" aria-label={t('Trigger')}>
 	<div class="flex items-center gap-1 px-1">
-		<h3 class="m-0 mr-auto eyebrow">Trigger</h3>
+		<h3 class="m-0 mr-auto eyebrow">{t('Trigger')}</h3>
 		{#if on && status}
 			<span
 				class="font-mono text-3xs {status === 'triggered' || status === 'captured' ? 'text-accent' : 'text-muted'}"
-				role="status">{STATUS[status]}</span
+				role="status">{states[status]}</span
 			>
 		{/if}
 	</div>
 	<div class="flex flex-wrap items-center gap-1 px-1">
 		<Select
 			size="sm"
-			items={MODES}
+			items={modes}
 			value={app.trigger.mode}
 			onChange={(value) => app.setTrigger({ mode: value as TriggerMode })}
-			aria-label="Trigger mode"
+			aria-label={t('Trigger mode')}
 		/>
 		{#if on}
 			<Button
 				size="sm"
 				class="h-6 px-1.5"
 				onclick={() => app.setTrigger({ edge: app.trigger.edge === 'rising' ? 'falling' : 'rising' })}
-				title={app.trigger.edge === 'rising' ? 'Rising edge: click for falling' : 'Falling edge: click for rising'}
-				aria-label={app.trigger.edge === 'rising' ? 'Rising edge' : 'Falling edge'}
+				title={app.trigger.edge === 'rising' ? t('Rising edge: click for falling') : t('Falling edge: click for rising')}
+				aria-label={app.trigger.edge === 'rising' ? t('Rising edge') : t('Falling edge')}
 			>
 				{#if app.trigger.edge === 'rising'}<ArrowUpRight />{:else}<ArrowDownRight />{/if}
 			</Button>
 			{#if app.trigger.mode === 'single'}
-				<Button size="sm" class="h-6 px-1.5" onclick={arm} title="Wait for the next trigger. Resumes a stopped run.">
-					arm
+				<Button size="sm" class="h-6 px-1.5" onclick={arm} title={t('Wait for the next trigger. Resumes a stopped run.')}>
+					{tc('button', 'arm')}
 				</Button>
 			{/if}
 		{/if}
@@ -87,13 +88,13 @@
 					items={sources}
 					value={String(Math.min(app.trigger.source, sources.length - 1))}
 					onChange={(value) => app.setTrigger({ source: Number(value) })}
-					aria-label="Trigger source"
+					aria-label={t('Trigger source')}
 				/>
 			</div>
 		{/if}
 		<div class="grid grid-cols-1 gap-1 px-1 pb-1">
 			<UnitField
-				prefix="level"
+				prefix={tc('trigger', 'level')}
 				unit="V"
 				width="100%"
 				value={app.trigger.level === null
@@ -104,11 +105,11 @@
 					const parsed = parseValue(text);
 					if (parsed !== null) app.setTrigger({ level: parsed });
 				}}
-				title="Empty or auto: midpoint of the source swing"
-				aria-label="Trigger level"
+				title={t('Empty or auto: midpoint of the source swing')}
+				aria-label={t('Trigger level')}
 			/>
 			<UnitField
-				prefix="hyst"
+				prefix={tc('trigger', 'hyst')}
 				unit="V"
 				width="100%"
 				value={app.trigger.hysteresis === null
@@ -119,11 +120,11 @@
 					const parsed = parseValue(text);
 					if (parsed !== null && parsed >= 0) app.setTrigger({ hysteresis: parsed });
 				}}
-				title="Noise smaller than this does not trigger. Empty or auto: 2% of the swing."
-				aria-label="Trigger hysteresis"
+				title={t('Noise smaller than this does not trigger. Empty or auto: 2% of the swing.')}
+				aria-label={t('Trigger hysteresis')}
 			/>
 			<UnitField
-				prefix="holdoff"
+				prefix={tc('trigger', 'holdoff')}
 				unit="s"
 				width="100%"
 				value={formatValue(app.trigger.holdoff, 3)}
@@ -131,11 +132,11 @@
 					const parsed = parseValue(text);
 					if (parsed !== null && parsed >= 0) app.setTrigger({ holdoff: parsed });
 				}}
-				title="Time to ignore the source after a trigger. Set it longer than a burst to trigger on its first pulse."
-				aria-label="Trigger holdoff"
+				title={t('Time to ignore the source after a trigger. Set it longer than a burst to trigger on its first pulse.')}
+				aria-label={t('Trigger holdoff')}
 			/>
 			<UnitField
-				prefix="pre"
+				prefix={tc('trigger', 'pre')}
 				unit="%"
 				width="100%"
 				value={String(Math.round(app.trigger.position * 100))}
@@ -143,8 +144,8 @@
 					const parsed = Number(text);
 					if (text.trim() !== '' && Number.isFinite(parsed)) app.setTrigger({ position: parsed / 100 });
 				}}
-				title="Part of the screen before the trigger"
-				aria-label="Pre-trigger, percent of screen"
+				title={t('Part of the screen before the trigger')}
+				aria-label={t('Pre-trigger, percent of screen')}
 			/>
 		</div>
 	{/if}

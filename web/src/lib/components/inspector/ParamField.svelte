@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { t, tr } from '$lib/i18n';
+	import { say, t, tr } from '$lib/i18n';
 	import { Knob, Select, TextInput } from '$lib/ui';
 	import { controllerChoices, NO_CONTROLLER, type ParamDef } from '$lib/schematic/model';
 	import { app, LOCKED_NOTE } from '$lib/state.svelte';
@@ -225,7 +225,7 @@
 <fieldset
 	class="m-0 flex min-w-0 flex-col gap-1 border-0 p-0 {editable || param.knob ? '' : 'opacity-50'}"
 	disabled={!editable}
-	title={editable ? undefined : LOCKED_NOTE}
+	title={editable ? undefined : say(LOCKED_NOTE)}
 >
 	<span class={fieldLabel}>{name}</span>
 
@@ -306,7 +306,7 @@
 	{/if}
 
 	{#if refusal}
-		<span class={problemClass} role="alert">{refusal}</span>
+		<span class={problemClass} role="alert">{say(refusal)}</span>
 	{:else if param.description}
 		<span class={hint}>{param.description}</span>
 	{/if}

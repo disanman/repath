@@ -8,7 +8,7 @@
 	import Scope from '$lib/components/Scope.svelte';
 	import Toolbar from '$lib/components/toolbar/Toolbar.svelte';
 	import CommandPalette from '$lib/commands/CommandPalette.svelte';
-	import { t, tc } from '$lib/i18n';
+	import { say, t, tc } from '$lib/i18n';
 	import { Button, Pressable, Splitter, Toaster } from '$lib/ui';
 	import { untrack } from 'svelte';
 	import { ensureEngine } from '$lib/engine';
@@ -422,7 +422,7 @@
 
 	{#if app.notice}
 		<div class="banner warn" role="alert">
-			{app.notice}
+			{say(app.notice)}
 			{#if linkBehind}
 				<Pressable
 					class="link-behind"
@@ -445,9 +445,9 @@
 			>
 		</div>
 	{:else if app.error}
-		<div class="banner error" role="alert" title={app.failure ? app.error : undefined}>
+		<div class="banner error" role="alert" title={app.failure ? say(app.error) : undefined}>
 			<strong>{t('Could not simulate.')}</strong>
-			{app.failure?.message ?? app.error}
+			{say(app.failure?.message ?? app.error)}
 		</div>
 	{:else if app.circuit.errors.length > 0}
 		<div class="banner warn" role="status">{app.circuit.errors[0]}</div>
