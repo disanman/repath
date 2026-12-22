@@ -265,6 +265,12 @@
 </div>
 
 <style>
+	/* The app keeps its scroll to itself. Here what this page does not use goes on to the page around it. */
+	:global(html:has(.embed)),
+	:global(html:has(.embed) body) {
+		overscroll-behavior: auto;
+	}
+
 	.embed {
 		display: flex;
 		flex-direction: column;

@@ -37,7 +37,8 @@ To show another circuit in the same iframe, change what is after the `#`.
 
 - It solves nothing until it runs, and pauses while it is off screen.
 - The wheel and one finger scroll your page, not the circuit. A finger on a
-  switch, a button or a knob works it. Two fingers, or Ctrl and the wheel, zoom.
+  switch, a button or a knob works it. Two fingers, or Ctrl and the wheel, zoom
+  once it has started.
 - Several can be on one page. Each is a circuit of its own.
 
 ## What it does not do
