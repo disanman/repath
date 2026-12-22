@@ -155,6 +155,7 @@ import { layTable } from './breadboard/table';
 import { findMistakes, reversedLeds, unreplaced, type BoardMistake } from './breadboard/mistakes';
 import { drawBoard, type BoardDrawing } from './breadboard/schematic';
 import { serialBytes, usbSerialName, type LineEnding } from './schematic/serial';
+import { appendSerial } from './serial-log';
 import { bridgedByPaste, joinedByPaste, mergeSubcircuits, reachedDefinitions, renameSubcircuitKinds } from './schematic/paste';
 import {
 	buildConnectivity,
@@ -448,31 +449,7 @@ export interface McuLog {
 	listening: number | null;
 }
 
-/**
- * How much of a serial log is kept on screen, in characters: a sketch printing
- * millis() ten times a second fills it in a few minutes, and nobody scrolls
- * back further than that in a monitor.
- */
-const SERIAL_KEPT = 8_000;
-
-/**
- * Bytes as a serial monitor shows them: printable ASCII as itself, a newline
- * as a line break, and the carriage return `println` sends before it dropped.
- * Anything else is shown as a middle dot rather than dropped, so a sketch
- * sending binary does not look like one sending nothing.
- */
-export function appendSerial(text: string, bytes: readonly number[]): string {
-	let added = '';
-	for (const byte of bytes) {
-		if (byte === 0x0a || byte === 0x09 || (byte >= 0x20 && byte < 0x7f)) {
-			added += String.fromCharCode(byte);
-		} else if (byte !== 0x0d) {
-			added += '·';
-		}
-	}
-	const joined = text + added;
-	return joined.length > SERIAL_KEPT ? joined.slice(joined.length - SERIAL_KEPT) : joined;
-}
+export { appendSerial };
 
 /** The names of the devices of one type in a compiled netlist. */
 function devicesOfType(netlist: unknown, type: string): string[] {
@@ -908,8 +885,14 @@ class AppState {
 	 * editing comes back, and an edit then puts the stopped run away.
 	 */
 	get locked(): boolean {
-		return this.operating;
+		return this.playerOnly || this.operating;
 	}
+
+	/**
+	 * Set by the embedded page: the circuit is run and operated there and never
+	 * edited, whether or not a run is going.
+	 */
+	playerOnly = $state(false);
 
 	/** A part or a wire in the hand is put down when a run starts: it could not be used. */
 	private putDownTool(): void {
@@ -2732,6 +2715,11 @@ class AppState {
 			acquiring.setLogic(instance.name, isHighAt(instance, at, flips) ? 'high' : 'low');
 		}
 		return true;
+	}
+
+	/** Whether a push-button is being held down. */
+	get pressing(): boolean {
+		return this.held !== null;
 	}
 
 	/** The push-button being held down, and the instant of the run it went down at. */

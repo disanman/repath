@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
+	import Message from '$lib/i18n/Message.svelte';
 	import type { ChipDef } from '$lib/schematic/chips';
 	import { parseContents } from '$lib/schematic/memory';
 	import type { Instance } from '$lib/schematic/model';
@@ -30,18 +32,22 @@
 </script>
 
 <section class="flex flex-col gap-1.5">
-	<h3 class={sectionTitle}>Contents</h3>
+	<h3 class={sectionTitle}>{t('Contents')}</h3>
 	<p class={hint}>
-		Contents at run start: hex words from address 0. <code>@7F0</code> sets the address.
-		<code>;</code> starts a comment. Writes during a run do not change this text.
+		<Message
+			text={'Contents at run start: hex words from address 0. {address} sets the address. {semicolon} starts a comment. Writes during a run do not change this text.'}
+		>
+			{#snippet address()}<code>@7F0</code>{/snippet}
+			{#snippet semicolon()}<code>;</code>{/snippet}
+		</Message>
 		{written === 0
-			? `Empty: every address reads ${erased}.`
-			: `${written} of ${count} words written. The rest read ${erased}.`}
+			? t('Empty: every address reads {erased}.', { erased })
+			: t('{written} of {count} words written. The rest read {erased}.', { written, count, erased })}
 	</p>
 	<TextArea
 		rows={5}
 		spellcheck="false"
-		placeholder={'3F 06 5B 4F 66 6D 7D 07 7F 6F\n@10 77 7C 39 5E 79 71 ; A to F'}
+		placeholder="3F 06 5B 4F 66 6D 7D 07 7F 6F @10 77 7C 39 5E 79 71 ; A to F"
 		value={text}
 		oninput={(e) => {
 			const raw = e.currentTarget.value;
@@ -53,7 +59,7 @@
 			clearTimeout(settling);
 			app.setParam(instance.id, 'contents', e.currentTarget.value);
 		}}
-		aria-label="Memory contents"
+		aria-label={t('Memory contents')}
 		class="w-full resize-y rounded-control border border-border bg-canvas px-2 py-1.5 font-mono text-3xs leading-normal text-fg outline-none field"
 	/>
 	{#each parsed.problems.slice(0, 3) as message (message)}

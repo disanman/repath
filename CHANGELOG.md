@@ -40,6 +40,77 @@ A pointer the browser took away left a gesture half done.
 
 ---
 
+## 22 December 2026 — Take the drawing out as an SVG
+
+**File → Export as SVG** writes the schematic as a file that opens as a picture
+and reads as text: every part, wire, designator and value in it by name. The
+shapes are the ones the editor draws with, so the file and the screen agree, and
+it is vector — a print or a rasteriser gets the drawing at any size.
+
+That is the point of it beyond printing. A screenshot needs something that can
+see; a drawing in plain text can be read, diffed, and checked against a netlist
+by anything that can read a file.
+
+[#114](https://github.com/repath-sim/repath/pull/114)
+
+---
+
+## 22 December 2026 — A live circuit in your own page
+
+**A circuit can go in a web page, and run there.** Copy embed code, beside
+Share, makes an iframe to paste in a blog, a lesson or documentation. A reader
+runs the circuit, throws its switches, turns its knobs, sees its scope, and
+opens it in repath to change it. It pauses when it is scrolled away, does not
+take the wheel or the finger from your page, and stores nothing. How it works
+and what it can be told: [docs/embed.md](docs/embed.md).
+([#148](https://github.com/repath-sim/repath/pull/148))
+
+---
+
+## 22 December 2026 — Currents at the pins of a pasted subcircuit
+
+**A `.subckt` whose elements write a port in other capitals shows its current.**
+SPICE reads `in` and `IN` as one node, and the simulation did too, but the
+drawing matched the letters: that pin was drawn as carrying nothing.
+([#158](https://github.com/repath-sim/repath/pull/158))
+
+---
+
+## 22 December 2026 — A model card keeps its temperature parameters
+
+**`EG`, `XTB` and `TNOM` on a `.model` card are used.** They were dropped without
+a word: a Schottky diode with `EG=0.69` followed silicon's 1.11 eV and read
+0.095 V at 77 °C where SPICE gives 0.168 V. `XTI`, and the `EG` of a transistor,
+are named as not modelled when they differ from the value the engine uses. A
+transistor in a pasted `.subckt` has a gain that does not move with temperature
+unless its card says so, as in SPICE.
+([#157](https://github.com/repath-sim/repath/pull/157))
+
+---
+
+## 22 December 2026 — Currents that agree at any voltage
+
+**A diode, a MOSFET or a transistor carries the current of the parts in series
+with it, whatever the voltage.** A run could stop solving a step while a
+junction was still some millivolts out, and the higher the supply, the further
+out: a diode between two resistors on 300 V read 7.7 mA in a loop of 1.5 mA, and
+a high-side switch at that voltage read 14 % low. At 5 V the diode was 0.6 %
+out. They now agree to about a tenth of a percent.
+([#151](https://github.com/repath-sim/repath/pull/151))
+
+---
+
+## 22 December 2026 — An AI agent can program the Uno
+
+**"Blink an LED with an Uno" now works from start to finish.** An AI agent can
+write the sketch, compile it with the same compiler the app has, put it in the
+Uno and run it. It sees what the sketch printed, how often each LED blinked and
+what the sketch used that is not simulated. A sketch that does not compile
+changes nothing, and the agent gets the compiler's messages.
+([#152](https://github.com/repath-sim/repath/pull/152))
+
+---
+
 ## 22 December 2026 — The 4511 and the 7447 show what the real ones show
 
 **A 6 has no top bar and a 9 has no bottom one**, as the datasheets of both

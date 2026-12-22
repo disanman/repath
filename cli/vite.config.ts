@@ -16,10 +16,11 @@ export default defineConfig({
 			{ find: '$lib', replacement: path('../web/src/lib') },
 			{ find: '$cli', replacement: path('./src') },
 			// For the suite, which is outside this folder and so finds no package by itself.
-			...['', '/stdio'].map((entry) => ({
+			...['', '/stdio', '/validators/ajv'].map((entry) => ({
 				find: new RegExp(`^@modelcontextprotocol/client${entry}$`),
 				replacement: path(`./node_modules/@modelcontextprotocol/client/dist${entry || '/index'}.mjs`)
-			}))
+			})),
+			{ find: /^zod$/, replacement: path('./node_modules/zod/index.js') }
 		]
 	},
 	// One file with everything in it, so that running it needs no install. The canvas cannot be: it is a native

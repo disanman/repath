@@ -1,5 +1,6 @@
 <script lang="ts">
 	import {
+		CodeXml,
 		Ellipsis,
 		Eraser,
 		FileDown,
@@ -19,6 +20,7 @@
 	import { SYMBOL_STANDARDS } from '$lib/schematic/symbols';
 	import {
 		clearAndReport,
+		copyEmbedAndReport,
 		copyStepsAndReport,
 		newBreadboardAndReport,
 		openAsSchematicAndReport,
@@ -112,6 +114,7 @@
 		{#snippet more()}<Ellipsis />{/snippet}
 		<Menu label={more} bare size="icon" variant="ghost" aria-label={t('File, share and edit')} title={t('File, share and edit')}>
 			<MenuItem onAction={() => shareAndReport(app, share)}><Share2 /> {t('Copy link')}</MenuItem>
+			<MenuItem onAction={() => copyEmbedAndReport(app)}><CodeXml /> {t('Copy embed code')}</MenuItem>
 			<MenuItem onAction={() => newBreadboardAndReport(app)} disabled={app.locked}><Grid3x3 /> {t('New breadboard')}</MenuItem>
 			{#if app.onBoard}
 				<MenuItem onAction={() => openAsSchematicAndReport(app)} disabled={app.locked}><Workflow /> {t('Open as schematic')}</MenuItem>

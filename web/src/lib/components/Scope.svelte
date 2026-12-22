@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t, tc, tn } from '$lib/i18n';
 	import { untrack } from 'svelte';
 	import { measureBurst, measureLogic } from '$lib/measure';
 	import { firstAfter, levelAt } from '$lib/transitions';
@@ -27,6 +28,9 @@
 	import TriggerPanel from './scope/TriggerPanel.svelte';
 	import { Button } from '$lib/ui';
 	import { CANVAS_PALETTE } from '$lib/theme';
+
+	/** `bare`: the plot alone, for the embedded page, which has no room for the panel beside it. */
+	let { bare = false }: { bare?: boolean } = $props();
 
 	let canvas = $state<HTMLCanvasElement | null>(null);
 	let host = $state<HTMLDivElement | null>(null);
@@ -985,7 +989,7 @@
 					text:
 						state === 'high' || state === 'low'
 							? `${state === 'high' ? 1 : 0} (${formatWithUnit(volts ?? 0, 'V', 3)})`
-							: state
+							: state === 'highz' ? tc('level', 'highz') : tc('level', 'unknown')
 				};
 			})
 		};
@@ -1137,16 +1141,16 @@
 	});
 </script>
 
-<div class="scope">
+<div class="scope" class:bare>
 	{#if app.analysis === 'frequency'}
 		<BodePlot />
 	{:else if app.analysis === 'dc'}
 		<SweepPlot />
 	{:else}
-	<div class="stack" class:split={app.spectrum.on}>
+	<div class="stack" class:split={app.spectrum.on && !bare}>
 	<div class="plot" bind:this={host}>
 		<canvas
-			aria-label="Scope traces"
+			aria-label={t('Scope traces')}
 			bind:this={canvas}
 			style:width="{size.width}px"
 			style:height="{size.height}px"
@@ -1164,21 +1168,24 @@
 
 		{#if !app.result}
 			<p class="empty">
-				{app.running ? 'Simulating…' : 'Press Run to simulate.'}
+				{app.running ? t('Simulating…') : t('Press Run to simulate.')}
 			</p>
 		{:else if app.activeProbes.length === 0}
-			<p class="empty">Tick a net to plot it.</p>
+			<p class="empty">{t('Tick a net to plot it.')}</p>
 		{/if}
 
 		{#if narrowed}
-			<p class="memory" title="Sample memory is fixed. Use a shorter timebase to see the full window.">
-				memory holds {formatWithUnit(coverage, 's', 3)} of the {formatWithUnit(app.stopTime, 's', 3)} window
+			<p class="memory" title={t('Sample memory is fixed. Use a shorter timebase to see the full window.')}>
+				{t('memory holds {kept} of the {window} window', {
+					kept: formatWithUnit(coverage, 's', 3),
+					window: formatWithUnit(app.stopTime, 's', 3)
+				})}
 			</p>
 		{/if}
 
 		{#if hiddenLanes > 0}
-			<p class="lanes-hidden" title="Make the scope taller, or untick a net.">
-				+{hiddenLanes} {hiddenLanes === 1 ? 'lane' : 'lanes'} hidden
+			<p class="lanes-hidden" title={t('Make the scope taller, or untick a net.')}>
+				{tn(hiddenLanes, '+{count} lane hidden', '+{count} lanes hidden')}
 			</p>
 		{/if}
 
@@ -1204,13 +1211,13 @@
 				{#each readout.logic as entry (entry.key)}
 					<span class="value" style:color={entry.colour}>{entry.label} = {entry.text}</span>
 				{/each}
-				{#if marker === null}
-					<span class="hint">shift-click: measure Δ</span>
+				{#if marker === null && !bare}
+					<span class="hint">{t('shift-click: measure Δ')}</span>
 				{/if}
 			</div>
 		{/if}
 	</div>
-	{#if app.spectrum.on}
+	{#if app.spectrum.on && !bare}
 		<SpectrumPlot
 			time={app.result?.time ?? null}
 			samples={spectrumOf?.samples ?? null}
@@ -1224,6 +1231,7 @@
 	</div>
 	{/if}
 
+	{#if !bare}
 	<SignalsPanel bind:measuring bind:separate traceCount={traces.length}>
 		{#snippet actions()}
 			{#if app.analysis === 'transient'}
@@ -1233,9 +1241,9 @@
 					active={app.spectrum.on}
 					aria-pressed={app.spectrum.on}
 					onclick={() => app.setSpectrum({ on: !app.spectrum.on })}
-					title="Spectrum (FFT): tones, levels, THD"
+					title={t('Spectrum (FFT): tones, levels, THD')}
 				>
-					fft
+					{tc('button', 'fft')}
 				</Button>
 			{/if}
 		{/snippet}
@@ -1260,32 +1268,32 @@
 					<div class="measure">
 						<span class="who" style:color={row.colour}>{row.label}</span>
 						<dl>
-							<dt>pk-pk</dt>
+							<dt>{tc('measure', 'pk-pk')}</dt>
 							<dd>{formatWithUnit(m.peakToPeak, 'V', 3)}</dd>
-							<dt>mean</dt>
+							<dt>{tc('measure', 'mean')}</dt>
 							<dd>{formatWithUnit(m.mean, 'V', 3)}</dd>
-							<dt>rms</dt>
+							<dt>{tc('measure', 'rms')}</dt>
 							<dd>{formatWithUnit(m.rms, 'V', 3)}</dd>
 							{#if m.frequency !== null && m.period !== null}
-								<dt>freq</dt>
+								<dt>{tc('measure', 'freq')}</dt>
 								<dd>{formatWithUnit(m.frequency, 'Hz', 3)}</dd>
-								<dt>period</dt>
+								<dt>{tc('measure', 'period')}</dt>
 								<dd>{formatWithUnit(m.period, 's', 3)}</dd>
-								<dt>duty</dt>
+								<dt>{tc('measure', 'duty')}</dt>
 								<dd>{Math.round((m.duty ?? 0) * 100)}%</dd>
 							{/if}
 							{#if m.riseTime !== null}
-								<dt>rise</dt>
+								<dt>{tc('measure', 'rise')}</dt>
 								<dd>{formatWithUnit(m.riseTime, 's', 3)}</dd>
 							{/if}
 							{#if m.overshoot !== null && m.overshoot > 0.005}
-								<dt>over</dt>
+								<dt>{tc('measure', 'over')}</dt>
 								<dd>{Math.round(m.overshoot * 100)}%</dd>
 							{/if}
 							{#if row.averaged}
 								<dt></dt>
-								<dd class="folded" title="Driven by a logic net that switches faster than this timebase. The trace is the time average. Zoom in to see the edges.">
-									averaged
+								<dd class="folded" title={t('Driven by a logic net that switches faster than this timebase. The trace is the time average. Zoom in to see the edges.')}>
+									{t('averaged')}
 								</dd>
 							{/if}
 						</dl>
@@ -1297,24 +1305,24 @@
 						{#if row.m}
 							{@const m = row.m}
 							<dl>
-								<dt>freq</dt>
+								<dt>{tc('measure', 'freq')}</dt>
 								<dd>{formatWithUnit(m.frequency, 'Hz', 3)}</dd>
-								<dt>period</dt>
+								<dt>{tc('measure', 'period')}</dt>
 								<dd>{formatWithUnit(m.period, 's', 3)}</dd>
-								<dt>duty</dt>
+								<dt>{tc('measure', 'duty')}</dt>
 								<dd>{Math.round(m.duty * 100)}%</dd>
-								<dt>cycles</dt>
-								<dd title="Whole cycles in the average">{m.cycles}</dd>
+								<dt>{tc('measure', 'cycles')}</dt>
+								<dd title={t('Whole cycles in the average')}>{m.cycles}</dd>
 								{#if m.folded}
 									<dt></dt>
-									<dd class="folded" title="Switches faster than this timebase. Values are averaged over the busy span (the band). Zoom in to see the edges.">
-										busy
+									<dd class="folded" title={t('Switches faster than this timebase. Values are averaged over the busy span (the band). Zoom in to see the edges.')}>
+										{tc('net', 'busy')}
 									</dd>
 								{/if}
 							</dl>
 						{:else}
-							<span class="waiting" title="Needs two rising edges">
-								no full cycle yet
+							<span class="waiting" title={t('Needs two rising edges')}>
+								{t('no full cycle yet')}
 							</span>
 						{/if}
 					</div>
@@ -1327,27 +1335,28 @@
 		{#if app.analysis === 'frequency' && app.acResult}
 			<!-- Each figure kept whole, so a narrow column breaks between them, never inside one. -->
 			<footer>
-				<span>{app.acResult.frequencies.length} points</span> ·
+				<span>{tn(app.acResult.frequencies.length, '{count} point', '{count} points')}</span> ·
 				<span>{app.acResult.elapsedMs.toFixed(0)} ms</span>
 			</footer>
 		{/if}
 
 		{#if app.analysis === 'dc' && app.dcResult}
 			<footer>
-				<span>{app.dcResult.values.length} points</span> ·
+				<span>{tn(app.dcResult.values.length, '{count} point', '{count} points')}</span> ·
 				<span>{app.dcResult.elapsedMs.toFixed(0)} ms</span>
 			</footer>
 		{/if}
 
 		{#if app.analysis === 'transient' && app.result}
 			<footer>
-				<span>{app.result.stats.accepted_steps} steps</span> ·
-				<span>{app.result.stats.newton_iterations} iterations</span> ·
-				<span title="Solve time on this machine">{app.result.elapsedMs.toFixed(0)} ms</span>
+				<span>{tn(app.result.stats.accepted_steps, '{count} step', '{count} steps')}</span> ·
+				<span>{tn(app.result.stats.newton_iterations, '{count} iteration', '{count} iterations')}</span> ·
+				<span title={t('Solve time on this machine')}>{app.result.elapsedMs.toFixed(0)} ms</span>
 			</footer>
 		{/if}
 		{/snippet}
 	</SignalsPanel>
+	{/if}
 </div>
 
 <style>
@@ -1424,6 +1433,10 @@
 		.scope {
 			grid-template-columns: minmax(0, 1fr) 160px;
 		}
+	}
+
+	.scope.bare {
+		grid-template-columns: minmax(0, 1fr);
 	}
 
 	.stack {

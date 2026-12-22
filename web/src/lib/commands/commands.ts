@@ -1,5 +1,6 @@
 import {
 	clearAndReport,
+	copyEmbedAndReport,
 	copyStepsAndReport,
 	newBreadboardAndReport,
 	openAsSchematicAndReport,
@@ -370,6 +371,14 @@ export function buildCommands(app: App, context: CommandContext): Command[] {
 			group: 'File',
 			keywords: ['share', 'url', 'send'],
 			run: () => void shareAndReport(app, context.share)
+		},
+		{
+			id: 'embed',
+			label: 'Copy embed code',
+			group: 'File',
+			keywords: ['iframe', 'web page', 'blog', 'html', 'share'],
+			available: () => app.schematic.instances.length > 0,
+			run: () => void copyEmbedAndReport(app)
 		},
 		{
 			id: 'steps',
