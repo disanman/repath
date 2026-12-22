@@ -52,7 +52,9 @@ use crate::bridge::LogicFamily;
 use crate::circuit::Circuit;
 use crate::complex::ComplexSystem;
 use crate::digital::{DriverId, Halt, Logic, NetId, Transition};
-use crate::element::{AcCtx, AcceptCtx, Element, Integration, Mode, StampCtx, node_index};
+use crate::element::{
+    AcCtx, AcceptCtx, Element, Integration, Mode, StampCtx, Tolerance, node_index,
+};
 use crate::elements::{Failure, VoltageSource, Waveform};
 use crate::linalg::{Factorizations, LinearSystem, SolveError, coupled_entries};
 
@@ -1091,6 +1093,7 @@ impl Simulator {
         let nonlinear = circuit.has_nonlinear();
         let max_iterations = if nonlinear { max_iterations } else { 1 };
         self.attempt = Attempt { mode, integration, time, dt, gmin };
+        let tolerance = Tolerance { reltol: self.config.reltol, abstol: self.config.abstol };
 
         for iteration in 0..max_iterations {
             self.sys.clear();
@@ -1161,7 +1164,8 @@ impl Simulator {
             }
             // The first iterate is a linearization around an arbitrary guess, so
             // it cannot be trusted even if it happens to look settled.
-            if settled && !limited && iteration > 0 {
+            if settled && !limited && iteration > 0 && circuit.devices_settled(&self.x, &tolerance)
+            {
                 return Ok(iteration + 1);
             }
         }

@@ -11,7 +11,7 @@
 use crate::complex::{C64, ComplexSystem};
 use crate::element::{
     AcCtx, AcceptCtx, Element, Integration, Mode, NodeId, RingDetector, StampCtx, StampReport,
-    critical_voltage, limit_junction, node_index,
+    Tolerance, critical_voltage, limit_junction, node_index,
 };
 use crate::linalg::LinearSystem;
 use crate::lte::Trace;
@@ -142,6 +142,11 @@ const FORWARD_CAP_LIMIT: f64 = 0.5;
 /// *this* current, which is how a zener is specified — not the point where the
 /// curve first lifts off the axis.
 const BREAKDOWN_KNEE: f64 = 1e-3;
+
+/// Voltage of a node in a solution, ground being zero.
+fn volts(x: &[f64], node: NodeId) -> f64 {
+    node_index(node).map_or(0.0, |i| x[i])
+}
 
 /// `exp` with the argument clamped, so a stray iterate cannot produce infinity
 /// even if limiting is bypassed.
@@ -581,6 +586,8 @@ pub struct Diode {
     v_accepted: f64,
     /// Small-signal conductance at the operating point, kept for AC analysis.
     gd_op: f64,
+    /// The last stamp, as a conductance and a current source at the terminals.
+    stamped: (f64, f64),
     /// The junction's stored charge.
     charge: ChargeBranch,
     /// Heat taken on from running over the rating. Only tracked with a rating.
@@ -603,6 +610,7 @@ impl Diode {
             v_prev_iter: 0.0,
             v_accepted: 0.0,
             gd_op: 0.0,
+            stamped: (0.0, 0.0),
             charge: ChargeBranch::default(),
             heat: Heat::default(),
             i_accepted: 0.0,
@@ -824,8 +832,22 @@ impl Element for Diode {
         let (p, m) = (node_index(self.p), node_index(self.m));
         sys.add_conductance(p, m, g_eff);
         sys.add_current(p, m, i0 - g_eff * v0);
+        self.stamped = (g_eff, i0 - g_eff * v0);
 
         if limited { StampReport::LIMITED } else { StampReport::CLEAN }
+    }
+
+    fn settled(&self, x: &[f64], tol: &Tolerance) -> bool {
+        if self.blown_at.is_some() {
+            return true;
+        }
+        let (vp, vm) = (volts(x, self.p), volts(x, self.m));
+        // Where the solution puts the junction, behind what the bulk drops.
+        let (g, source) = self.stamped;
+        let passed = g * (vp - vm) + source;
+        let vd = vp - vm - self.model.rs.max(0.0) * passed;
+        let (id, gd) = self.evaluate(self.v_prev_iter);
+        tol.holds(id, gd * (vd - self.v_prev_iter), gd, vp.abs().max(vm.abs()))
     }
 
     fn ac_stamp(&self, sys: &mut ComplexSystem, ctx: &AcCtx) {
@@ -927,6 +949,7 @@ impl Element for Diode {
         self.v_prev_iter = 0.0;
         self.v_accepted = 0.0;
         self.gd_op = 0.0;
+        self.stamped = (0.0, 0.0);
         self.charge.reset();
         self.heat = Heat::default();
         self.i_accepted = 0.0;
@@ -1199,6 +1222,8 @@ pub struct Mosfet {
     /// source swap when the bias reverses.
     op_gm: f64,
     op_gds: f64,
+    /// Channel current there, from `op_drain` to `op_source`, n-channel frame.
+    op_ids: f64,
     op_drain: NodeId,
     op_source: NodeId,
     /// Terminal voltages at the operating point, drain, gate and source, for the
@@ -1270,6 +1295,7 @@ impl Mosfet {
             model,
             op_gm: 0.0,
             op_gds: 0.0,
+            op_ids: 0.0,
             op_drain: d,
             op_source: s,
             op_v: [0.0; 3],
@@ -1408,6 +1434,7 @@ impl Element for Mosfet {
         let (d, g, s) = (node_index(dn), node_index(self.g), node_index(sn));
         self.op_gm = op.gm;
         self.op_gds = op.gds;
+        self.op_ids = op.ids;
         self.op_drain = dn;
         self.op_source = sn;
 
@@ -1457,6 +1484,18 @@ impl Element for Mosfet {
         self.body.stamp(sys, ctx)
     }
 
+    fn settled(&self, x: &[f64], tol: &Tolerance) -> bool {
+        let sign = self.model.channel.sign();
+        // How far each terminal has moved since the stamp, and the largest.
+        let [vd, vg, vs] = self.op_v;
+        let moved = |n: NodeId, was: f64| (volts(x, n) - was) * sign;
+        let (dd, dg, ds) = (moved(self.d, vd), moved(self.g, vg), moved(self.s, vs));
+        let (dd, ds) = if self.op_drain == self.d { (dd, ds) } else { (ds, dd) };
+        let change = self.op_gm * (dg - ds) + self.op_gds * (dd - ds);
+        let v = vd.abs().max(vg.abs()).max(vs.abs());
+        tol.holds(self.op_ids, change, self.op_gm + self.op_gds, v) && self.body.settled(x, tol)
+    }
+
     fn accept(&mut self, ctx: &AcceptCtx) {
         let pairs = self.capacitances_in(|n| ctx.voltage(n));
         let transient = ctx.mode == Mode::Transient && ctx.dt > 0.0;
@@ -1476,6 +1515,7 @@ impl Element for Mosfet {
     fn reset(&mut self) {
         self.op_gm = 0.0;
         self.op_gds = 0.0;
+        self.op_ids = 0.0;
         self.op_v = [0.0; 3];
         self.q_gs.reset();
         self.q_gd.reset();
@@ -1711,6 +1751,9 @@ pub struct Bjt {
     op_gir: f64,
     op_gbe: f64,
     op_gbc: f64,
+    /// Collector and base current there, in the normalized frame.
+    op_ic: f64,
+    op_ib: f64,
     /// The charge stored across each junction.
     q_be: ChargeBranch,
     q_bc: ChargeBranch,
@@ -1732,6 +1775,8 @@ impl Bjt {
             op_gir: 0.0,
             op_gbe: 0.0,
             op_gbc: 0.0,
+            op_ic: 0.0,
+            op_ib: 0.0,
             q_be: ChargeBranch::default(),
             q_bc: ChargeBranch::default(),
         }
@@ -1956,6 +2001,8 @@ impl Element for Bjt {
         self.op_gir = gir;
         self.op_gbe = gbe;
         self.op_gbc = gbc;
+        self.op_ic = ic;
+        self.op_ib = ib;
 
         // Linearized: ic = gif*vbe - (gir+gbc)*vbc + iceq
         //             ib = gbe*vbe + gbc*vbc      + ibeq
@@ -1996,6 +2043,22 @@ impl Element for Bjt {
         sys.add_current(bn, cn, -ic_bc * sign);
 
         if lim_e || lim_c { StampReport::LIMITED } else { StampReport::CLEAN }
+    }
+
+    fn settled(&self, x: &[f64], tol: &Tolerance) -> bool {
+        let sign = self.model.polarity.sign();
+        let (vc, vb, ve) = (volts(x, self.c), volts(x, self.b), volts(x, self.e));
+        let dbe = (vb - ve) * sign - self.vbe_prev;
+        let dbc = (vb - vc) * sign - self.vbc_prev;
+        let g_cc = self.op_gir + self.op_gbc;
+        let v = vc.abs().max(vb.abs()).max(ve.abs());
+        tol.holds(self.op_ic, self.op_gif * dbe - g_cc * dbc, self.op_gif + g_cc, v)
+            && tol.holds(
+                self.op_ib,
+                self.op_gbe * dbe + self.op_gbc * dbc,
+                self.op_gbe + self.op_gbc,
+                v,
+            )
     }
 
     fn ac_stamp(&self, sys: &mut ComplexSystem, ctx: &AcCtx) {
@@ -2050,6 +2113,8 @@ impl Element for Bjt {
         self.op_gir = 0.0;
         self.op_gbe = 0.0;
         self.op_gbc = 0.0;
+        self.op_ic = 0.0;
+        self.op_ib = 0.0;
         self.q_be.reset();
         self.q_bc.reset();
     }

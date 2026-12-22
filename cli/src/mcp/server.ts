@@ -5,12 +5,13 @@
 
 import { McpServer } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
-import { z } from 'zod';
+import type { z } from 'zod';
 import { Refusal, type Fault } from '../core/faults';
 import { readAs } from '../core/language';
 import { Workspace } from '../host/workspace';
 import { version } from '../../package.json';
 import { GUIDE, INSTRUCTIONS } from './guide';
+import { jsonOf } from './schema';
 import { Shown, toolsOf, type Tool } from './tools';
 
 export function serve(folder: string): void {
@@ -37,8 +38,9 @@ function register(server: McpServer, tool: Tool): void {
 		{
 			title: tool.title,
 			description: tool.description,
-			inputSchema: advertised(tool.input),
-			outputSchema: tool.output,
+			// `readAs` checks what comes in: its faults say what would have been right, and the SDK's do not.
+			inputSchema: sent(tool.input, 'input', (value) => ({ value })),
+			outputSchema: sent(tool.output, 'output', tool.output['~standard'].validate),
 			annotations: {
 				readOnlyHint: tool.reads ?? false,
 				destructiveHint: !tool.reads,
@@ -69,20 +71,12 @@ function faultsIn(cause: unknown): Fault[] {
 	return [{ code: 'internal', message: 'repath failed. The request may be right. The log of the server has the detail.' }];
 }
 
-/**
- * A schema that says its shape and lets anything through, for `readAs` to
- * check: its faults say what would have been right, and the SDK's do not.
- */
-function advertised(schema: z.ZodType) {
-	const json = () => z.toJSONSchema(schema, { io: 'input' }) as Record<string, unknown>;
-	return {
-		'~standard': {
-			version: 1 as const,
-			vendor: 'repath',
-			validate: (value: unknown) => ({ value }),
-			jsonSchema: { input: json, output: json }
-		}
-	};
+type Validate = z.ZodType['~standard']['validate'];
+
+/** A schema with its own way to say its shape, and to check a value. */
+function sent(schema: z.ZodType, io: 'input' | 'output', validate: Validate) {
+	const json = () => jsonOf(schema, io);
+	return { '~standard': { version: 1 as const, vendor: 'repath', validate, jsonSchema: { input: json, output: json } } };
 }
 
 /** The most of one text from a circuit that is passed on. A link is the only thing longer, and is ours. */
