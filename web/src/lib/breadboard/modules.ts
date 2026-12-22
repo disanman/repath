@@ -16,11 +16,12 @@ import { chipOf } from '../schematic/model';
 import { LCD_BEZEL, LCD_GLASS, LCD_KIND, LCD_LEGS } from '../schematic/lcd';
 import { MATRIX_FACE, MATRIX_KIND, MATRIX_LEGS } from '../schematic/max7219';
 import { SERVO_BODY, SERVO_BOSS, SERVO_KIND, SERVO_LEGS, SERVO_SHAFT } from '../schematic/servo';
+import { ULTRASONIC_KIND, ULTRASONIC_LEGS } from '../schematic/ultrasonic';
 import { PITCH } from './board';
 
 export interface Module extends BoardShape {
 	/** Where the symbol's origin is on the module, and how much larger the module is: what a run shows is drawn there. */
-	face: { x: number; y: number; scale: number };
+	face?: { x: number; y: number; scale: number };
 	/** The colour of its circuit board, or of its plug, in 3D. */
 	colour: string;
 }
@@ -35,7 +36,7 @@ const circle = (x: number, y: number, r: number) => `M${x - r} ${y} A${r} ${r} 0
 type Rectangle = { x: number; y: number; w: number; h: number };
 
 /** A rectangle of the symbol, where it is on the module. */
-export function onFace(face: Module['face'], r: Rectangle): Rectangle {
+export function onFace(face: NonNullable<Module['face']>, r: Rectangle): Rectangle {
 	return { x: face.x + r.x * face.scale, y: face.y + r.y * face.scale, w: r.w * face.scale, h: r.h * face.scale };
 }
 const boxOf = (r: Rectangle) => box(r.x, r.y, r.w, r.h);
@@ -115,7 +116,31 @@ const SERVO: Module = {
 	}
 };
 
+/** An HC-SR04, 45 mm by 20 mm, face up. Nothing on it changes in a run. */
+const CAN = { x: 102, y: -12, r: 63 };
+const ULTRASONIC: Module = {
+	pins: row(ULTRASONIC_LEGS, 66),
+	lead: 0,
+	silkscreen: Object.fromEntries(ULTRASONIC_LEGS.map((leg) => [leg, leg])),
+	body: { x: -177, y: -79, w: 354, h: 158 },
+	lights: [],
+	colour: '#1f4f9a',
+	art: {
+		strokes: [
+			box(-177, -79, 354, 158),
+			...[-1, 1].flatMap((side) => [circle(side * CAN.x, CAN.y, CAN.r), circle(side * CAN.x, CAN.y, CAN.r - 14)])
+		],
+		fills: [],
+		print: [
+			{ x: -CAN.x, y: CAN.y, text: 'T', size: 14 },
+			{ x: CAN.x, y: CAN.y, text: 'R', size: 14 },
+			{ x: 0, y: -62, text: 'HC-SR04', size: 10 }
+		]
+	}
+};
+
 const MODULES: Readonly<Record<string, Module>> = {
+	[ULTRASONIC_KIND]: ULTRASONIC,
 	[LCD_KIND]: LCD,
 	[MATRIX_KIND]: MATRIX,
 	[SERVO_KIND]: SERVO
