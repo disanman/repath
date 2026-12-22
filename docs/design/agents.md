@@ -470,7 +470,7 @@ revisions as agents do. Sketched here; not planned.
 ### What agents did with it
 
 December 2026: seven sessions with two models, a small one and a middle one,
-each with four to six tasks and nothing but the tools. Every circuit they left
+each with three to five tasks and nothing but the tools. Every circuit they left
 passed its checker, and the three that cannot be done were declined with the
 reason. So the verdicts say little, and the calls that were refused, or answered
 beside the point, say what to correct:
