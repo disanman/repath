@@ -670,11 +670,17 @@ function compileFresh(
 	for (const instance of schematic.instances) {
 		if (netNameOf(instance) !== null) namesakes.set(named(instance), (namesakes.get(named(instance)) ?? 0) + 1);
 	}
+	// One on a wire between two parts is not a slip: it says what the net is called.
+	const joins = (label: Instance) => {
+		const index = connectivity.netOfPin.get(pinKey(label.id, 'p'));
+		const pins = index === undefined ? [] : connectivity.nets[index].pins;
+		return pins.filter((ref) => ref.instance.kind !== 'label' && ref.instance.kind !== 'probe').length > 1;
+	};
 	for (const instance of schematic.instances) {
 		if (instance.kind !== 'label') continue;
 		const net = netNameOf(instance);
 		if (net === null) warnings.push(`${instance.name} has no name, so it joins nothing.`);
-		else if (!isGroundName(net) && namesakes.get(named(instance)) === 1) {
+		else if (!isGroundName(net) && namesakes.get(named(instance)) === 1 && !joins(instance)) {
 			warnings.push(`${instance.name} is the only point named ${net}, so it joins nothing.`);
 		}
 	}

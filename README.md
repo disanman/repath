@@ -83,6 +83,7 @@ crates/repath-wasm    WebAssembly bindings
 web/src/lib/canvas    2D editor engine — viewport, layers, spatial index, tools
 web/src/lib/schematic the circuit-specific half: symbols, netlist, drawing, tools
 web                   SvelteKit shell, scope, component palette
+cli                   the command line: the app's modules without the browser
 ```
 
 ### The analog side
@@ -446,6 +447,39 @@ delay — sit under **More settings**, so the value everyone sets is not one fie
 among eight. The fold says how many of them were changed, so a folded change is
 not a hidden one.
 
+## From the command line
+
+`cli/` is repath without a browser: the same catalog, checks and engine, for a
+script or a terminal. It is run from a checkout for now, after the engine is
+built as above.
+
+```sh
+cd cli
+npm ci && npm run build
+
+node dist/repath.mjs check circuit.repath
+node dist/repath.mjs run circuit.repath --signal "V(out)" --signal "I(R1)"
+node dist/repath.mjs run circuit.repath --ac --signal "V(out)" --at 1kHz
+```
+
+It also makes a circuit from a description in JSON, which says what each pin is
+on and leaves the drawing to repath:
+
+```json
+{
+  "parts": {
+    "V1": { "type": "vsource", "params": { "value": "9 V" }, "pins": { "plus": "vcc", "minus": "GND" } },
+    "R1": { "type": "resistor", "params": { "resistance": "5k7" }, "pins": { "a": "vcc", "b": "out" } },
+    "R2": { "type": "resistor", "params": { "resistance": "3k3" }, "pins": { "a": "out", "b": "GND" } }
+  }
+}
+```
+
+```sh
+node dist/repath.mjs build divider.json divider.repath   # open it in the app
+node dist/repath.mjs show divider.repath                 # and back to a description
+```
+
 ## Roadmap
 
 The full list — including every known limitation and what is deliberately out of
@@ -472,6 +506,7 @@ much they would change what repath is good for:
 cargo test --workspace     # engine
 cd web && npm test         # editor, canvas, netlist, scope and the engine through wasm
 cd web && npm run check    # types
+cd cli && npm test         # the command line, over the app's own modules
 ```
 
 The suite itself is kept in a private repository, mounted here as the submodule

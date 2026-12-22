@@ -102,7 +102,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: |
+            web/package-lock.json
+            cli/package-lock.json
 
       # The released binary rather than a third-party action: the maintained
       # ones are still on a runtime GitHub has deprecated, and a pinned tarball
@@ -134,6 +136,19 @@ jobs:
       # grown past its budget.
       - run: npm run check:bundle
         working-directory: web
+
+      # The command line is the app's own modules without the browser, so a
+      # change to either can break it. Here, because this job has the engine
+      # built and is one a pull request has to pass.
+      - run: npm ci
+        working-directory: cli
+      - run: npm run check
+        working-directory: cli
+      - run: npm run build
+        working-directory: cli
+      - run: npm test -- --reporter=dot
+        working-directory: cli
+        if: env.TESTS_MOUNTED == '1'
 
       - uses: actions/upload-artifact@v7
         with:

@@ -455,7 +455,7 @@ tools. It brings no web server; the old package brings Express and Hono.
 
 ## PR by PR
 
-1. This document.
+1. This document. **Merged.**
 2. **The core and the CLI.** `cli/`, the schematic layout opened to any
    connectivity, the language for schematics, `repath check` and `repath run`.
 3. **The MCP server.** The folder, revisions, the worker; `search_parts`,
