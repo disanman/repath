@@ -141,11 +141,27 @@ export interface Applied {
  * Parameters that are real, understood, and deliberately not applied.
  *
  * Kept apart from the ignored list so a report says something useful. A card's
- * `FC` is the same 0.5 this engine already uses and its `TNOM` is the same 27 °C;
- * listing them as dropped would bury the ones that change the answer under noise
- * that does not.
+ * `FC` is the same 0.5 this engine already uses and `KF` is about noise, which it
+ * does not simulate; listing them as dropped would bury the ones that change the
+ * answer under noise that does not.
  */
-const HARMLESS = new Set(['FC', 'TNOM', 'T_ABS', 'T_MEASURED', 'XTI', 'XTB', 'EG', 'KF', 'AF']);
+const HARMLESS = new Set(['FC', 'T_ABS', 'KF', 'AF']);
+
+/**
+ * The temperature parameters the engine holds at one value, which is SPICE's
+ * default. A card that says the same loses nothing; one that says otherwise is
+ * reported.
+ */
+const FIXED_XTI = 3;
+const FIXED_BJT_EG = 1.11;
+
+/** `TNOM` is in °C on a card, under either of its names, and in kelvin here. */
+function measuredAt(out: Record<string, number>, params: Map<string, number>): string[] {
+	const celsius = params.get('TNOM') ?? params.get('T_MEASURED');
+	if (celsius === undefined) return [];
+	out.tnom = celsius + 273.15;
+	return ['TNOM', 'T_MEASURED'];
+}
 
 function take(
 	params: Map<string, number>,
@@ -177,7 +193,8 @@ const DIODE: Record<string, string> = {
 	CJ0: 'cj0',
 	VJ: 'vj',
 	M: 'm',
-	TT: 'tt'
+	TT: 'tt',
+	EG: 'eg'
 };
 
 const BJT: Record<string, string> = {
@@ -193,7 +210,8 @@ const BJT: Record<string, string> = {
 	VJC: 'vjc',
 	MJC: 'mjc',
 	TF: 'tf',
-	TR: 'tr'
+	TR: 'tr',
+	XTB: 'xtb'
 };
 
 // The threshold is read in `mosfetFromCard`, where its sign is taken apart from
@@ -219,7 +237,8 @@ const MOSFET: Record<string, string> = {
  */
 export function diodeFromCard(card: ModelCard): Applied {
 	return take(card.params, DIODE, (out, params) => {
-		const used = new Set<string>();
+		const used = new Set<string>(measuredAt(out, params));
+		if (params.get('XTI') === FIXED_XTI) used.add('XTI');
 		const bv = params.get('BV');
 		if (bv !== undefined) {
 			out.bv = Math.abs(bv);
@@ -233,7 +252,12 @@ export function diodeFromCard(card: ModelCard): Applied {
 }
 
 export function bjtFromCard(card: ModelCard): Applied {
-	return take(card.params, BJT);
+	return take(card.params, BJT, (out, params) => {
+		const used = new Set<string>(measuredAt(out, params));
+		if (params.get('XTI') === FIXED_XTI) used.add('XTI');
+		if (params.get('EG') === FIXED_BJT_EG) used.add('EG');
+		return used;
+	});
 }
 
 /**
@@ -247,7 +271,7 @@ export function bjtFromCard(card: ModelCard): Applied {
  */
 export function mosfetFromCard(card: ModelCard): Applied {
 	const applied = take(card.params, MOSFET, (out, params) => {
-		const used = new Set<string>();
+		const used = new Set<string>(measuredAt(out, params));
 		// SPICE signs a threshold with its channel: an enhancement PMOS that turns
 		// on at two volts below its source is `VTO=-2`. This engine takes a
 		// magnitude for both, so a P-channel card's is flipped. One of the wrong
@@ -647,6 +671,7 @@ const SPICE_BJT = {
 	mjc: 0.33,
 	tf: 0,
 	tr: 0,
+	xtb: 0,
 	temp: 300.15
 };
 
