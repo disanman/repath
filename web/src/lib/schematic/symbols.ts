@@ -1065,7 +1065,7 @@ function dip(chip: ChipDef): SymbolGeometry {
  * and the silkscreen beside each one — 13, ~11, 5V — which is what anyone
  * holding the board reads.
  */
-function boardSymbol(board: BoardShape): SymbolGeometry {
+export function boardSymbol(board: BoardShape): SymbolGeometry {
 	const shapes: Shape[] = [
 		...board.art.strokes.map((d) => path(d)),
 		...board.art.fills.map((d) => path(d, true))

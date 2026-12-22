@@ -71,6 +71,9 @@ export class BoardRun {
 			segmentCurrent: sampled.segmentCurrent,
 			burnouts: this.burnouts,
 			time,
+			displays: app.lcdHistory,
+			matrices: app.matrixHistory,
+			servos: app.servoHistory,
 			pressed,
 			showVoltage: app.showVoltage,
 			showLight: app.showLight

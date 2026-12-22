@@ -11,7 +11,7 @@
 	import { say as inLanguage, t } from '$lib/i18n';
 	import { untrack } from 'svelte';
 	import { CanvasEditor, type Painter, type Rect, type SceneItem, type SnapPoint, type Tool } from '$lib/canvas';
-	import { drawBreadboard, drawLive, drawTable, partBody, type BreadboardView, type LiveBoard } from '$lib/breadboard/draw';
+	import { drawBreadboard, drawLive, drawModules, drawTable, partBody, type BreadboardView, type LiveBoard } from '$lib/breadboard/draw';
 	import { PITCH, stripOf } from '$lib/breadboard/board';
 	import { jumperPath, onBoard, segmentDistance } from '$lib/breadboard/edit';
 	import { socketPrint } from '$lib/breadboard/footprints';
@@ -176,7 +176,9 @@
 				},
 				dynamic: (painter: Painter) => {
 					const shown = view();
-					if (shown && live) drawLive(painter, shown, live);
+					if (!shown) return;
+					drawModules(painter, shown, live);
+					if (live) drawLive(painter, shown, live);
 				},
 				overlay: () => {}
 			}

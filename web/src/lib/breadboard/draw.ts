@@ -11,17 +11,21 @@
 import type { Rect, Vec2 } from '../canvas/geometry';
 import type { Painter } from '../canvas/painter';
 import { voltageColour } from '../schematic/animate';
-import { labelPlacement, labelPosition, symbolPaths, type Theme } from '../schematic/draw';
-import { CHAR, CRACK, drawBoardLights, drawLight } from '../schematic/dynamic';
+import { labelPlacement, labelPosition, symbolPaths, type SymbolPaths, type Theme } from '../schematic/draw';
+import { CHAR, CRACK, drawBoardLights, drawFace, drawLight } from '../schematic/dynamic';
+import type { LcdFrame } from '../schematic/lcd';
 import { ledColour, ledInk, lightLevel, type Burnout } from '../schematic/led';
+import type { MatrixFrame } from '../schematic/max7219';
 import { chipOf, type Instance, type Point, type Schematic } from '../schematic/model';
-import { symbolGeometry } from '../schematic/symbols';
+import type { ServoFrame } from '../schematic/servo';
+import { boardSymbol, symbolGeometry } from '../schematic/symbols';
 import { formatWithUnit } from '../units';
 import { BAND_INK, resistorBands, type BandColour } from './bands';
 import { COLUMNS, HOLES, PITCH, STRIPS, holeOffset, stripOf, type Board, type Strip } from './board';
 import { footprintOf } from './footprints';
 import { holeKey, type Breadboard, type Jumper, type LegEnd, type Placement } from './lower';
 import { stripKey, type BoardMistake } from './mistakes';
+import { holderShape, moduleOf, type Module } from './modules';
 import { BOARD_COLOURS, HOLE_SIZE, JUMPER_INK } from './colours';
 import { paintBoardPrint } from './print';
 import { BATTERY_BODY, BOARD_BODY, batterySnaps, endPoint, type Table } from './table';
@@ -59,6 +63,10 @@ export interface LiveBoard {
 	segmentCurrent: ReadonlyMap<string, number>;
 	burnouts: ReadonlyMap<string, Burnout>;
 	time: number;
+	/** What the LCDs, the LED matrices and the servos of the run have shown, by name. */
+	displays: ReadonlyMap<string, readonly LcdFrame[]>;
+	matrices: ReadonlyMap<string, readonly MatrixFrame[]>;
+	servos: ReadonlyMap<string, readonly ServoFrame[]>;
 	/** Push buttons held down at this instant. */
 	pressed: ReadonlySet<string>;
 	showVoltage: boolean;
@@ -225,17 +233,60 @@ export function markEnd(painter: Painter, view: BreadboardView, end: LegEnd, col
 	painter.rect({ x: at.x - half, y: at.y - half, w: 2 * half, h: 2 * half }, undefined, { color: colour, width: 2 });
 }
 
-/** A part that holds sockets, as an Uno does: its board art, as the schematic draws it, unturned. */
+const modulePathsByKind = new Map<string, SymbolPaths>();
+
+/** A module's own drawing, the size it is beside a board: made once. */
+function modulePaths(kind: string, module: Module): SymbolPaths {
+	const known = modulePathsByKind.get(kind);
+	if (known) return known;
+	const stroke = new Path2D();
+	const fill = new Path2D();
+	for (const shape of boardSymbol(module).shapes) {
+		if (shape.kind === 'path') (shape.fill ? fill : stroke).addPath(new Path2D(shape.d));
+	}
+	const paths = { stroke, fill, hasFill: true };
+	modulePathsByKind.set(kind, paths);
+	return paths;
+}
+
+/**
+ * What the modules beside the board show, at the instant shown: with no run,
+ * a servo's horn where every servo starts.
+ */
+export function drawModules(painter: Painter, view: BreadboardView, live: LiveBoard | null): void {
+	const instances = new Map(view.schematic.instances.map((i) => [i.id, i] as const));
+	for (const [id, at] of view.table.holders) {
+		const instance = instances.get(id);
+		const face = instance && moduleOf(instance.kind)?.face;
+		if (!instance || !face) continue;
+		const faces = {
+			displays: live?.displays ?? new Map(),
+			matrices: live?.matrices,
+			servos: live?.servos ?? new Map(),
+			time: live?.time ?? 0,
+			ink: view.theme.symbol,
+			selection: new Set<string>(),
+			selectionColour: view.theme.accent
+		};
+		painter.enlarged({ x: at.x + face.x, y: at.y + face.y }, face.scale, () =>
+			drawFace(painter, faces, { ...instance, x: 0, y: 0, rotation: 0, mirrored: false })
+		);
+	}
+}
+
+/** A part that holds sockets: an Uno's board art as the schematic draws it, unturned, or a module's own. */
 function drawHolder(painter: Painter, view: BreadboardView, instance: Instance, at: Point): void {
 	const { theme } = view;
 	const scale = painter.viewport.scale;
 	const colour = partMark(view, instance.id) ?? theme.symbol;
-	const paths = symbolPaths(instance.kind, instance.params, 0);
+	const module = moduleOf(instance.kind);
+	const paths = module ? modulePaths(instance.kind, module) : symbolPaths(instance.kind, instance.params, 0);
 	painter.transformed(at, 0, () => {
 		painter.strokePath(paths.stroke, { color: colour, width: 1.5 });
 		if (paths.hasFill) painter.fillPath(paths.fill, { color: colour });
 	});
-	for (const label of symbolGeometry(instance.kind, instance.params).labels) {
+	const { labels } = module ? boardSymbol(module) : symbolGeometry(instance.kind, instance.params);
+	for (const label of labels) {
 		const place = labelPosition(label, 0);
 		painter.text(
 			label.text,
@@ -243,6 +294,7 @@ function drawHolder(painter: Painter, view: BreadboardView, instance: Instance, 
 			{ size: Math.min((label.size ?? 11) * scale, 15), color: colour, ...labelPlacement(label.anchor, 0), minSize: 7 }
 		);
 	}
+	if (module) drawName(painter, instance.name, { x: at.x, y: at.y + module.body.y - 0.6 * PITCH }, colour);
 	for (const [key, socket] of view.table.holes) {
 		if (!key.startsWith(`${instance.id}:`)) continue;
 		const lit = marked(view, view.holeNet.get(key), key);
@@ -490,7 +542,7 @@ const roundBody = (at: Point, radius: number, legs: readonly Point[]): Body => (
  */
 export function partBody(table: Table, placement: Placement | undefined, instance: Instance): Body | null {
 	const holder = table.holders.get(instance.id);
-	const shape = chipOf(instance.kind)?.board?.body;
+	const shape = holderShape(instance.kind)?.body;
 	if (holder && shape) return boxBody({ ...shape, x: holder.x + shape.x, y: holder.y + shape.y });
 	const legs = placement && legPoints(table, placement, instance);
 	if (!legs) return null;

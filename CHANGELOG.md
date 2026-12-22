@@ -24,6 +24,17 @@ open in the app. The app stays where it was, and so does every link.
 
 ---
 
+## 22 December 2026 — A servo, an LCD and an LED matrix beside the breadboard
+
+**The modules go on the breadboard's table.** The servo, the 16×2 LCD and the
+8×8 matrix lie over the board at their real size, each with its pins in a row,
+and jumpers go from them to the board or straight to the Uno. The text, the dots
+and the horn move on the flat board as they do on the schematic. *Uno servo on a
+breadboard*, in the examples, turns a servo with a knob.
+([#167](https://github.com/repath-sim/repath/pull/167))
+
+---
+
 ## 22 December 2026 — Build on the 3D board
 
 **A circuit can be built in 3D.** With the board shown in 3D the palette is on:
@@ -60,6 +71,8 @@ the mean of the ring and of the waits between, which belonged to neither. A
 3.4 kHz ring on a 100 Hz square read 709 Hz. Now the scope and `repath run` give
 a frequency only where the cycles are alike. Zoom in on the ring, or make the
 run shorter, to read it.
+
+---
 
 ## 22 December 2026 — A temperature sensor
 
