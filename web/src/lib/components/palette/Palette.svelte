@@ -151,7 +151,7 @@
 
 {#snippet tile(part: PartEntry)}
 	<PartTile
-		label={part.label}
+		label={partName(part)}
 		title={tip(part)}
 		active={isArmed(app, part.kind)}
 		disabled={(app.locked && part.kind !== 'probe') || app.viewOnly}

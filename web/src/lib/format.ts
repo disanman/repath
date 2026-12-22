@@ -109,21 +109,39 @@ export interface RepathDocument {
 
 /** A document from a build newer than this one. */
 export class NewerFormatError extends Error {
-	constructor(readonly found: number) {
-		super(
-			t(
-				'This was made by a newer version of repath (format {found}). This version can read up to format {known}. Reload the page and open it again.',
-				{ found, known: FORMAT_VERSION }
-			)
-		);
+	constructor(
+		readonly found: number,
+		what: string
+	) {
+		super(tooNew(what, { found, known: FORMAT_VERSION }));
 	}
 }
 
-/** Written out for each, since the article and the verb go with the noun in most languages. */
+// Written out for each kind of document: in most languages the article and the
+// verb go with the noun.
+function tooNew(what: string, formats: { found: number; known: number }): string {
+	if (what === 'link') {
+		return t(
+			'That link was made by a newer version of repath (format {found}). This version can read up to format {known}. Reload the page and open it again.',
+			formats
+		);
+	}
+	if (what === 'saved draft') {
+		return t(
+			'That saved draft was made by a newer version of repath (format {found}). This version can read up to format {known}. Reload the page and open it again.',
+			formats
+		);
+	}
+	return t(
+		'That file was made by a newer version of repath (format {found}). This version can read up to format {known}. Reload the page and open it again.',
+		formats
+	);
+}
+
 function notACircuit(what: string): Error {
 	if (what === 'link') return new Error(t('That link is not a repath circuit.'));
-	if (what === 'draft') return new Error(t('That draft is not a repath circuit.'));
-	return new Error(what === 'file' ? t('That file is not a repath circuit.') : `That ${what} is not a repath circuit.`);
+	if (what === 'saved draft') return new Error(t('That saved draft is not a repath circuit.'));
+	return new Error(t('That file is not a repath circuit.'));
 }
 
 type Raw = Record<string, unknown>;
@@ -230,7 +248,7 @@ export function migrate(raw: unknown, what = 'file'): RepathDocument {
 		throw notACircuit(what);
 	}
 	const found = versionOf(raw);
-	if (found > FORMAT_VERSION) throw new NewerFormatError(found);
+	if (found > FORMAT_VERSION) throw new NewerFormatError(found, what);
 	let doc = raw;
 	for (let v = found; v < FORMAT_VERSION; v++) doc = MIGRATIONS[v](doc);
 	const schematic = doc.schematic as Schematic | undefined;

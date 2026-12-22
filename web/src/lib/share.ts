@@ -516,7 +516,7 @@ function expand(raw: unknown): SharedCircuit {
 	// Every link so far has said which version it is; one that does not is
 	// treated as the oldest there is, and walked up like any other.
 	const found = typeof data.v === 'number' && Number.isInteger(data.v) && data.v >= 0 ? data.v : 0;
-	if (found > FORMAT_VERSION) throw new NewerFormatError(found);
+	if (found > FORMAT_VERSION) throw new NewerFormatError(found, 'link');
 	check(data as Record<string, unknown>);
 
 	// Every part is one the catalog knows or one the link defines, checked before

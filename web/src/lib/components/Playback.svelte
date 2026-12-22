@@ -56,16 +56,16 @@
 	/** Whether there is anything to hear: the sound switch is only on the panel then. */
 	const audible = $derived(app.schematic.instances.some((instance) => instance.kind === BUZZER_KIND));
 
-	const LAYERS = [
-		{ key: 'showVoltage', label: 'Voltage', title: 'Colour wires by voltage' },
-		{ key: 'showCurrent', label: 'Current', title: 'Animate current in wires' },
+	const layers = $derived([
+		{ key: 'showVoltage', label: t('Voltage'), title: t('Colour wires by voltage') },
+		{ key: 'showCurrent', label: t('Current'), title: t('Animate current in wires') },
 		{
 			key: 'showValues',
-			label: 'Values',
-			title: 'Show net voltages and part currents'
+			label: t('Values'),
+			title: t('Show net voltages and part currents')
 		},
-		{ key: 'showLight', label: 'Light', title: 'Light LEDs by their current' }
-	] as const;
+		{ key: 'showLight', label: t('Light'), title: t('Light LEDs by their current') }
+	] as const);
 </script>
 
 <div
@@ -180,7 +180,7 @@
 		<ToolbarSeparator />
 
 		<div class="flex gap-1" role="group" aria-label={t('Live overlay')}>
-			{#each LAYERS as layer (layer.key)}
+			{#each layers as layer (layer.key)}
 				<Button
 					size="sm"
 					class="h-6.5"
