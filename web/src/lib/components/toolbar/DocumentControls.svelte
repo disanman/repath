@@ -1,10 +1,11 @@
 <script lang="ts">
-	import { Eraser, FileDown, FileImage, FolderOpen, Grid3x3, ListOrdered, Redo2, Share2, Undo2, Workflow } from '@lucide/svelte';
+	import { CodeXml, Eraser, FileDown, FileImage, FolderOpen, Grid3x3, ListOrdered, Redo2, Share2, Undo2, Workflow } from '@lucide/svelte';
 	import { t } from '$lib/i18n';
 	import { Button, Menu, MenuItem, MenuSeparator, Select, ToolbarSeparator } from '$lib/ui';
 	import { SYMBOL_STANDARDS } from '$lib/schematic/symbols';
 	import {
 		clearAndReport,
+		copyEmbedAndReport,
 		copyStepsAndReport,
 		newBreadboardAndReport,
 		openAsSchematicAndReport,
@@ -105,4 +106,14 @@
 
 <Button onclick={() => shareAndReport(app, share)} title={t('Copy a link that contains the circuit')}>
 	<Share2 /> {t('Share')}
+</Button>
+<Button
+	variant="ghost"
+	size="icon"
+	disabled={empty}
+	onclick={() => copyEmbedAndReport(app)}
+	title={t('Copy embed code: this circuit, live, in a web page')}
+	aria-label={t('Copy embed code')}
+>
+	<CodeXml />
 </Button>
