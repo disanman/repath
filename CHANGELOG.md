@@ -11,6 +11,26 @@ early entries point at those instead.
 
 ---
 
+## 22 December 2026 — No frequency for a trace that has none
+
+A ring that starts again on every edge of a square wave was given one frequency:
+the mean of the ring and of the waits between, which belonged to neither. A
+3.4 kHz ring on a 100 Hz square read 709 Hz. Now the scope and `repath run` give
+a frequency only where the cycles are alike. Zoom in on the ring, or make the
+run shorter, to read it.
+
+## 22 December 2026 — A temperature sensor
+
+**The TMP36 and the LM35**, the three-legged sensors of a first Arduino kit, are
+in the palette, for the schematic and for the breadboard. Turn the temperature
+with a knob, on the part itself while it runs, from −40 to 125 °C, and OUT
+follows: 10 mV for each degree. It gives as little current as a real one, so an
+LED on its output does not light. *Uno thermometer on a breadboard*, in the
+examples, prints the temperature on serial.
+([#164](https://github.com/repath-sim/repath/pull/164))
+
+---
+
 ## 22 December 2026 — In eight languages
 
 **repath speaks Spanish, Brazilian Portuguese, French, German, Japanese, Hindi and
@@ -26,18 +46,6 @@ No native speaker has read the translations yet, and the menu says so.
 Corrections are welcome, a single word too: CONTRIBUTING says how. What the
 engine and the Arduino compiler say is still in English.
 ([#168](https://github.com/repath-sim/repath/pull/168))
-
----
-
-## 22 December 2026 — A temperature sensor
-
-**The TMP36 and the LM35**, the three-legged sensors of a first Arduino kit, are
-in the palette, for the schematic and for the breadboard. Turn the temperature
-with a knob, on the part itself while it runs, from −40 to 125 °C, and OUT
-follows: 10 mV for each degree. It gives as little current as a real one, so an
-LED on its output does not light. *Uno thermometer on a breadboard*, in the
-examples, prints the temperature on serial.
-([#164](https://github.com/repath-sim/repath/pull/164))
 
 ---
 
