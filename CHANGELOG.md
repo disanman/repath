@@ -21,6 +21,8 @@ time constant near the step was up to a fifth of the edge off. Those steps are
 now as short as the answer needs: the ring peaks at 9.48 V in all of them, and
 the RC is within a hundredth. The time a run takes hardly changes, except in
 circuits that are all edges: the Uno's LED matrix takes about 1.6 times as long.
+A pin that becomes an output also starts from the voltage it is at, and no longer
+gives a pulse of half the supply first.
 ([#174](https://github.com/repath-sim/repath/pull/174))
 
 ---

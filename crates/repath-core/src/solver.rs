@@ -2312,6 +2312,9 @@ impl Simulator {
             let damped = mode == Mode::Transient && self.damped.get(k).copied().unwrap_or(false);
             element.accept(if damped { &euler } else { &ctx });
         }
+        for dac in circuit.dacs_mut() {
+            dac.accept(&ctx);
+        }
     }
 
     /// Hand every device measuring analog nodes what it is owed by `to`: the
