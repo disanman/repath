@@ -17,6 +17,7 @@ import { MATRIX_KIND, MATRIX_LEGS } from './max7219';
 import { LCD_SUPPLY_CURRENT, MATRIX_SUPPLY_CURRENT, quiescentCurrent } from './supply';
 import { BUZZER_KIND, PIEZO_CAPACITANCE, buzzerDevice, piezoResistance } from './buzzer';
 import { SERVO_KIND, SERVO_LOAD_OHMS, servoDeviceName } from './servo';
+import { TEMPERATURE_BANDWIDTH, TEMPERATURE_KIND, sensorOf, sensorVoltage } from './temperature';
 import {
 	analogTerminals,
 	mcuBlock,
@@ -367,7 +368,8 @@ const NO_DC_PATH = new Set([
 	'label',
 	LCD_KIND,
 	MATRIX_KIND,
-	SERVO_KIND
+	SERVO_KIND,
+	TEMPERATURE_KIND
 ]);
 
 /** The last compile, and what it was a compile of. */
@@ -2001,6 +2003,60 @@ function compileFresh(
 					name: servoDeviceName(name),
 					signal: digitalOf(instance, 'SIG')
 				});
+				break;
+			}
+			// An amplifier holding OUT at the voltage of the temperature, within what
+			// the supply allows. It pushes through an element that saturates at the
+			// datasheet's short-circuit current, inside the loop: a light load is
+			// held exactly, and one too heavy pulls the reading down as it does on
+			// the bench. That element has the part's own name, so the current shown
+			// for the part is the one OUT gives.
+			case TEMPERATURE_KIND: {
+				const unpowered = chipUnpowered(instance, schematic, connectivity);
+				if (unpowered) {
+					unpoweredChips++;
+					warnings.push(`${name} is not powered: ${unpowered} It gives no reading.`);
+					break;
+				}
+				const sensor = sensorOf(instance.params.part);
+				const vcc = analogOf(instance, 'VCC');
+				const gnd = analogOf(instance, 'GND');
+				const wired = connectivity.netOfPin.has(pinKey(instance.id, 'OUT'));
+				const out = wired ? analogOf(instance, 'OUT') : `${name}__out`;
+				const reading = `${name}__t`;
+				const drive = `${name}__drive`;
+				components.push(
+					{ type: 'supply_current', name, plus: drive, minus: out, current: sensor.limit },
+					{
+						type: 'voltage_source',
+						name: `${name}:t`,
+						plus: reading,
+						minus: gnd,
+						waveform: { type: 'dc', value: sensorVoltage(sensor, num(instance, 'celsius', 25)) },
+						ac_magnitude: 0,
+						ac_phase: 0
+					},
+					{
+						type: 'op_amp',
+						name: `${name}:amp`,
+						output: drive,
+						input_plus: reading,
+						input_minus: out,
+						gain: 1e5,
+						v_max: 5,
+						v_min: 0,
+						gbw: TEMPERATURE_BANDWIDTH,
+						slew: 1e6,
+						r_out: 1,
+						v_os: 0,
+						i_bias: 0,
+						supply_plus: vcc,
+						supply_minus: gnd,
+						headroom_high: sensor.headroom,
+						headroom_low: sensor.low
+					},
+					{ type: 'supply_current', name: `${name}:icc`, plus: vcc, minus: gnd, current: sensor.quiescent }
+				);
 				break;
 			}
 			case 'display7': {

@@ -43,6 +43,7 @@ import {
 	type SymbolLabel
 } from './symbols';
 import { SERVO_KIND } from './servo';
+import { TEMPERATURE_KIND } from './temperature';
 import { CANVAS_PALETTE, CANVAS_TOKENS } from '$lib/theme';
 
 export interface Theme {
@@ -387,6 +388,8 @@ function valueLabel(instance: Instance): string | null {
 			return formatWithUnit(Number(p.inductance), 'H');
 		case 'potentiometer':
 			return formatWithUnit(Number(p.resistance), 'Ω');
+		case TEMPERATURE_KIND:
+			return `${p.part} ${Math.round(Number(p.celsius) * 10) / 10} °C`;
 		case 'varcap':
 			return formatWithUnit(
 				Number(p.minimum) + (Number(p.maximum) - Number(p.minimum)) * Number(p.position),

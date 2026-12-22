@@ -16,7 +16,8 @@ import {
 	KNOB_SKETCH,
 	MATRIX_SKETCH,
 	MELODY_SKETCH,
-	POT_SKETCH
+	POT_SKETCH,
+	THERMOMETER_SKETCH
 } from './example-sketches';
 import type { Analysis } from './format';
 import type { Breadboard, JumperColour, LegEnd } from './breadboard/lower';
@@ -538,6 +539,110 @@ const POT_PROGRAM: ReadonlyArray<readonly [words: readonly number[], source: str
 	[[0xff15], 'sbrs r17, UDRE0       ; wait for room to send'],
 	[[0xcffc], 'rjmp send'],
 	[[0x9300, 0x00c6], 'sts  UDR0, r16'],
+	[[0x9508], 'ret']
+];
+
+/**
+ * The program the thermometer example runs, assembled by hand the same way:
+ * the example's sketch in whole numbers. A reading of A0 is reading · 625 / 128
+ * millivolts, to the nearest; less the 500 a TMP36 gives at 0 °C, that is the
+ * temperature in tenths of a degree, sent with one decimal at 9600 baud, about
+ * ten times a second.
+ */
+const THERMOMETER_PROGRAM: ReadonlyArray<readonly [words: readonly number[], source: string]> = [
+	[[0xe008], 'start: ldi r16, 0x08  ; the stack at RAMEND, 0x08FF'],
+	[[0xbf0e], 'out  SPH, r16'],
+	[[0xef0f], 'ldi  r16, 0xFF'],
+	[[0xbf0d], 'out  SPL, r16'],
+	[[0xe400], 'ldi  r16, 0x40        ; ADMUX: AVCC as reference, ADC0'],
+	[[0x9300, 0x007c], 'sts  ADMUX, r16'],
+	[[0xe807], 'ldi  r16, 0x87        ; ADCSRA: on, ADC clock 16 MHz / 128'],
+	[[0x9300, 0x007a], 'sts  ADCSRA, r16'],
+	[[0xe607], 'ldi  r16, 103         ; UBRR0L: 9600 baud at 16 MHz'],
+	[[0x9300, 0x00c4], 'sts  UBRR0L, r16'],
+	[[0xe008], 'ldi  r16, 0x08        ; UCSR0B: transmitter on'],
+	[[0x9300, 0x00c1], 'sts  UCSR0B, r16'],
+	[[0xec07], 'loop: ldi r16, 0xC7   ; ADCSRA: start a conversion'],
+	[[0x9300, 0x007a], 'sts  ADCSRA, r16'],
+	[[0x9100, 0x007a], 'wait: lds r16, ADCSRA'],
+	[[0xfd06], 'sbrc r16, ADSC        ; until ADSC clears'],
+	[[0xcffc], 'rjmp wait'],
+	[[0x9180, 0x0078], 'lds  r24, ADCL        ; ADCL first, then ADCH'],
+	[[0x9190, 0x0079], 'lds  r25, ADCH'],
+	[[0xe721], 'ldi  r18, 0x71        ; r21:r20:r19 = reading * 625, by the bytes of 0x0271'],
+	[[0x9f82], 'mul  r24, r18'],
+	[[0x2d30], 'mov  r19, r0'],
+	[[0x2d41], 'mov  r20, r1'],
+	[[0x2755], 'clr  r21'],
+	[[0x9f92], 'mul  r25, r18'],
+	[[0x0d40], 'add  r20, r0'],
+	[[0x1d51], 'adc  r21, r1'],
+	[[0xe022], 'ldi  r18, 0x02'],
+	[[0x9f82], 'mul  r24, r18'],
+	[[0x0d40], 'add  r20, r0'],
+	[[0x1d51], 'adc  r21, r1'],
+	[[0x9f92], 'mul  r25, r18'],
+	[[0x0d50], 'add  r21, r0'],
+	[[0x5c30], 'subi r19, 0xC0        ; + 64, half of 128: to the nearest'],
+	[[0x4f4f], 'sbci r20, 0xFF'],
+	[[0x4f5f], 'sbci r21, 0xFF'],
+	[[0x0f33], 'lsl  r19              ; / 128: once up, and the top two bytes'],
+	[[0x1f44], 'rol  r20'],
+	[[0x1f55], 'rol  r21'],
+	[[0x5f44], 'subi r20, 0xF4        ; less 500: tenths of a degree in r21:r20'],
+	[[0x4051], 'sbci r21, 0x01'],
+	[[0xf42a], 'brpl above'],
+	[[0x9551], 'neg  r21              ; below zero: its size, and a minus before it'],
+	[[0x9541], 'neg  r20'],
+	[[0x4050], 'sbci r21, 0'],
+	[[0xe20d], 'ldi  r16, 0x2D'],
+	[[0xd02a], 'rcall send'],
+	[[0x01ca], 'above: movw r24, r20'],
+	[[0x2744], 'clr  r20              ; no digit sent yet'],
+	[[0xee68], 'ldi  r22, 0xE8        ; 1000'],
+	[[0xe073], 'ldi  r23, 0x03'],
+	[[0xd017], 'rcall digit'],
+	[[0xe664], 'ldi  r22, 100'],
+	[[0xe070], 'ldi  r23, 0'],
+	[[0xd014], 'rcall digit'],
+	[[0xe041], 'ldi  r20, 1           ; the units, even a 0'],
+	[[0xe06a], 'ldi  r22, 10'],
+	[[0xd011], 'rcall digit'],
+	[[0xe20e], 'ldi  r16, 0x2E        ; the point, and the tenth that is left'],
+	[[0xd01d], 'rcall send'],
+	[[0xe300], 'ldi  r16, 0x30'],
+	[[0x0f08], 'add  r16, r24'],
+	[[0xd01a], 'rcall send'],
+	[[0xe00d], 'ldi  r16, 0x0D        ; CR'],
+	[[0xd018], 'rcall send'],
+	[[0xe00a], 'ldi  r16, 0x0A        ; LF'],
+	[[0xd016], 'rcall send'],
+	[[0xe028], 'ldi  r18, 8'],
+	[[0xe5a0], 'pause: ldi r26, 0x50  ; 50000'],
+	[[0xecb3], 'ldi  r27, 0xC3'],
+	[[0x9711], 'tick: sbiw r26, 1'],
+	[[0xf7f1], 'brne tick'],
+	[[0x952a], 'dec  r18'],
+	[[0xf7d1], 'brne pause'],
+	[[0xcfbd], 'rjmp loop'],
+	[[0xe300], 'digit: ldi r16, 0x30  ; r25:r24 less r23:r22 as often as it goes'],
+	[[0x1786], 'count: cp r24, r22'],
+	[[0x0797], 'cpc  r25, r23'],
+	[[0xf020], 'brlo show'],
+	[[0x1b86], 'sub  r24, r22'],
+	[[0x0b97], 'sbc  r25, r23'],
+	[[0x9503], 'inc  r16'],
+	[[0xcff9], 'rjmp count'],
+	[[0x3300], 'show: cpi r16, 0x30   ; a leading zero is not sent'],
+	[[0xf419], 'brne put'],
+	[[0x2344], 'tst  r20'],
+	[[0xf409], 'brne put'],
+	[[0x9508], 'ret'],
+	[[0xe041], 'put: ldi r20, 1'],
+	[[0x9110, 0x00c0], 'send: lds r17, UCSR0A ; UCSR0A'],
+	[[0xff15], 'sbrs r17, UDRE0       ; until UDRE0: room to send'],
+	[[0xcffc], 'rjmp send'],
+	[[0x9300, 0x00c6], 'sts  UDR0, r16        ; UDR0'],
 	[[0x9508], 'ret']
 ];
 
@@ -2659,6 +2764,44 @@ export const EXAMPLES: Example[] = [
 					['U1.A0', 'a8', 'yellow', UNDER_A0],
 					['a6', 'bottom-4', 'black'],
 					['bottom+7', 'a10', 'red']
+				]
+			)
+	},
+	{
+		id: 'breadboard-uno-thermometer',
+		name: 'Uno thermometer on a breadboard',
+		description:
+			'A TMP36 temperature sensor on A0. It gives 10 mV for each °C and 500 mV at 0 °C, and the sketch prints the temperature on serial about ten times a second. Turn the temperature while it runs. The readings go by steps of half a degree: one step of the converter is 4.9 mV.',
+		stopTime: 4,
+		build: () =>
+			build(
+				[
+					{
+						kind: 'ic:ArduinoUno',
+						name: 'U1',
+						x: 0,
+						y: 0,
+						params: {
+							firmware: intelHex(THERMOMETER_PROGRAM.flatMap(([words]) => words)),
+							sketch: THERMOMETER_SKETCH
+						}
+					},
+					{ kind: 'temperature', name: 'U2', x: 0, y: 0 }
+				],
+				[]
+			),
+		breadboard: (schematic) =>
+			plugged(
+				schematic,
+				{
+					U2: { VCC: 'c7', OUT: 'c8', GND: 'c9' }
+				},
+				[
+					['U1.5V', 'bottom+8', 'red', UNDER_5V],
+					['U1.GND', 'bottom-6', 'black', UNDER_GND],
+					['U1.A0', 'a8', 'yellow', UNDER_A0],
+					['bottom+7', 'a7', 'red'],
+					['a9', 'bottom-10', 'black']
 				]
 			)
 	}
