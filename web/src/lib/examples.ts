@@ -2800,8 +2800,8 @@ export const EXAMPLES: Example[] = [
 					['U1.5V', 'bottom+8', 'red', UNDER_5V],
 					['U1.GND', 'bottom-6', 'black', UNDER_GND],
 					['U1.A0', 'a8', 'yellow', UNDER_A0],
-					['bottom+7', 'a7', 'red'],
-					['a9', 'bottom-10', 'black']
+					['bottom+5', 'a7', 'red'],
+					['a9', 'bottom-7', 'black']
 				]
 			)
 	}
