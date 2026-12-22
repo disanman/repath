@@ -1,7 +1,10 @@
 import { t, tn } from '$lib/i18n';
 import type { App } from '$lib/state.svelte';
 import { toasts } from '$lib/ui/toast/toasts.svelte';
-import { linkWarning } from '$lib/share';
+import { embedCode } from '$lib/embed';
+import { layout } from '$lib/layout.svelte';
+import { linkWarning, shareUrl } from '$lib/share';
+import { toSVG } from '$lib/schematic/svg';
 
 /**
  * What can be done to the drawing as a whole — save it, open one, hand over
@@ -22,6 +25,39 @@ export function saveToFile(app: App): void {
 	// same turn is a race the common browsers happen to win and Safari does
 	// not, and losing it means the Save button doing nothing at all.
 	setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+/**
+ * Save the drawing as an SVG file.
+ *
+ * A picture of the circuit that is also readable as text: an agent, a diff or a
+ * person with an editor can all see what is drawn without pixels. The drawing is
+ * taken from the document rather than from the editor's current level, so a file
+ * saved inside a block is the whole circuit, as Save to file is.
+ */
+export function saveSvgToFile(app: App): void {
+	// A board has no schematic drawing: its parts have no place on a sheet.
+	if (app.breadboard !== null) {
+		toasts.show(t('A breadboard has no schematic to export. Open it as a schematic first.'));
+		return;
+	}
+	const drawing = app.toDocument().schematic;
+	if (drawing.instances.length === 0 && drawing.wires.length === 0) {
+		toasts.show(t('Nothing to export: the drawing is empty.'));
+		return;
+	}
+	// On white paper: a schematic is read, and dark ink on nothing is invisible in
+	// a light viewer or on a print-out.
+	const blob = new Blob([toSVG(drawing, { background: '#ffffff', ink: '#111111' })], {
+		type: 'image/svg+xml'
+	});
+	const url = URL.createObjectURL(blob);
+	const link = document.createElement('a');
+	link.href = url;
+	link.download = 'circuit.svg';
+	link.click();
+	setTimeout(() => URL.revokeObjectURL(url), 0);
+	toasts.show(t('Saved circuit.svg'));
 }
 
 /**
@@ -100,6 +136,31 @@ export async function shareAndReport(app: App, share: () => Promise<string>): Pr
 		// Clipboard access can be refused. The link goes where it can be copied
 		// by hand, since it is no longer put in the address bar.
 		app.notice = url;
+	}
+}
+
+/**
+ * Copy the HTML that puts this circuit in another page, live.
+ *
+ * With the scope if the scope is open here: what is copied looks like what is
+ * on screen. Unlike Share it leaves the draft alone, since nobody comes back
+ * to an embed to go on editing.
+ */
+export async function copyEmbedAndReport(app: App): Promise<void> {
+	let code: string;
+	try {
+		code = embedCode(await shareUrl(app.toDocument(), new URL(location.href)), { scope: layout.scopeOpen });
+	} catch (cause) {
+		app.notice = t('Could not make the embed code. {reason}', {
+			reason: cause instanceof Error ? cause.message : String(cause)
+		});
+		return;
+	}
+	try {
+		await navigator.clipboard.writeText(code);
+		toasts.show(t('Embed code copied'));
+	} catch {
+		app.notice = code;
 	}
 }
 

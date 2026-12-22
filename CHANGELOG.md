@@ -22,6 +22,33 @@ circuits open in the app. The app stays where it was, and so does every link.
 
 ---
 
+## 22 December 2026 — Take the drawing out as an SVG
+
+**File → Export as SVG** writes the schematic as a file that opens as a picture
+and reads as text: every part, wire, designator and value in it by name. The
+shapes are the ones the editor draws with, so the file and the screen agree, and
+it is vector — a print or a rasteriser gets the drawing at any size.
+
+That is the point of it beyond printing. A screenshot needs something that can
+see; a drawing in plain text can be read, diffed, and checked against a netlist
+by anything that can read a file.
+
+[#114](https://github.com/repath-sim/repath/pull/114)
+
+---
+
+## 22 December 2026 — A live circuit in your own page
+
+**A circuit can go in a web page, and run there.** Copy embed code, beside
+Share, makes an iframe to paste in a blog, a lesson or documentation. A reader
+runs the circuit, throws its switches, turns its knobs, sees its scope, and
+opens it in repath to change it. It pauses when it is scrolled away, does not
+take the wheel or the finger from your page, and stores nothing. How it works
+and what it can be told: [docs/embed.md](docs/embed.md).
+([#148](https://github.com/repath-sim/repath/pull/148))
+
+---
+
 ## 22 December 2026 — Currents at the pins of a pasted subcircuit
 
 **A `.subckt` whose elements write a port in other capitals shows its current.**

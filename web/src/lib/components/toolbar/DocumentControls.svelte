@@ -1,14 +1,16 @@
 <script lang="ts">
-	import { Eraser, FileDown, FolderOpen, Grid3x3, ListOrdered, Redo2, Share2, Undo2, Workflow } from '@lucide/svelte';
+	import { CodeXml, Eraser, FileDown, FileImage, FolderOpen, Grid3x3, ListOrdered, Redo2, Share2, Undo2, Workflow } from '@lucide/svelte';
 	import { t } from '$lib/i18n';
 	import { Button, Menu, MenuItem, MenuSeparator, Select, ToolbarSeparator } from '$lib/ui';
 	import { SYMBOL_STANDARDS } from '$lib/schematic/symbols';
 	import {
 		clearAndReport,
+		copyEmbedAndReport,
 		copyStepsAndReport,
 		newBreadboardAndReport,
 		openAsSchematicAndReport,
 		openFromFile,
+		saveSvgToFile,
 		saveToFile,
 		shareAndReport
 	} from '$lib/document';
@@ -84,6 +86,15 @@
 	<MenuSeparator />
 	<MenuItem onAction={() => saveToFile(app)} shortcut="Ctrl+S"><FileDown /> {t('Save to file')}</MenuItem>
 	<MenuItem onAction={() => openFromFile(app)} shortcut="Ctrl+O"><FolderOpen /> {t('Open file…')}</MenuItem>
+	<MenuItem
+		onAction={() => saveSvgToFile(app)}
+		disabled={app.breadboard !== null}
+		title={app.breadboard !== null
+			? t('A breadboard has no schematic. Open it as a schematic first.')
+			: t('Save the drawing as an SVG file, readable as text')}
+	>
+		<FileImage /> {t('Export as SVG')}
+	</MenuItem>
 	<MenuSeparator />
 	<MenuItem
 		onAction={() => copyStepsAndReport(app)}
@@ -95,4 +106,14 @@
 
 <Button onclick={() => shareAndReport(app, share)} title={t('Copy a link that contains the circuit')}>
 	<Share2 /> {t('Share')}
+</Button>
+<Button
+	variant="ghost"
+	size="icon"
+	disabled={empty}
+	onclick={() => copyEmbedAndReport(app)}
+	title={t('Copy embed code: this circuit, live, in a web page')}
+	aria-label={t('Copy embed code')}
+>
+	<CodeXml />
 </Button>
