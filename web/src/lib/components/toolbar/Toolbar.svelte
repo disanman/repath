@@ -12,6 +12,7 @@
 		Undo2,
 		Workflow
 	} from '@lucide/svelte';
+	import { t } from '$lib/i18n';
 	import { Button, Menu, MenuGroup, MenuItem, MenuSeparator, ToolbarSeparator } from '$lib/ui';
 	import { overflowHint } from '$lib/ui/overflow';
 	import { LANGUAGES } from '$lib/i18n/languages';
@@ -91,10 +92,10 @@
 		<Button
 			class="w-52 justify-start font-normal text-muted max-[1200px]:w-auto narrow:hidden"
 			onclick={onFind}
-			title="Find part or command (Ctrl+K)"
+			title={t('Find part or command (Ctrl+K)')}
 		>
 			<Search />
-			<span class="max-[1200px]:hidden">Find…</span>
+			<span class="max-[1200px]:hidden">{t('Find…')}</span>
 			<kbd class="ml-auto font-mono text-3xs max-[1200px]:hidden">Ctrl K</kbd>
 		</Button>
 		<span class="contents narrow:hidden"><ToolbarSeparator /></span>
@@ -105,30 +106,30 @@
 	</div>
 
 	<div class="hidden shrink-0 items-center gap-1 narrow:flex">
-		<Button variant="ghost" size="icon" onclick={onFind} title="Find part or command" aria-label="Find part or command">
+		<Button variant="ghost" size="icon" onclick={onFind} title={t('Find part or command')} aria-label={t('Find part or command')}>
 			<Search />
 		</Button>
 		{#snippet more()}<Ellipsis />{/snippet}
-		<Menu label={more} bare size="icon" variant="ghost" aria-label="File, share and edit" title="File, share and edit">
-			<MenuItem onAction={() => shareAndReport(app, share)}><Share2 /> Copy link</MenuItem>
-			<MenuItem onAction={() => newBreadboardAndReport(app)} disabled={app.locked}><Grid3x3 /> New breadboard</MenuItem>
+		<Menu label={more} bare size="icon" variant="ghost" aria-label={t('File, share and edit')} title={t('File, share and edit')}>
+			<MenuItem onAction={() => shareAndReport(app, share)}><Share2 /> {t('Copy link')}</MenuItem>
+			<MenuItem onAction={() => newBreadboardAndReport(app)} disabled={app.locked}><Grid3x3 /> {t('New breadboard')}</MenuItem>
 			{#if app.onBoard}
-				<MenuItem onAction={() => openAsSchematicAndReport(app)} disabled={app.locked}><Workflow /> Open as schematic</MenuItem>
+				<MenuItem onAction={() => openAsSchematicAndReport(app)} disabled={app.locked}><Workflow /> {t('Open as schematic')}</MenuItem>
 			{/if}
-			<MenuItem onAction={() => saveToFile(app)}><FileDown /> Save to file</MenuItem>
-			<MenuItem onAction={() => openFromFile(app)}><FolderOpen /> Open file…</MenuItem>
-			<MenuItem onAction={() => copyStepsAndReport(app)}><ListOrdered /> Copy edit steps</MenuItem>
+			<MenuItem onAction={() => saveToFile(app)}><FileDown /> {t('Save to file')}</MenuItem>
+			<MenuItem onAction={() => openFromFile(app)}><FolderOpen /> {t('Open file…')}</MenuItem>
+			<MenuItem onAction={() => copyStepsAndReport(app)}><ListOrdered /> {t('Copy edit steps')}</MenuItem>
 			<MenuSeparator />
-			<MenuItem onAction={() => app.undo()}><Undo2 /> Undo</MenuItem>
-			<MenuItem onAction={() => app.redo()}><Redo2 /> Redo</MenuItem>
+			<MenuItem onAction={() => app.undo()}><Undo2 /> {t('Undo')}</MenuItem>
+			<MenuItem onAction={() => app.redo()}><Redo2 /> {t('Redo')}</MenuItem>
 			<MenuItem
 				disabled={app.schematic.instances.length === 0 && app.schematic.wires.length === 0}
 				onAction={() => clearAndReport(app)}
 			>
-				<Eraser /> Clear circuit
+				<Eraser /> {t('Clear circuit')}
 			</MenuItem>
 			<MenuSeparator />
-			<MenuGroup label="Symbols">
+			<MenuGroup label={t('Symbols')}>
 				{#each SYMBOL_STANDARDS as standard (standard.value)}
 					<MenuItem onAction={() => app.setSymbolStandard(standard.value)}>
 						<span class="w-3 text-accent">{app.symbolStandard === standard.value ? '✓' : ''}</span>

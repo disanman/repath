@@ -8,6 +8,7 @@
 	import Scope from '$lib/components/Scope.svelte';
 	import Toolbar from '$lib/components/toolbar/Toolbar.svelte';
 	import CommandPalette from '$lib/commands/CommandPalette.svelte';
+	import { t, tc } from '$lib/i18n';
 	import { Button, Pressable, Splitter, Toaster } from '$lib/ui';
 	import { untrack } from 'svelte';
 	import { ensureEngine } from '$lib/engine';
@@ -19,7 +20,7 @@
 		newDraftId,
 		openDraftStore,
 		staleDrafts,
-		UNSAVED_NOTICE,
+		unsavedNotice,
 		type DraftRecord,
 		type DraftStore
 	} from '$lib/draft';
@@ -155,7 +156,7 @@
 			// A notice, not an error: someone who followed a link needs to be told
 			// that what they are looking at is not what they were sent.
 			const why = cause instanceof Error ? cause.message : String(cause);
-			app.notice = `Could not read the link. This is not the circuit from the link. ${why}`;
+			app.notice = t('Could not read the link. This is not the circuit from the link. {reason}', { reason: why });
 			return false;
 		}
 	}
@@ -173,7 +174,7 @@
 				if (choice.over) {
 					linkBehind = choice.over;
 					app.notice =
-						'This is the circuit from the link, with your later changes.';
+						t('This is the circuit from the link, with your later changes.');
 				}
 			} catch (cause) {
 				// A draft this build cannot read is left where it is, not deleted: a
@@ -187,7 +188,7 @@
 		if (!store) {
 			// Said after whatever was opened, which clears notices as it loads: the
 			// person needs to know before they put an hour into it.
-			app.notice ??= UNSAVED_NOTICE;
+			app.notice ??= unsavedNotice();
 			return;
 		}
 		const id = resumed && (await claim(resumed.id)) ? resumed.id : newDraftId();
@@ -207,7 +208,7 @@
 			},
 			{
 				onError: () => {
-					app.notice = UNSAVED_NOTICE;
+					app.notice = unsavedNotice();
 				},
 				isEmpty: (doc) => {
 					const draft = doc as ReturnType<typeof app.draft>;
@@ -232,14 +233,14 @@
 			.then(start)
 			.catch((cause) => {
 				const why = cause instanceof Error ? cause.message : String(cause);
-				app.notice = `Could not open your saved work. ${why}`;
+				app.notice = t('Could not open your saved work. {reason}', { reason: why });
 			});
 		ensureEngine().catch(
 			async (cause) => {
 				// After the start, which clears notices as it loads.
 				await started;
 				const why = cause instanceof Error ? cause.message : String(cause);
-				app.notice = `Could not load the simulation engine. Reload the page. ${why}`;
+				app.notice = t('Could not load the simulation engine. Reload the page. {reason}', { reason: why });
 			}
 		);
 	});
@@ -370,7 +371,7 @@
 </script>
 
 <svelte:head>
-	<title>repath — free circuit simulator</title>
+	<title>{t('repath — free circuit simulator')}</title>
 	<!-- The description is in app.html, with the link-preview tags. -->
 </svelte:head>
 
@@ -406,7 +407,7 @@
 	onclick={(event) => {
 		event.preventDefault();
 		document.getElementById('drawing')?.focus();
-	}}>Skip to the canvas</a
+	}}>{t('Skip to the canvas')}</a
 >
 
 
@@ -431,7 +432,7 @@
 						if (await openLink(hash)) app.notice = null;
 					}}
 				>
-					Open the original link
+					{t('Open the original link')}
 				</Pressable>
 			{/if}
 			<Pressable
@@ -440,12 +441,12 @@
 					app.notice = null;
 					linkBehind = null;
 				}}
-				aria-label="Dismiss">×</Pressable
+				aria-label={t('Dismiss')}>×</Pressable
 			>
 		</div>
 	{:else if app.error}
 		<div class="banner error" role="alert" title={app.failure ? app.error : undefined}>
-			<strong>Could not simulate.</strong>
+			<strong>{t('Could not simulate.')}</strong>
 			{app.failure?.message ?? app.error}
 		</div>
 	{:else if app.circuit.errors.length > 0}
@@ -455,13 +456,13 @@
 	<main>
 		<aside class="left" class:open={panel === 'parts'} inert={drawerClosed(narrow, panel, 'parts')}>
 			<Sidebar />
-			{@render splitter('left', 'right', 'Resize the parts panel')}
+			{@render splitter('left', 'right', t('Resize the parts panel'))}
 		</aside>
 		<section
 			class="canvas"
 			id="drawing"
 			tabindex="-1"
-			aria-label="Canvas"
+			aria-label={t('Canvas')}
 			onpointerdowncapture={() => (pressing = true)}
 		>
 			<!--
@@ -478,8 +479,8 @@
 					<Breadboard bind:this={schematic} />
 				{/if}
 				<div class="views">
-				<div class="flex" role="group" aria-label="View">
-					{#each [{ view: 'board', label: 'Board' }, { view: 'schematic', label: 'Schematic' }] as const as choice, i (choice.view)}
+				<div class="flex" role="group" aria-label={t('View')}>
+					{#each [{ view: 'board', label: t('Board') }, { view: 'schematic', label: t('Schematic') }] as const as choice, i (choice.view)}
 						<Button
 							size="sm"
 							active={app.boardView === choice.view}
@@ -495,8 +496,8 @@
 					<!--
 						How the board is drawn. Flat is the one that always works, so it is a choice and not a camera preset.
 					-->
-					<div class="flex" role="group" aria-label="Board drawing">
-						{#each [{ render: '3d', label: '3D' }, { render: 'flat', label: 'Flat' }] as const as choice, i (choice.render)}
+					<div class="flex" role="group" aria-label={t('Board drawing')}>
+						{#each [{ render: '3d', label: t('3D') }, { render: 'flat', label: t('Flat') }] as const as choice, i (choice.render)}
 							<Button
 								size="sm"
 								active={app.boardRender === choice.render}
@@ -511,8 +512,8 @@
 						{/each}
 					</div>
 					{#if shown3d && board3d.view}
-						<div class="flex" role="group" aria-label="Camera">
-							{#each [{ preset: 'top', label: 'Top', key: '1' }, { preset: 'angle', label: 'Angle', key: '2' }, { preset: 'low', label: 'Low', key: '3' }, { preset: 'fit', label: 'Fit', key: '0' }] as const as choice, i (choice.preset)}
+						<div class="flex" role="group" aria-label={t('Camera')}>
+							{#each [{ preset: 'top', label: tc('camera', 'Top'), key: '1' }, { preset: 'angle', label: tc('camera', 'Angle'), key: '2' }, { preset: 'low', label: tc('camera', 'Low'), key: '3' }, { preset: 'fit', label: tc('camera', 'Fit'), key: '0' }] as const as choice, i (choice.preset)}
 								<Button
 									size="sm"
 									title="{choice.label} ({choice.key})"
@@ -532,10 +533,10 @@
 		</section>
 		<aside class="right" class:open={panel === 'details'} inert={drawerClosed(narrow, panel, 'details')}>
 			<Inspector />
-			{@render splitter('right', 'left', 'Resize the details panel')}
+			{@render splitter('right', 'left', t('Resize the details panel'))}
 		</aside>
 		{#if panel}
-			<Pressable class="backdrop" aria-label="Close the panel" onclick={() => (panel = null)}></Pressable>
+			<Pressable class="backdrop" aria-label={t('Close the panel')} onclick={() => (panel = null)}></Pressable>
 		{/if}
 	</main>
 
@@ -544,33 +545,33 @@
 		of always open; Rotate, Flip, Delete and Fit stand in for R, H, Del and F;
 		and the scope can be put away so the drawing gets the whole screen.
 	-->
-	<nav class="phone-bar" aria-label="Phone controls">
+	<nav class="phone-bar" aria-label={t('Phone controls')}>
 		<Button size="touch" active={panel === 'parts'} onclick={() => (panel = panel === 'parts' ? null : 'parts')}>
-			Parts
+			{t('Parts')}
 		</Button>
 		<Button
 			size="touch"
 			active={panel === 'details'}
 			onclick={() => (panel = panel === 'details' ? null : 'details')}
 		>
-			Details
+			{t('Details')}
 		</Button>
 		<span class="flex-1"></span>
 		<Button
 			size="touch"
 			disabled={app.selection.length === 0 || app.locked || app.viewOnly}
 			onclick={() => app.rotateSelection()}
-			title="Rotate 90°; wires follow"
+			title={t('Rotate 90°; wires follow')}
 		>
-			Rotate
+			{t('Rotate')}
 		</Button>
 		<Button
 			size="touch"
 			disabled={app.selection.length === 0 || app.locked || app.viewOnly}
 			onclick={() => app.flipSelection('h')}
-			title="Flip left to right; the circuit stays as it is"
+			title={t('Flip left to right; the circuit stays as it is')}
 		>
-			Flip
+			{t('Flip')}
 		</Button>
 		<Button
 			size="touch"
@@ -578,23 +579,23 @@
 			disabled={app.selection.length === 0 || app.locked || app.viewOnly}
 			onclick={() => app.deleteSelection()}
 		>
-			Delete
+			{t('Delete')}
 		</Button>
 		<span class="flex-1"></span>
-		<Button size="touch" onclick={() => schematic?.fitToContent()} title="Fit circuit to screen">Fit</Button>
+		<Button size="touch" onclick={() => schematic?.fitToContent()} title={t('Fit circuit to screen')}>{t('Fit')}</Button>
 		<Button
 			size="touch"
 			active={layout.scopeOpen}
 			onclick={() => layout.toggleScope()}
-			title={layout.scopeOpen ? 'Hide scope' : 'Show scope'}
+			title={layout.scopeOpen ? t('Hide scope') : t('Show scope')}
 		>
-			Scope
+			{t('Scope')}
 		</Button>
 	</nav>
 
 	<section class="bottom">
 		{#if layout.scopeOpen}
-			{@render splitter('scope', 'up', 'Resize the scope')}
+			{@render splitter('scope', 'up', t('Resize the scope'))}
 		{/if}
 		<Playback />
 		<div class="scope-host"><Scope /></div>

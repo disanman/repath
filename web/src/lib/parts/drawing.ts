@@ -1,5 +1,6 @@
 import { BLOCK_PREFIX, SUBCIRCUIT_PREFIX } from '$lib/schematic/model';
 import { blockPorts } from '$lib/schematic/blocks';
+import { t } from '$lib/i18n';
 import type { App } from '$lib/state.svelte';
 import { onBoard } from '$lib/breadboard/edit';
 import { BUILT_IN, type PartEntry } from './library';
@@ -20,9 +21,11 @@ export function drawingParts(app: App): PartEntry[] {
 				kind: BLOCK_PREFIX + block.id,
 				label: block.name,
 				section: 'blocks',
-				description: `Block · ${blockPorts(block)
-					.map((port) => port.name)
-					.join(' ')}`,
+				description: t('Block · {ports}', {
+					ports: blockPorts(block)
+						.map((port) => port.name)
+						.join(' ')
+				}),
 				keywords: ['block']
 			})
 		);
@@ -31,7 +34,7 @@ export function drawingParts(app: App): PartEntry[] {
 			kind: SUBCIRCUIT_PREFIX + sub.id,
 			label: sub.name,
 			section: 'imported',
-			description: `SPICE subcircuit · ${sub.ports.join(' ')}`,
+			description: t('SPICE subcircuit · {ports}', { ports: sub.ports.join(' ') }),
 			keywords: ['subckt', 'spice', 'imported']
 		})
 	);
@@ -73,5 +76,5 @@ export function removeDrawingPart(app: App, part: PartEntry): string | null {
 			: part.section === 'imported'
 				? app.removeSubcircuit(part.kind.slice(SUBCIRCUIT_PREFIX.length))
 				: false;
-	return removed ? `Deleted ${part.label}. Ctrl+Z to undo.` : null;
+	return removed ? t('Deleted {part}. Ctrl+Z to undo.', { part: part.label }) : null;
 }
