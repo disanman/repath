@@ -13,7 +13,7 @@ early entries point at those instead.
 
 ## 22 December 2026 — Symbols you can tell apart
 
-**Every chip in the palette shows what it does.** Seventy-nine of the eighty were
+**Every chip in the palette shows what it does.** Eighty of the eighty-one were
 the same empty box. Each now carries its gate, or a word such as CTR, MUX or
 RAM, or a shape such as an op-amp or a switch. The gates follow the ANSI, IEC and
 GOST selector.
