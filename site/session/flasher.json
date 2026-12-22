@@ -1,0 +1,1538 @@
+[
+	{
+		"tool": "write_circuit",
+		"arguments": {
+			"file": "flasher.repath",
+			"circuit": {
+				"parts": {
+					"V1": {
+						"type": "vsource",
+						"params": {
+							"value": "5 V"
+						},
+						"pins": {
+							"plus": "vcc",
+							"minus": "GND"
+						}
+					},
+					"R1": {
+						"type": "resistor",
+						"params": {
+							"resistance": "330"
+						},
+						"pins": {
+							"a": "vcc",
+							"b": "D1.anode"
+						}
+					},
+					"D1": {
+						"type": "led",
+						"params": {
+							"colour": "red"
+						},
+						"pins": {
+							"cathode": "Q1.c"
+						}
+					},
+					"R2": {
+						"type": "resistor",
+						"params": {
+							"resistance": "33k"
+						},
+						"pins": {
+							"a": "vcc",
+							"b": "Q1.b"
+						}
+					},
+					"Q1": {
+						"type": "npn",
+						"pins": {
+							"e": "GND"
+						}
+					}
+				},
+				"run": {
+					"stop": "5 s"
+				}
+			}
+		},
+		"answer": {
+			"faults": [
+				{
+					"code": "unknown_pin",
+					"at": "parts.D1.pins.cathode",
+					"message": "Q1 (npn) has no pin “c”.",
+					"valid": [
+						"Q1.base",
+						"Q1.collector",
+						"Q1.emitter"
+					],
+					"did_you_mean": "Q1.collector"
+				},
+				{
+					"code": "unknown_pin",
+					"at": "parts.R2.pins.b",
+					"message": "Q1 (npn) has no pin “b”.",
+					"valid": [
+						"Q1.base",
+						"Q1.collector",
+						"Q1.emitter"
+					],
+					"did_you_mean": "Q1.base"
+				},
+				{
+					"code": "unknown_pin",
+					"at": "parts.Q1.pins.e",
+					"message": "Q1 (npn) has no pin “e”.",
+					"valid": [
+						"base",
+						"collector",
+						"emitter"
+					],
+					"did_you_mean": "emitter"
+				}
+			]
+		}
+	},
+	{
+		"tool": "write_circuit",
+		"arguments": {
+			"file": "flasher.repath",
+			"circuit": {
+				"parts": {
+					"V1": {
+						"type": "vsource",
+						"params": {
+							"value": "5 V"
+						},
+						"pins": {
+							"plus": "vcc",
+							"minus": "GND"
+						}
+					},
+					"R1": {
+						"type": "resistor",
+						"params": {
+							"resistance": "330"
+						},
+						"pins": {
+							"a": "vcc",
+							"b": "D1.anode"
+						}
+					},
+					"D1": {
+						"type": "led",
+						"params": {
+							"colour": "red"
+						},
+						"pins": {
+							"cathode": "Q1.collector"
+						}
+					},
+					"R2": {
+						"type": "resistor",
+						"params": {
+							"resistance": "33k"
+						},
+						"pins": {
+							"a": "vcc",
+							"b": "Q1.base"
+						}
+					},
+					"Q1": {
+						"type": "npn",
+						"pins": {
+							"emitter": "GND"
+						}
+					}
+				},
+				"run": {
+					"stop": "5 s"
+				}
+			}
+		},
+		"answer": {
+			"file": "flasher.repath",
+			"revision": "f7a824767f44",
+			"checks": []
+		},
+		"drawn": {
+			"format": "repath",
+			"version": 4,
+			"schematic": {
+				"instances": [
+					{
+						"id": "part-V1",
+						"kind": "vsource",
+						"name": "V1",
+						"x": 0,
+						"y": 0,
+						"rotation": 0,
+						"params": {
+							"waveform": "dc",
+							"value": 5,
+							"offset": 0,
+							"frequency": 1000,
+							"phase": 0,
+							"duty": 0.5,
+							"ac": 0
+						}
+					},
+					{
+						"id": "part-R1",
+						"kind": "resistor",
+						"name": "R1",
+						"x": 190,
+						"y": -50,
+						"rotation": 90,
+						"params": {
+							"resistance": 330,
+							"tolerance": 1,
+							"tc1": 0
+						}
+					},
+					{
+						"id": "part-D1",
+						"kind": "led",
+						"name": "D1",
+						"x": 310,
+						"y": 0,
+						"rotation": 0,
+						"params": {
+							"colour": "red",
+							"imax": 0.03,
+							"spice": ""
+						}
+					},
+					{
+						"id": "part-R2",
+						"kind": "resistor",
+						"name": "R2",
+						"x": 250,
+						"y": 130,
+						"rotation": 90,
+						"params": {
+							"resistance": 33000,
+							"tolerance": 1,
+							"tc1": 0
+						}
+					},
+					{
+						"id": "part-Q1",
+						"kind": "npn",
+						"name": "Q1",
+						"x": 230,
+						"y": 280,
+						"rotation": 0,
+						"params": {
+							"bf": 200,
+							"is": 6.73e-15,
+							"vaf": 100,
+							"cjc": 3.6e-12,
+							"tf": 3.01e-10,
+							"spice": ""
+						}
+					},
+					{
+						"id": "mark-1",
+						"kind": "label",
+						"name": "NET1",
+						"x": 0,
+						"y": -30,
+						"rotation": 270,
+						"params": {
+							"net": "vcc"
+						}
+					},
+					{
+						"id": "mark-2",
+						"kind": "ground",
+						"name": "GND1",
+						"x": 0,
+						"y": 40,
+						"rotation": 0,
+						"params": {}
+					},
+					{
+						"id": "mark-3",
+						"kind": "label",
+						"name": "NET2",
+						"x": 190,
+						"y": -80,
+						"rotation": 270,
+						"params": {
+							"net": "vcc"
+						}
+					},
+					{
+						"id": "mark-4",
+						"kind": "label",
+						"name": "NET3",
+						"x": 370,
+						"y": 0,
+						"rotation": 270,
+						"params": {
+							"net": "N1"
+						}
+					},
+					{
+						"id": "mark-5",
+						"kind": "label",
+						"name": "NET4",
+						"x": 190,
+						"y": 180,
+						"rotation": 270,
+						"params": {
+							"net": "N2"
+						}
+					},
+					{
+						"id": "mark-6",
+						"kind": "label",
+						"name": "NET5",
+						"x": 250,
+						"y": 100,
+						"rotation": 270,
+						"params": {
+							"net": "vcc"
+						}
+					},
+					{
+						"id": "mark-7",
+						"kind": "label",
+						"name": "NET6",
+						"x": 200,
+						"y": 280,
+						"rotation": 180,
+						"params": {
+							"net": "N2"
+						}
+					},
+					{
+						"id": "mark-8",
+						"kind": "label",
+						"name": "NET7",
+						"x": 240,
+						"y": 250,
+						"rotation": 270,
+						"params": {
+							"net": "N1"
+						}
+					},
+					{
+						"id": "mark-9",
+						"kind": "ground",
+						"name": "GND2",
+						"x": 240,
+						"y": 320,
+						"rotation": 0,
+						"params": {}
+					}
+				],
+				"wires": [
+					{
+						"id": "wire-1",
+						"points": [
+							{
+								"x": 190,
+								"y": 0
+							},
+							{
+								"x": 280,
+								"y": 0
+							}
+						]
+					},
+					{
+						"id": "wire-2",
+						"points": [
+							{
+								"x": 340,
+								"y": 0
+							},
+							{
+								"x": 370,
+								"y": 0
+							}
+						]
+					},
+					{
+						"id": "wire-3",
+						"points": [
+							{
+								"x": 190,
+								"y": -20
+							},
+							{
+								"x": 190,
+								"y": 0
+							}
+						]
+					},
+					{
+						"id": "wire-4",
+						"points": [
+							{
+								"x": 190,
+								"y": 180
+							},
+							{
+								"x": 250,
+								"y": 180
+							}
+						]
+					},
+					{
+						"id": "wire-5",
+						"points": [
+							{
+								"x": 250,
+								"y": 160
+							},
+							{
+								"x": 250,
+								"y": 180
+							}
+						]
+					}
+				]
+			},
+			"stopTime": 5,
+			"probes": [
+				"pin:part-V1:plus"
+			],
+			"settings": {}
+		}
+	},
+	{
+		"tool": "edit_circuit",
+		"arguments": {
+			"file": "flasher.repath",
+			"revision": "f7a824767f44",
+			"changes": {
+				"parts": {
+					"R3": {
+						"type": "resistor",
+						"params": {
+							"resistance": "33k"
+						},
+						"pins": {
+							"a": "vcc",
+							"b": "Q2.base"
+						}
+					},
+					"R4": {
+						"type": "resistor",
+						"params": {
+							"resistance": "330"
+						},
+						"pins": {
+							"a": "vcc",
+							"b": "D2.anode"
+						}
+					},
+					"D2": {
+						"type": "led",
+						"params": {
+							"colour": "green"
+						},
+						"pins": {
+							"cathode": "Q2.collector"
+						}
+					},
+					"Q2": {
+						"type": "npn",
+						"pins": {
+							"emitter": "GND"
+						}
+					},
+					"C1": {
+						"type": "capacitor",
+						"params": {
+							"capacitance": "33u"
+						},
+						"pins": {
+							"a": "Q1.collector",
+							"b": "Q2.base"
+						}
+					},
+					"C2": {
+						"type": "capacitor",
+						"params": {
+							"capacitance": "33u"
+						},
+						"pins": {
+							"a": "Q2.collector",
+							"b": "Q1.base"
+						}
+					}
+				}
+			}
+		},
+		"answer": {
+			"file": "flasher.repath",
+			"revision": "45ce8ccf154a",
+			"checks": []
+		},
+		"drawn": {
+			"format": "repath",
+			"version": 4,
+			"schematic": {
+				"instances": [
+					{
+						"id": "part-V1",
+						"kind": "vsource",
+						"name": "V1",
+						"x": 0,
+						"y": 0,
+						"rotation": 0,
+						"params": {
+							"waveform": "dc",
+							"value": 5,
+							"offset": 0,
+							"frequency": 1000,
+							"phase": 0,
+							"duty": 0.5,
+							"ac": 0
+						}
+					},
+					{
+						"id": "part-R1",
+						"kind": "resistor",
+						"name": "R1",
+						"x": 190,
+						"y": -50,
+						"rotation": 90,
+						"params": {
+							"resistance": 330,
+							"tolerance": 1,
+							"tc1": 0
+						}
+					},
+					{
+						"id": "part-D1",
+						"kind": "led",
+						"name": "D1",
+						"x": 310,
+						"y": 0,
+						"rotation": 0,
+						"params": {
+							"colour": "red",
+							"imax": 0.03,
+							"spice": ""
+						}
+					},
+					{
+						"id": "part-R2",
+						"kind": "resistor",
+						"name": "R2",
+						"x": 250,
+						"y": 130,
+						"rotation": 90,
+						"params": {
+							"resistance": 33000,
+							"tolerance": 1,
+							"tc1": 0
+						}
+					},
+					{
+						"id": "part-Q1",
+						"kind": "npn",
+						"name": "Q1",
+						"x": 230,
+						"y": 300,
+						"rotation": 0,
+						"params": {
+							"bf": 200,
+							"is": 6.73e-15,
+							"vaf": 100,
+							"cjc": 3.6e-12,
+							"tf": 3.01e-10,
+							"spice": ""
+						}
+					},
+					{
+						"id": "part-R3",
+						"kind": "resistor",
+						"name": "R3",
+						"x": 570,
+						"y": -50,
+						"rotation": 90,
+						"params": {
+							"resistance": 33000,
+							"tolerance": 1,
+							"tc1": 0
+						}
+					},
+					{
+						"id": "part-R4",
+						"kind": "resistor",
+						"name": "R4",
+						"x": 570,
+						"y": 130,
+						"rotation": 90,
+						"params": {
+							"resistance": 330,
+							"tolerance": 1,
+							"tc1": 0
+						}
+					},
+					{
+						"id": "part-D2",
+						"kind": "led",
+						"name": "D2",
+						"x": 510,
+						"y": 180,
+						"rotation": 180,
+						"params": {
+							"colour": "green",
+							"imax": 0.03,
+							"spice": ""
+						}
+					},
+					{
+						"id": "part-Q2",
+						"kind": "npn",
+						"name": "Q2",
+						"x": 430,
+						"y": 300,
+						"rotation": 0,
+						"params": {
+							"bf": 200,
+							"is": 6.73e-15,
+							"vaf": 100,
+							"cjc": 3.6e-12,
+							"tf": 3.01e-10,
+							"spice": ""
+						}
+					},
+					{
+						"id": "part-C1",
+						"kind": "capacitor",
+						"name": "C1",
+						"x": 450,
+						"y": 0,
+						"rotation": 0,
+						"params": {
+							"capacitance": 0.000033,
+							"initial_voltage": 0,
+							"tolerance": 10
+						}
+					},
+					{
+						"id": "part-C2",
+						"kind": "capacitor",
+						"name": "C2",
+						"x": 370,
+						"y": 180,
+						"rotation": 180,
+						"params": {
+							"capacitance": 0.000033,
+							"initial_voltage": 0,
+							"tolerance": 10
+						}
+					},
+					{
+						"id": "mark-1",
+						"kind": "label",
+						"name": "NET1",
+						"x": 0,
+						"y": -30,
+						"rotation": 270,
+						"params": {
+							"net": "vcc"
+						}
+					},
+					{
+						"id": "mark-2",
+						"kind": "ground",
+						"name": "GND1",
+						"x": 0,
+						"y": 40,
+						"rotation": 0,
+						"params": {}
+					},
+					{
+						"id": "mark-3",
+						"kind": "label",
+						"name": "NET2",
+						"x": 190,
+						"y": -80,
+						"rotation": 270,
+						"params": {
+							"net": "vcc"
+						}
+					},
+					{
+						"id": "mark-4",
+						"kind": "label",
+						"name": "NET3",
+						"x": 370,
+						"y": 0,
+						"rotation": 270,
+						"params": {
+							"net": "N1"
+						}
+					},
+					{
+						"id": "mark-5",
+						"kind": "label",
+						"name": "NET4",
+						"x": 510,
+						"y": 0,
+						"rotation": 270,
+						"params": {
+							"net": "N3"
+						}
+					},
+					{
+						"id": "mark-6",
+						"kind": "label",
+						"name": "NET5",
+						"x": 570,
+						"y": -80,
+						"rotation": 270,
+						"params": {
+							"net": "vcc"
+						}
+					},
+					{
+						"id": "mark-7",
+						"kind": "label",
+						"name": "NET6",
+						"x": 190,
+						"y": 180,
+						"rotation": 270,
+						"params": {
+							"net": "N2"
+						}
+					},
+					{
+						"id": "mark-8",
+						"kind": "label",
+						"name": "NET7",
+						"x": 250,
+						"y": 100,
+						"rotation": 270,
+						"params": {
+							"net": "vcc"
+						}
+					},
+					{
+						"id": "mark-9",
+						"kind": "label",
+						"name": "NET8",
+						"x": 430,
+						"y": 180,
+						"rotation": 270,
+						"params": {
+							"net": "N4"
+						}
+					},
+					{
+						"id": "mark-10",
+						"kind": "label",
+						"name": "NET9",
+						"x": 570,
+						"y": 100,
+						"rotation": 270,
+						"params": {
+							"net": "vcc"
+						}
+					},
+					{
+						"id": "mark-11",
+						"kind": "label",
+						"name": "NET10",
+						"x": 200,
+						"y": 300,
+						"rotation": 180,
+						"params": {
+							"net": "N2"
+						}
+					},
+					{
+						"id": "mark-12",
+						"kind": "label",
+						"name": "NET11",
+						"x": 240,
+						"y": 270,
+						"rotation": 270,
+						"params": {
+							"net": "N1"
+						}
+					},
+					{
+						"id": "mark-13",
+						"kind": "ground",
+						"name": "GND2",
+						"x": 240,
+						"y": 340,
+						"rotation": 0,
+						"params": {}
+					},
+					{
+						"id": "mark-14",
+						"kind": "label",
+						"name": "NET12",
+						"x": 400,
+						"y": 300,
+						"rotation": 180,
+						"params": {
+							"net": "N3"
+						}
+					},
+					{
+						"id": "mark-15",
+						"kind": "label",
+						"name": "NET13",
+						"x": 440,
+						"y": 270,
+						"rotation": 270,
+						"params": {
+							"net": "N4"
+						}
+					},
+					{
+						"id": "mark-16",
+						"kind": "ground",
+						"name": "GND3",
+						"x": 440,
+						"y": 340,
+						"rotation": 0,
+						"params": {}
+					}
+				],
+				"wires": [
+					{
+						"id": "wire-1",
+						"points": [
+							{
+								"x": 190,
+								"y": 0
+							},
+							{
+								"x": 280,
+								"y": 0
+							}
+						]
+					},
+					{
+						"id": "wire-2",
+						"points": [
+							{
+								"x": 340,
+								"y": 0
+							},
+							{
+								"x": 420,
+								"y": 0
+							}
+						]
+					},
+					{
+						"id": "wire-3",
+						"points": [
+							{
+								"x": 480,
+								"y": 0
+							},
+							{
+								"x": 570,
+								"y": 0
+							}
+						]
+					},
+					{
+						"id": "wire-4",
+						"points": [
+							{
+								"x": 190,
+								"y": -20
+							},
+							{
+								"x": 190,
+								"y": 0
+							}
+						]
+					},
+					{
+						"id": "wire-5",
+						"points": [
+							{
+								"x": 570,
+								"y": -20
+							},
+							{
+								"x": 570,
+								"y": 0
+							}
+						]
+					},
+					{
+						"id": "wire-6",
+						"points": [
+							{
+								"x": 190,
+								"y": 180
+							},
+							{
+								"x": 340,
+								"y": 180
+							}
+						]
+					},
+					{
+						"id": "wire-7",
+						"points": [
+							{
+								"x": 400,
+								"y": 180
+							},
+							{
+								"x": 480,
+								"y": 180
+							}
+						]
+					},
+					{
+						"id": "wire-8",
+						"points": [
+							{
+								"x": 540,
+								"y": 180
+							},
+							{
+								"x": 570,
+								"y": 180
+							}
+						]
+					},
+					{
+						"id": "wire-9",
+						"points": [
+							{
+								"x": 250,
+								"y": 160
+							},
+							{
+								"x": 250,
+								"y": 180
+							}
+						]
+					},
+					{
+						"id": "wire-10",
+						"points": [
+							{
+								"x": 570,
+								"y": 160
+							},
+							{
+								"x": 570,
+								"y": 180
+							}
+						]
+					}
+				]
+			},
+			"stopTime": 5,
+			"probes": [
+				"pin:part-V1:plus"
+			],
+			"settings": {}
+		}
+	},
+	{
+		"tool": "simulate",
+		"arguments": {
+			"file": "flasher.repath",
+			"signals": [
+				"V(Q1.collector)"
+			],
+			"from": "2 s"
+		},
+		"answer": {
+			"file": "flasher.repath",
+			"revision": "45ce8ccf154a",
+			"analysis": "transient",
+			"simulated_s": 5,
+			"measured_from_s": 2,
+			"signals": {
+				"V(Q1.collector)": {
+					"unit": "V",
+					"min": 0.0116823,
+					"max": 3.55424,
+					"average": 1.46511,
+					"rms": 2.20603,
+					"peak_to_peak": 3.54256,
+					"frequency_hz": 0.853766,
+					"duty": 0.475436
+				}
+			},
+			"leds": {
+				"D1": {
+					"max_a": 0.00949343,
+					"average_a": 0.00550415,
+					"on_fraction": 0.614874,
+					"frequency_hz": 0.853767
+				},
+				"D2": {
+					"max_a": 0.00860425,
+					"average_a": 0.00359168,
+					"on_fraction": 0.442016,
+					"frequency_hz": 0.85377
+				}
+			}
+		}
+	},
+	{
+		"tool": "edit_circuit",
+		"arguments": {
+			"file": "flasher.repath",
+			"revision": "45ce8ccf154a",
+			"changes": {
+				"parts": {
+					"C1": {
+						"params": {
+							"capacitance": "15u"
+						}
+					},
+					"C2": {
+						"params": {
+							"capacitance": "15u"
+						}
+					}
+				}
+			}
+		},
+		"answer": {
+			"file": "flasher.repath",
+			"revision": "d93841560937",
+			"checks": []
+		},
+		"drawn": {
+			"format": "repath",
+			"version": 4,
+			"schematic": {
+				"instances": [
+					{
+						"id": "part-V1",
+						"kind": "vsource",
+						"name": "V1",
+						"x": 0,
+						"y": 0,
+						"rotation": 0,
+						"params": {
+							"waveform": "dc",
+							"value": 5,
+							"offset": 0,
+							"frequency": 1000,
+							"phase": 0,
+							"duty": 0.5,
+							"ac": 0
+						}
+					},
+					{
+						"id": "part-R1",
+						"kind": "resistor",
+						"name": "R1",
+						"x": 190,
+						"y": -50,
+						"rotation": 90,
+						"params": {
+							"resistance": 330,
+							"tolerance": 1,
+							"tc1": 0
+						}
+					},
+					{
+						"id": "part-D1",
+						"kind": "led",
+						"name": "D1",
+						"x": 310,
+						"y": 0,
+						"rotation": 0,
+						"params": {
+							"colour": "red",
+							"imax": 0.03,
+							"spice": ""
+						}
+					},
+					{
+						"id": "part-R2",
+						"kind": "resistor",
+						"name": "R2",
+						"x": 250,
+						"y": 130,
+						"rotation": 90,
+						"params": {
+							"resistance": 33000,
+							"tolerance": 1,
+							"tc1": 0
+						}
+					},
+					{
+						"id": "part-Q1",
+						"kind": "npn",
+						"name": "Q1",
+						"x": 230,
+						"y": 300,
+						"rotation": 0,
+						"params": {
+							"bf": 200,
+							"is": 6.73e-15,
+							"vaf": 100,
+							"cjc": 3.6e-12,
+							"tf": 3.01e-10,
+							"spice": ""
+						}
+					},
+					{
+						"id": "part-R3",
+						"kind": "resistor",
+						"name": "R3",
+						"x": 570,
+						"y": -50,
+						"rotation": 90,
+						"params": {
+							"resistance": 33000,
+							"tolerance": 1,
+							"tc1": 0
+						}
+					},
+					{
+						"id": "part-R4",
+						"kind": "resistor",
+						"name": "R4",
+						"x": 570,
+						"y": 130,
+						"rotation": 90,
+						"params": {
+							"resistance": 330,
+							"tolerance": 1,
+							"tc1": 0
+						}
+					},
+					{
+						"id": "part-D2",
+						"kind": "led",
+						"name": "D2",
+						"x": 510,
+						"y": 180,
+						"rotation": 180,
+						"params": {
+							"colour": "green",
+							"imax": 0.03,
+							"spice": ""
+						}
+					},
+					{
+						"id": "part-Q2",
+						"kind": "npn",
+						"name": "Q2",
+						"x": 430,
+						"y": 300,
+						"rotation": 0,
+						"params": {
+							"bf": 200,
+							"is": 6.73e-15,
+							"vaf": 100,
+							"cjc": 3.6e-12,
+							"tf": 3.01e-10,
+							"spice": ""
+						}
+					},
+					{
+						"id": "part-C1",
+						"kind": "capacitor",
+						"name": "C1",
+						"x": 450,
+						"y": 0,
+						"rotation": 0,
+						"params": {
+							"capacitance": 0.000015,
+							"initial_voltage": 0,
+							"tolerance": 10
+						}
+					},
+					{
+						"id": "part-C2",
+						"kind": "capacitor",
+						"name": "C2",
+						"x": 370,
+						"y": 180,
+						"rotation": 180,
+						"params": {
+							"capacitance": 0.000015,
+							"initial_voltage": 0,
+							"tolerance": 10
+						}
+					},
+					{
+						"id": "mark-1",
+						"kind": "label",
+						"name": "NET1",
+						"x": 0,
+						"y": -30,
+						"rotation": 270,
+						"params": {
+							"net": "vcc"
+						}
+					},
+					{
+						"id": "mark-2",
+						"kind": "ground",
+						"name": "GND1",
+						"x": 0,
+						"y": 40,
+						"rotation": 0,
+						"params": {}
+					},
+					{
+						"id": "mark-3",
+						"kind": "label",
+						"name": "NET2",
+						"x": 190,
+						"y": -80,
+						"rotation": 270,
+						"params": {
+							"net": "vcc"
+						}
+					},
+					{
+						"id": "mark-4",
+						"kind": "label",
+						"name": "NET3",
+						"x": 370,
+						"y": 0,
+						"rotation": 270,
+						"params": {
+							"net": "N1"
+						}
+					},
+					{
+						"id": "mark-5",
+						"kind": "label",
+						"name": "NET4",
+						"x": 510,
+						"y": 0,
+						"rotation": 270,
+						"params": {
+							"net": "N3"
+						}
+					},
+					{
+						"id": "mark-6",
+						"kind": "label",
+						"name": "NET5",
+						"x": 570,
+						"y": -80,
+						"rotation": 270,
+						"params": {
+							"net": "vcc"
+						}
+					},
+					{
+						"id": "mark-7",
+						"kind": "label",
+						"name": "NET6",
+						"x": 190,
+						"y": 180,
+						"rotation": 270,
+						"params": {
+							"net": "N2"
+						}
+					},
+					{
+						"id": "mark-8",
+						"kind": "label",
+						"name": "NET7",
+						"x": 250,
+						"y": 100,
+						"rotation": 270,
+						"params": {
+							"net": "vcc"
+						}
+					},
+					{
+						"id": "mark-9",
+						"kind": "label",
+						"name": "NET8",
+						"x": 430,
+						"y": 180,
+						"rotation": 270,
+						"params": {
+							"net": "N4"
+						}
+					},
+					{
+						"id": "mark-10",
+						"kind": "label",
+						"name": "NET9",
+						"x": 570,
+						"y": 100,
+						"rotation": 270,
+						"params": {
+							"net": "vcc"
+						}
+					},
+					{
+						"id": "mark-11",
+						"kind": "label",
+						"name": "NET10",
+						"x": 200,
+						"y": 300,
+						"rotation": 180,
+						"params": {
+							"net": "N2"
+						}
+					},
+					{
+						"id": "mark-12",
+						"kind": "label",
+						"name": "NET11",
+						"x": 240,
+						"y": 270,
+						"rotation": 270,
+						"params": {
+							"net": "N1"
+						}
+					},
+					{
+						"id": "mark-13",
+						"kind": "ground",
+						"name": "GND2",
+						"x": 240,
+						"y": 340,
+						"rotation": 0,
+						"params": {}
+					},
+					{
+						"id": "mark-14",
+						"kind": "label",
+						"name": "NET12",
+						"x": 400,
+						"y": 300,
+						"rotation": 180,
+						"params": {
+							"net": "N3"
+						}
+					},
+					{
+						"id": "mark-15",
+						"kind": "label",
+						"name": "NET13",
+						"x": 440,
+						"y": 270,
+						"rotation": 270,
+						"params": {
+							"net": "N4"
+						}
+					},
+					{
+						"id": "mark-16",
+						"kind": "ground",
+						"name": "GND3",
+						"x": 440,
+						"y": 340,
+						"rotation": 0,
+						"params": {}
+					}
+				],
+				"wires": [
+					{
+						"id": "wire-1",
+						"points": [
+							{
+								"x": 190,
+								"y": 0
+							},
+							{
+								"x": 280,
+								"y": 0
+							}
+						]
+					},
+					{
+						"id": "wire-2",
+						"points": [
+							{
+								"x": 340,
+								"y": 0
+							},
+							{
+								"x": 420,
+								"y": 0
+							}
+						]
+					},
+					{
+						"id": "wire-3",
+						"points": [
+							{
+								"x": 480,
+								"y": 0
+							},
+							{
+								"x": 570,
+								"y": 0
+							}
+						]
+					},
+					{
+						"id": "wire-4",
+						"points": [
+							{
+								"x": 190,
+								"y": -20
+							},
+							{
+								"x": 190,
+								"y": 0
+							}
+						]
+					},
+					{
+						"id": "wire-5",
+						"points": [
+							{
+								"x": 570,
+								"y": -20
+							},
+							{
+								"x": 570,
+								"y": 0
+							}
+						]
+					},
+					{
+						"id": "wire-6",
+						"points": [
+							{
+								"x": 190,
+								"y": 180
+							},
+							{
+								"x": 340,
+								"y": 180
+							}
+						]
+					},
+					{
+						"id": "wire-7",
+						"points": [
+							{
+								"x": 400,
+								"y": 180
+							},
+							{
+								"x": 480,
+								"y": 180
+							}
+						]
+					},
+					{
+						"id": "wire-8",
+						"points": [
+							{
+								"x": 540,
+								"y": 180
+							},
+							{
+								"x": 570,
+								"y": 180
+							}
+						]
+					},
+					{
+						"id": "wire-9",
+						"points": [
+							{
+								"x": 250,
+								"y": 160
+							},
+							{
+								"x": 250,
+								"y": 180
+							}
+						]
+					},
+					{
+						"id": "wire-10",
+						"points": [
+							{
+								"x": 570,
+								"y": 160
+							},
+							{
+								"x": 570,
+								"y": 180
+							}
+						]
+					}
+				]
+			},
+			"stopTime": 5,
+			"probes": [
+				"pin:part-V1:plus"
+			],
+			"settings": {}
+		}
+	},
+	{
+		"tool": "simulate",
+		"arguments": {
+			"file": "flasher.repath",
+			"signals": [
+				"V(Q1.collector)"
+			],
+			"from": "2 s"
+		},
+		"answer": {
+			"file": "flasher.repath",
+			"revision": "d93841560937",
+			"analysis": "transient",
+			"simulated_s": 5,
+			"measured_from_s": 2,
+			"signals": {
+				"V(Q1.collector)": {
+					"unit": "V",
+					"min": 0.0116856,
+					"max": 3.5543,
+					"average": 1.64375,
+					"rms": 2.34941,
+					"peak_to_peak": 3.54262,
+					"frequency_hz": 1.87868,
+					"duty": 0.475366
+				}
+			},
+			"leds": {
+				"D1": {
+					"max_a": 0.00949342,
+					"average_a": 0.00502461,
+					"on_fraction": 0.563658,
+					"frequency_hz": 1.87876
+				},
+				"D2": {
+					"max_a": 0.00860425,
+					"average_a": 0.00402474,
+					"on_fraction": 0.493807,
+					"frequency_hz": 1.87868
+				}
+			}
+		}
+	},
+	{
+		"tool": "share_link",
+		"arguments": {
+			"file": "flasher.repath"
+		},
+		"answer": {
+			"file": "flasher.repath",
+			"revision": "d93841560937",
+			"url": "https://repath-lake.vercel.app/#cztVVNb9pAEP0v7zyg2Q-D2WtS9YbUquoFocrZrKkrx6b-II0Q_73aXRNBDCRSVSEOu_P85s2bGXuPHYwmdDAJoYBZrbBr676xDoTvAsTht8dztnN53TzB4NGCsMvK3oWn6jxvXQfDhLxxv3tX2RcYwcyE7c-sdSH02HcvMDxNCJmF4cOaVmhcW7Rd3YDwVYDEgmmSMC18whjLKutglGJCV5euiWdB6Kw4spTuEYR7AVLiKNfWZd03MGhCsHjK_vjsrAjttvAcwEiCBMmESajLEviWiGpbgfBFgKRiUhxlPOQw0j9XtDCz6Vy5iUi8eXlwiGB_WRg1nbmJkIQu9wcWbiL4llAFSubXvbop9JRHR55rBb_vuQQlgkmk8X_i-6Zxrrrp_OCYBOn_45jNtpktYql3AqST1-mIkVgYT5mZfZKiKroiK3_s6rLLNnFuTx3gMa0EqfmZAf9CXWYPrgRh-elbWL2JYpJzT1v5DcPO2ljapqn7ynfg8_I-IHUo7C2JHHYqvUJzAlWxkHPgUoxwOnb8DU6NcMkwoh9IPYsqxRvoUo6Q82FB-X3SNI7ViFSPkIthCT5AKhjkh9MPa2z3VanCvwl0pLxk6WkHZYSqy00UfkMuJR2bLhRIX0qqx0kH6GvSNeHZv_99K5hkysRrWsWwlvGk_W1wy5_CaEkOzfPn0G95HveCPYdIw_NDCTo93iQxFjsQbkKDZxwbnR55_c0RsyZsvVL_fSn7Fv6ihdkfDn8B",
+			"characters": 786
+		}
+	}
+]

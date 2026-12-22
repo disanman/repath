@@ -1,0 +1,1040 @@
+@font-face {
+	font-family: 'Geist Variable';
+	src: url('$fonts/geist/files/geist-latin-wght-normal.woff2') format('woff2');
+	font-weight: 100 900;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Geist Mono Variable';
+	src: url('$fonts/geist-mono/files/geist-mono-latin-wght-normal.woff2') format('woff2');
+	font-weight: 100 900;
+	font-display: swap;
+}
+
+/* Dark only. The colours of the wires and the dots are data, and the app's are picked for this ground. */
+:root {
+	color-scheme: dark;
+	--ground: #0e1116;
+	--raised: #171b24;
+	--ink: #e6eaf1;
+	--soft: #c3ccda;
+	--dim: #8f99ad;
+	--rule: #2a3140;
+	--line: #465064;
+	--signal: #4ea8ff;
+	--settled: #7fe3a0;
+	--edge: clamp(24px, 5vw, 96px);
+	--sans: 'Geist Variable', system-ui, sans-serif;
+	--mono: 'Geist Mono Variable', ui-monospace, Consolas, monospace;
+	--out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+	margin: 0;
+}
+[hidden] {
+	display: none !important;
+}
+html {
+	background: var(--ground);
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
+body {
+	color: var(--soft);
+	font: 400 clamp(17px, 0.9vw + 6px, 21px) / 1.5 var(--sans);
+	-webkit-font-smoothing: antialiased;
+}
+a {
+	color: var(--ink);
+	text-underline-offset: 0.2em;
+	text-decoration-thickness: 1px;
+}
+:focus-visible {
+	outline: 2px solid var(--signal);
+	outline-offset: 3px;
+	border-radius: 4px;
+}
+main:focus {
+	outline: none;
+}
+button,
+input,
+textarea {
+	font: inherit;
+	color: inherit;
+}
+button {
+	cursor: pointer;
+	touch-action: manipulation;
+}
+h1,
+h2 {
+	color: var(--ink);
+	font-weight: 600;
+	text-wrap: balance;
+}
+h1 {
+	font-size: clamp(3.6rem, 10.4vw, 11.5rem);
+	letter-spacing: -0.055em;
+	line-height: 0.9;
+}
+h2 {
+	font-size: clamp(2.4rem, 5.2vw, 5.4rem);
+	letter-spacing: -0.045em;
+	line-height: 0.98;
+}
+b,
+output {
+	font-variant-numeric: tabular-nums;
+}
+.keep {
+	display: inline-block;
+}
+
+.skip {
+	position: fixed;
+	z-index: 9;
+	top: 8px;
+	left: 8px;
+	padding: 10px 16px;
+	background: var(--ink);
+	color: var(--ground);
+	translate: 0 -200%;
+}
+.skip:focus {
+	translate: none;
+}
+
+.top {
+	position: absolute;
+	inset: 0 0 auto;
+	z-index: 5;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	padding: 18px var(--edge);
+}
+.top nav {
+	display: flex;
+	gap: 28px;
+	align-items: center;
+	font-size: 16px;
+}
+.logo {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	font-weight: 600;
+	font-size: 24px;
+	letter-spacing: -0.035em;
+	text-decoration: none;
+}
+.button {
+	display: inline-flex;
+	align-items: center;
+	min-height: 46px;
+	padding: 0 18px;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	background: var(--ground);
+	color: var(--ink);
+	font-weight: 500;
+	font-size: 16px;
+	line-height: 1.2;
+	text-decoration: none;
+	transition: transform 140ms var(--out);
+}
+.button.solid {
+	background: var(--ink);
+	border-color: var(--ink);
+	color: var(--ground);
+}
+.button:active,
+.press:active {
+	transform: scale(0.97);
+}
+@media (hover: hover) {
+	.button:hover {
+		border-color: var(--ink);
+	}
+	.button.solid:hover {
+		background: #fff;
+	}
+}
+
+/* The sheet: the text, and the drawing the text is about. */
+.sheet {
+	--unit: 1.35;
+	position: relative;
+	overflow: clip;
+}
+@media (min-width: 1700px) {
+	.sheet {
+		--unit: 1.7;
+	}
+}
+@media (max-width: 1199px) {
+	.sheet {
+		--unit: 1.1;
+	}
+}
+@media (max-width: 799px) {
+	.sheet {
+		--unit: 0.95;
+	}
+}
+.drawing {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+.band {
+	top: 0;
+	left: 0;
+	position: absolute;
+}
+.band canvas {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+.rig {
+	position: relative;
+	flex: none;
+	width: calc(var(--w) * var(--unit) * 1px);
+	height: calc(var(--h) * var(--unit) * 1px);
+}
+/* Where the wire crosses from one cluster to the next: the gutter, at the top of the section. */
+.lane {
+	position: absolute;
+	top: clamp(40px, 5vw, 80px);
+	left: calc(var(--edge) * 0.5);
+}
+.lane.round,
+.lane.near {
+	display: none;
+}
+section,
+.end {
+	position: relative;
+	padding: clamp(110px, 14vw, 230px) var(--edge) 0;
+}
+.words p,
+.words ul {
+	max-width: 33em;
+	margin-top: 1.1em;
+	text-wrap: pretty;
+}
+.words ul {
+	padding-left: 1.1em;
+}
+.words li + li {
+	margin-top: 0.35em;
+}
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+.note {
+	color: var(--dim);
+	font-size: 16px;
+}
+
+.hero {
+	display: grid;
+	grid-template: auto 1fr auto / minmax(0, 1.75fr) minmax(0, 1fr);
+	column-gap: 4vw;
+	min-height: max(100svh, 780px);
+	padding-top: clamp(100px, 8vw, 150px);
+	padding-bottom: 100px;
+}
+.hero .lead {
+	padding-top: 0.5em;
+}
+.lead .actions {
+	margin-top: 1.4em;
+}
+.hero .rig {
+	grid-area: 3 / 1;
+}
+.hero .note {
+	grid-area: 3 / 2;
+	align-self: end;
+	justify-self: end;
+	max-width: 22em;
+	margin-bottom: 24px;
+	text-align: right;
+}
+.trace {
+	position: absolute;
+	height: 0;
+	pointer-events: none;
+}
+/* The switch in the drawing works too. */
+.hot {
+	position: absolute;
+	left: calc(8 * var(--unit) * 1px);
+	top: calc(24 * var(--unit) * 1px);
+	width: calc(60 * var(--unit) * 1px);
+	height: calc(74 * var(--unit) * 1px);
+	border: 0;
+	background: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.count {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 7vw;
+	align-items: center;
+}
+.count h2 b {
+	color: var(--settled);
+	font-weight: 600;
+}
+.count h2 b.wrong {
+	color: #ff8f7d;
+}
+
+.uno {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 4vw;
+	align-items: end;
+}
+.uno .rig {
+	margin-right: calc(var(--edge) * -0.5);
+}
+.editor {
+	margin-top: 2em;
+	border: 1px solid var(--rule);
+	border-radius: 8px;
+	background: #0a0c10;
+	overflow: hidden;
+}
+.words .editor p {
+	max-width: none;
+	margin: 0;
+}
+.tabs {
+	display: flex;
+	border-bottom: 1px solid var(--rule);
+}
+.tabs button {
+	flex: 1;
+	min-height: 48px;
+	padding: 0 12px;
+	border: 0;
+	background: none;
+	color: var(--dim);
+	font-size: 16px;
+	font-weight: 500;
+}
+.tabs button + button {
+	border-left: 1px solid var(--rule);
+}
+.tabs button[aria-pressed='true'] {
+	color: var(--ink);
+	box-shadow: inset 0 -2px var(--signal);
+}
+.tabs button:focus-visible,
+.steps button:focus-visible,
+.editor textarea:focus-visible {
+	outline-offset: -3px;
+}
+.editor textarea {
+	display: block;
+	width: 100%;
+	height: 20em;
+	padding: 16px 18px;
+	border: 0;
+	background: none;
+	color: var(--soft);
+	font: 400 14px/1.55 var(--mono);
+	resize: vertical;
+	white-space: pre;
+	overflow: auto;
+	tab-size: 2;
+}
+.run {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	padding: 12px 14px;
+	border-top: 1px solid var(--rule);
+}
+.run .button {
+	flex: none;
+}
+.run p {
+	min-width: 0;
+	color: var(--dim);
+	font-size: 15px;
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+}
+.run p.bad {
+	color: #ff9d8c;
+	white-space: pre-wrap;
+	max-height: 8em;
+	overflow: auto;
+	font: 13px/1.5 var(--mono);
+}
+.serial {
+	display: flex;
+	gap: 16px;
+	padding: 12px 18px;
+	border-top: 1px solid var(--rule);
+	font: 14px/1.5 var(--mono);
+	white-space: nowrap;
+	overflow: hidden;
+}
+.serial span {
+	color: var(--dim);
+}
+.serial output {
+	min-height: 1.5em;
+	color: var(--settled);
+}
+
+.stage {
+	position: relative;
+	margin-top: 40px;
+	margin-right: calc(var(--edge) * -1);
+	height: min(82vh, 60vw);
+	min-height: 380px;
+	background: #0b0d12;
+}
+.stage canvas,
+.poster {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+/* A finger that goes down the page scrolls it; one that goes across turns the board. */
+.stage canvas {
+	touch-action: pan-y;
+	cursor: grab;
+}
+.stage canvas:active {
+	cursor: grabbing;
+}
+.poster {
+	display: grid;
+	place-items: end start;
+	padding: 24px;
+}
+.poster img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.poster .button {
+	position: relative;
+}
+/* It fades over the board that took its place, which stands as the picture does. */
+.poster.gone {
+	opacity: 0;
+	visibility: hidden;
+	transition:
+		opacity 500ms,
+		visibility 500ms;
+}
+.camera {
+	position: absolute;
+	left: 24px;
+	right: 24px;
+	bottom: 24px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	pointer-events: none;
+}
+.camera button {
+	min-width: 46px;
+	min-height: 46px;
+	padding: 0 14px;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	background: var(--ground);
+	color: var(--ink);
+	font-size: 16px;
+	pointer-events: auto;
+}
+.camera .press {
+	border-color: var(--signal);
+	background: var(--signal);
+	color: #08111c;
+	font-weight: 600;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+}
+.board > .note {
+	margin-top: 16px;
+}
+
+.check {
+	display: grid;
+	grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+	column-gap: 5vw;
+}
+.check .words p {
+	margin-top: 0.4em;
+}
+#chart {
+	grid-column: 1 / -1;
+	width: 100%;
+	height: clamp(300px, 34vw, 560px);
+	margin-top: 48px;
+}
+.verdict {
+	grid-column: 1 / -1;
+	display: grid;
+	grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+	gap: 5vw;
+	margin-top: 28px;
+}
+.verdict div > p {
+	margin-top: 1em;
+}
+.gap b {
+	display: block;
+	color: var(--ink);
+	font-weight: 600;
+	font-size: clamp(3.4rem, 8vw, 8rem);
+	letter-spacing: -0.05em;
+	line-height: 1;
+}
+.steps {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	overflow: hidden;
+}
+.steps button {
+	min-height: 46px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--soft);
+	font: 500 15px var(--mono);
+}
+.steps button + button {
+	border-left: 1px solid var(--line);
+}
+.steps button[aria-pressed='true'] {
+	background: var(--ink);
+	color: var(--ground);
+}
+
+/* From here on S1 has no part in it, so the sections stand closer and each has something of its own that moves. */
+.cost,
+.link,
+.agents,
+.open {
+	padding-top: clamp(96px, 9.5vw, 160px);
+}
+.cost {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+	gap: 5vw;
+	align-items: end;
+}
+.cost dl {
+	margin-top: 36px;
+	border-top: 1px solid var(--line);
+}
+.cost dl div {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 24px;
+	padding: 0.6em 0;
+	border-bottom: 1px solid var(--rule);
+}
+.cost dd {
+	flex: none;
+	color: var(--ink);
+	font-size: clamp(1.3rem, 1.9vw, 2rem);
+	font-weight: 500;
+	letter-spacing: -0.03em;
+	line-height: 1.1;
+	font-variant-numeric: tabular-nums;
+}
+#fan {
+	display: block;
+	width: calc(100% + var(--edge));
+	height: clamp(280px, 33vw, 560px);
+}
+figcaption {
+	display: flex;
+	gap: 24px;
+	align-items: start;
+	justify-content: space-between;
+	min-height: 6em;
+	margin-top: 20px;
+	font-size: 16px;
+}
+figcaption .button {
+	flex: none;
+}
+
+.link {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+	gap: 5vw;
+}
+.link .actions {
+	margin-top: 1.5em;
+}
+.words .address {
+	max-width: none;
+	height: 8.7em;
+	margin-top: 32px;
+	overflow: hidden;
+	color: #6d86ab;
+	font: 400 14px/1.45 var(--mono);
+	word-break: break-all;
+	mask-image: linear-gradient(#000 40%, transparent);
+}
+.embed {
+	position: relative;
+	height: clamp(460px, 48vw, 780px);
+	margin-right: calc(var(--edge) * -0.5);
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	overflow: hidden;
+}
+.embed iframe,
+.embed .still {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	border: 0;
+}
+.embed iframe {
+	opacity: 0;
+}
+.embed.up iframe {
+	opacity: 1;
+}
+.embed.up .still {
+	visibility: hidden;
+}
+.embed .button {
+	position: absolute;
+	left: 20px;
+	bottom: 20px;
+}
+.still canvas,
+.wired canvas {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+
+.agents .words {
+	display: grid;
+	grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+	gap: 5vw;
+	align-items: end;
+}
+.replay {
+	display: grid;
+	grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+	gap: 5vw;
+	margin-top: 48px;
+}
+.wired {
+	position: relative;
+	height: clamp(420px, 46vw, 720px);
+	margin-left: calc(var(--edge) * -0.5);
+	border: 1px solid var(--rule);
+	border-radius: 8px;
+}
+.screen .note {
+	margin-top: 12px;
+}
+.calls {
+	margin: 20px 0 24px;
+	padding: 0;
+	border-top: 1px solid var(--line);
+	list-style: none;
+}
+.calls li {
+	padding: 6px 0 12px;
+	border-bottom: 1px solid var(--rule);
+	transition: opacity 260ms var(--out);
+}
+.calls .later {
+	opacity: 0.32;
+}
+.calls button {
+	width: 100%;
+	min-height: 40px;
+	padding: 6px 0;
+	border: 0;
+	background: none;
+	color: var(--dim);
+	font: 400 14px/1.45 var(--mono);
+	text-align: left;
+	overflow-wrap: anywhere;
+}
+.calls b {
+	color: var(--soft);
+	font-weight: 500;
+}
+.calls button[aria-pressed='true'] b {
+	color: var(--signal);
+}
+.calls p {
+	font-size: 16px;
+	line-height: 1.4;
+}
+.calls .bad {
+	color: #ff9d8c;
+}
+
+.open {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+	gap: 56px 5vw;
+}
+.parts {
+	grid-column: 1 / -1;
+	height: clamp(260px, 25vw, 400px);
+	margin: 0 calc(var(--edge) * -1);
+	overflow: hidden;
+}
+.parts canvas {
+	display: block;
+	animation: by 150s linear infinite alternate paused;
+}
+.parts canvas:nth-child(even) {
+	animation-direction: alternate-reverse;
+}
+.parts.goes canvas {
+	animation-play-state: running;
+}
+@keyframes by {
+	to {
+		transform: translateX(calc(100vw - 100%));
+	}
+}
+.open .words > :first-child {
+	margin-top: 0.3em;
+}
+.open .actions {
+	margin-top: 1.6em;
+}
+
+.end {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 5vw;
+	align-items: end;
+	padding-bottom: 150px;
+}
+.end .rig {
+	margin-left: calc(var(--edge) * -0.5);
+}
+.end h2 {
+	font-size: clamp(3rem, 9vw, 10rem);
+	letter-spacing: -0.055em;
+	line-height: 0.9;
+}
+.end .small {
+	flex-basis: 100%;
+	margin-top: 64px;
+	color: var(--dim);
+	font-size: 15px;
+}
+
+/* The hand on the circuit, never out of reach. */
+.bench {
+	position: fixed;
+	z-index: 6;
+	inset: auto 0 0;
+	display: flex;
+	align-items: center;
+	gap: 32px;
+	padding: 9px var(--edge) calc(9px + env(safe-area-inset-bottom));
+	border-top: 1px solid var(--line);
+	background: var(--ground);
+	font: 500 14px/1 var(--mono);
+	white-space: nowrap;
+	transition: transform 280ms var(--out);
+}
+/* The sections it has nothing to do with get the whole window. */
+.bench.aside {
+	transform: translateY(100%);
+}
+.bench .button {
+	margin-left: auto;
+	font-family: var(--sans);
+}
+.bench .press {
+	min-width: 116px;
+	min-height: 50px;
+	border: 0;
+	border-radius: 6px;
+	background: var(--signal);
+	color: #08111c;
+	font: 600 16px/1 var(--sans);
+	transition: transform 120ms var(--out);
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+.turn {
+	display: flex;
+	gap: 14px;
+	align-items: center;
+	min-height: 44px;
+}
+.turn output {
+	min-width: 6ch;
+	color: var(--ink);
+}
+.turn input {
+	width: 170px;
+	height: 44px;
+	margin: 0;
+	background: none;
+	appearance: none;
+	cursor: pointer;
+	touch-action: pan-y;
+}
+.turn input::-webkit-slider-runnable-track {
+	height: 2px;
+	background: var(--dim);
+}
+.turn input::-moz-range-track {
+	height: 2px;
+	background: var(--dim);
+}
+.turn input::-webkit-slider-thumb {
+	appearance: none;
+	width: 14px;
+	height: 26px;
+	margin-top: -12px;
+	border-radius: 3px;
+	background: var(--ink);
+}
+.turn input::-moz-range-thumb {
+	width: 14px;
+	height: 26px;
+	border: 0;
+	border-radius: 3px;
+	background: var(--ink);
+}
+.tally {
+	display: flex;
+	gap: 20px;
+	color: var(--dim);
+}
+.tally b {
+	display: inline-block;
+	min-width: 2ch;
+	color: var(--ink);
+	font-weight: 600;
+}
+.nojs {
+	padding: 24px var(--edge);
+}
+
+@media (max-width: 1199px) {
+	.uno,
+	.cost,
+	.link,
+	.replay {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.embed,
+	.wired {
+		margin: 0;
+	}
+	/* The editor is over the board here, so the wire goes round both by the gutter. */
+	.lane.round {
+		display: block;
+		top: auto;
+		bottom: 0;
+	}
+	.lane.near {
+		display: block;
+		position: relative;
+		top: 0;
+		left: calc(var(--edge) * -0.5);
+	}
+	.lane.far {
+		display: none;
+	}
+	.uno .rig {
+		justify-self: end;
+	}
+}
+@media (max-width: 799px) {
+	.count,
+	.uno,
+	.check,
+	.verdict,
+	.agents .words,
+	.open {
+		display: block;
+	}
+	.hero {
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
+		padding-top: 104px;
+		padding-bottom: 0;
+	}
+	.hero .lead {
+		padding-top: 24px;
+	}
+	.trace {
+		position: static;
+		display: block;
+		width: calc(100% + var(--edge));
+		height: 230px;
+		margin: 28px 0 24px;
+	}
+	.hero .note {
+		max-width: none;
+		margin: 0 0 52px;
+		font-size: 15px;
+		text-align: left;
+	}
+	.hero .rig {
+		order: 1;
+	}
+	.lane.round {
+		position: relative;
+		bottom: auto;
+		left: calc(var(--edge) * -0.5);
+		height: 0;
+	}
+	.top nav {
+		gap: 16px;
+	}
+	.hero .rig,
+	.count .rig {
+		margin-left: -6px;
+	}
+	.count .words {
+		margin-top: 48px;
+	}
+	.lane.near {
+		margin-top: 40px;
+	}
+	/* The board is wider than a phone: the pins in use are what is kept in sight. */
+	.uno .rig {
+		margin-top: 24px;
+		margin-left: calc(50vw - 350px);
+	}
+	.run {
+		display: block;
+	}
+	.words .run p {
+		margin-top: 10px;
+	}
+	.stage {
+		height: 118vw;
+		margin-left: 0;
+	}
+	.verdict > div {
+		margin-top: 28px;
+	}
+	.open .words {
+		margin-top: 36px;
+	}
+	.open h2 {
+		margin-top: 48px;
+	}
+	figcaption {
+		display: block;
+		min-height: 11em;
+	}
+	figcaption .button {
+		margin-top: 14px;
+	}
+	.embed {
+		height: 128vw;
+	}
+	.wired {
+		height: 96vw;
+		margin: 0 calc(var(--edge) * -1);
+		border-width: 1px 0;
+		border-radius: 0;
+	}
+	.bench {
+		gap: 14px;
+		padding: 8px 14px calc(8px + env(safe-area-inset-bottom)) 8px;
+	}
+	.bench .button {
+		display: none;
+	}
+	.turn {
+		flex: 1;
+		min-width: 0;
+		gap: 10px;
+	}
+	.turn input {
+		flex: 1;
+		width: 0;
+	}
+	.turn output {
+		min-width: 5ch;
+	}
+	.tally {
+		display: none;
+	}
+	/* The keyboard is up: the bar would sit on the code. */
+	body:has(textarea:focus) .bench {
+		display: none;
+	}
+}
+@media (max-width: 429px) {
+	.top nav a:not(.button) {
+		display: none;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	* {
+		transition: none !important;
+		animation: none !important;
+	}
+}
+
+/* No engine, or no script at all: what would have run leaves no empty box behind. */
+.off :is(#chart, .verdict .steps, .cost figure, .embed, .screen, #replay, .parts) {
+	display: none;
+}
+.off :is(.cost, .link, .replay) {
+	display: block;
+}
+@media (scripting: none) {
+	:is(#chart, .verdict .steps, .cost figure, .embed, .screen, #replay, .parts) {
+		display: none;
+	}
+	.cost,
+	.link,
+	.replay {
+		display: block;
+	}
+}

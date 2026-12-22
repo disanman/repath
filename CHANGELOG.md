@@ -11,6 +11,19 @@ early entries point at those instead.
 
 ---
 
+## 22 December 2026 — A page about repath that is a circuit
+
+**The project has a page, at `/about/`, and the page is a circuit.** Press its
+switch and the wire rings. A counter counts the ring as three presses, an
+Arduino Uno on the same wire does too, and you fix it with a resistor or in the
+sketch. All of it is the app's own engine and drawing, running as you read. An
+agent's recorded session with the MCP server is played again there, call by
+call, and the page's circuit is embedded in it from its own link. Its circuits
+open in the app. The app stays where it was, and so does every link.
+([#159](https://github.com/repath-sim/repath/pull/159))
+
+---
+
 ## 22 December 2026 — A DC motor, and a relay on the breadboard
 
 **The DC motor** is in the palette, from four figures of its datasheet: rated

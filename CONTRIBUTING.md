@@ -110,6 +110,7 @@ web/src/lib/schematic    the circuit half: symbols, netlist, routing, tools
 web/src/lib/state.svelte.ts  editor state; the connection-preserving rules live here
 web/src/routes           the SvelteKit shell
 cli/src                  repath without a browser, over web/src/lib
+site                     the project's page at /about/, over web/src/lib too
 ```
 
 Three boundaries are worth preserving:
@@ -124,6 +125,15 @@ Three boundaries are worth preserving:
   wrong come from `web/src/lib`, from modules with no runes and no DOM. A rule it
   needs that sits in `state.svelte.ts` is moved out, not copied. Nothing in `web`
   imports from `cli`.
+
+The page in `site` is a build of its own, `npm run dev:site` in `web`. It runs
+the app's engine and drawing code and holds no copy of either, and nothing in
+`web/src` imports from it. A number or a claim on it has to be one a reader can
+check: solved while they watch, or written in this repository.
+
+The agent's session on it is a recording, in `site/session`. Its text on the page
+comes out of the recording. A change to what the MCP server answers makes a test
+fail; build `cli`, then `node site/session/record.mjs` records it again.
 
 ## Text on the screen
 
