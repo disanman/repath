@@ -7,6 +7,7 @@
  * gate and it just works, with no explicit converter to place.
  */
 
+import { t, tr } from '../i18n';
 import { BARS, DIGITS, LED_COLOURS, RATED, SEGMENTS } from './led';
 import {
 	analogTerminals,
@@ -138,13 +139,15 @@ export function knobOf(instance: Instance): ParamDef | undefined {
 /** Why a value was refused, or null when it is fine. */
 export function validateParam(param: ParamDef, value: number | string): string | null {
 	if (typeof value !== 'number') return null;
-	if (!Number.isFinite(value)) return `${param.label} must be a number.`;
-	if (param.nonZero && value === 0) return `${param.label} cannot be zero.`;
+	const name = tr(param.label);
+	const limit = (bound: number) => `${bound}${param.unit ? ' ' + param.unit : ''}`;
+	if (!Number.isFinite(value)) return t('{name} must be a number.', { name });
+	if (param.nonZero && value === 0) return t('{name} cannot be zero.', { name });
 	if (param.min !== undefined && value < param.min) {
-		return `${param.label} cannot be below ${param.min}${param.unit ? ' ' + param.unit : ''}.`;
+		return t('{name} cannot be below {limit}.', { name, limit: limit(param.min) });
 	}
 	if (param.max !== undefined && value > param.max) {
-		return `${param.label} cannot be above ${param.max}${param.unit ? ' ' + param.unit : ''}.`;
+		return t('{name} cannot be above {limit}.', { name, limit: limit(param.max) });
 	}
 	return null;
 }
@@ -812,9 +815,9 @@ export function controllerChoices(
 	const items = instances
 		.filter((i) => CONTROLLING_KINDS.has(i.kind))
 		.map((i) => ({ value: i.name, label: i.name }));
-	if (current === '') items.unshift({ value: NO_CONTROLLER, label: 'Choose a source' });
+	if (current === '') items.unshift({ value: NO_CONTROLLER, label: t('Choose a source') });
 	else if (!items.some((item) => item.value === current)) {
-		items.unshift({ value: current, label: `${current} (not in the circuit)` });
+		items.unshift({ value: current, label: t('{name} (not in the circuit)', { name: current }) });
 	}
 	return items;
 }

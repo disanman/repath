@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t, tr } from '$lib/i18n';
 	import { Knob, Select, TextInput } from '$lib/ui';
 	import { controllerChoices, NO_CONTROLLER, type ParamDef } from '$lib/schematic/model';
 	import { app, LOCKED_NOTE } from '$lib/state.svelte';
@@ -205,6 +206,8 @@
 		pendingText = null;
 	}
 
+	const name = $derived(tr(param.label));
+
 	/** The parts a `pick` field can name, from this sheet. */
 	const picks = $derived(
 		param.pick ? controllerChoices(app.schematic.instances, String(value ?? '')) : []
@@ -224,10 +227,10 @@
 	disabled={!editable}
 	title={editable ? undefined : LOCKED_NOTE}
 >
-	<span class={fieldLabel}>{param.label}</span>
+	<span class={fieldLabel}>{name}</span>
 
 	{#if param.knob && typeof value === 'number'}
-		<Knob value={value} label={param.label} detail={knobDetail} disabled={!editable} onturn={turned} />
+		<Knob value={value} label={name} detail={knobDetail} disabled={!editable} onturn={turned} />
 	{:else if param.pick}
 		<Select
 			items={picks}
@@ -235,15 +238,15 @@
 			onChange={(next) => {
 				if (next !== NO_CONTROLLER) app.setParam(id, param.key, next);
 			}}
-			aria-label={param.label}
+			aria-label={name}
 			class="w-full justify-between"
 		/>
 	{:else if param.choices}
 		<Select
-			items={param.choices}
+			items={param.choices.map((choice) => ({ ...choice, label: tr(choice.label) }))}
 			value={String(value)}
 			onChange={(next) => app.setParam(id, param.key, next)}
-			aria-label={param.label}
+			aria-label={name}
 			class="w-full justify-between"
 		/>
 	{:else if !numeric}
@@ -255,7 +258,7 @@
 		<span class={fieldBox}>
 			<TextInput
 				value={String(value ?? '')}
-				aria-label={param.label}
+				aria-label={name}
 				spellcheck="false"
 				class={fieldInput}
 				oninput={(e) => typingText(e.currentTarget.value)}
@@ -270,8 +273,8 @@
 		<span class={fieldBox} data-rejected={refusal ? '' : undefined}>
 			<TextInput
 				inputmode="decimal"
-				aria-label={param.label}
-				title="Arrow keys: step · Shift: ×10 · Alt: ×0.1"
+				aria-label={name}
+				title={t('Arrow keys: step · Shift: ×10 · Alt: ×0.1')}
 				value={editing ?? String(split(value).mantissa)}
 				class={fieldInput}
 				onfocus={() => (typedIn = split(value).prefix)}
@@ -289,7 +292,7 @@
 					value={split(value).prefix || UNIT_KEY}
 					onChange={(next) =>
 						apply(joinValue(split(value).mantissa, next === UNIT_KEY ? '' : next))}
-					aria-label="{param.label} scale"
+					aria-label={t('{name} scale', { name })}
 					size="sm"
 					class="h-full rounded-none border-0 border-l border-border bg-transparent px-1.5 font-mono"
 				/>
