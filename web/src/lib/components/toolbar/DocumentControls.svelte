@@ -13,6 +13,7 @@
 		shareAndReport
 	} from '$lib/document';
 	import { app } from '$lib/state.svelte';
+	import LanguageMenu from './LanguageMenu.svelte';
 
 	type Props = {
 		/**
@@ -72,6 +73,8 @@
 	onChange={(value) => app.setSymbolStandard(value)}
 	aria-label="Symbol standard"
 />
+
+<LanguageMenu />
 
 <Menu label="File">
 	<MenuItem onAction={() => newBreadboardAndReport(app)} disabled={app.locked}><Grid3x3 /> New breadboard</MenuItem>

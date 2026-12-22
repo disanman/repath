@@ -10,6 +10,9 @@ import {
 } from '$lib/document';
 import { EXAMPLES, exampleDomain } from '$lib/examples';
 import { SYMBOL_STANDARDS } from '$lib/schematic/symbols';
+import { currentLanguage, t, tr } from '$lib/i18n';
+import { LANGUAGES } from '$lib/i18n/languages';
+import { locale } from '$lib/i18n/locale.svelte';
 import type { App } from '$lib/state.svelte';
 
 /**
@@ -22,7 +25,13 @@ import type { App } from '$lib/state.svelte';
  */
 export interface Command {
 	id: string;
+	/**
+	 * In English, like the rest of what is said here: the palette shows it, and
+	 * finds it, in the reader's language too.
+	 */
 	label: string;
+	/** What fills the holes in the label. */
+	values?: Readonly<Record<string, string>>;
 	group: string;
 	/** As written on the key caps, for display: "Ctrl+Z". */
 	shortcut?: string;
@@ -317,12 +326,25 @@ export function buildCommands(app: App, context: CommandContext): Command[] {
 		...SYMBOL_STANDARDS.map(
 			(standard): Command => ({
 				id: `standard-${standard.value}`,
-				label: `Symbols: ${standard.label}`,
+				label: 'Symbols: {standard}',
+				values: { standard: tr(standard.label) },
 				group: 'View',
 				keywords: ['symbol', 'standard'],
 				description: standard.description,
 				available: () => app.symbolStandard !== standard.value,
 				run: () => app.setSymbolStandard(standard.value)
+			})
+		),
+
+		...LANGUAGES.map(
+			(language): Command => ({
+				id: `language-${language.tag}`,
+				label: 'Language: {language}',
+				values: { language: language.name },
+				group: 'View',
+				keywords: ['language', 'translation', language.english, language.tag],
+				available: () => LANGUAGES.length > 1 && currentLanguage() !== language.tag,
+				run: () => void chooseAndReport(app, language.tag)
 			})
 		),
 
@@ -383,6 +405,15 @@ export function buildCommands(app: App, context: CommandContext): Command[] {
 	];
 
 	return commands;
+}
+
+/** Change the language, or say that it could not be fetched. */
+export async function chooseAndReport(app: App, tag: string): Promise<void> {
+	try {
+		await locale.choose(tag);
+	} catch {
+		app.notice = t('Could not load the language. Try again.');
+	}
 }
 
 /**
