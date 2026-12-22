@@ -13,7 +13,6 @@ import { compileBreadboard } from '$lib/breadboard/lower';
 import type { LiveBoard } from '$lib/breadboard/draw';
 import { OrbitRig, mixPose, type Pose, type Preset } from '$lib/breadboard/three/camera';
 import { liveLook } from '$lib/breadboard/three/live';
-import { createLookTool } from '$lib/breadboard/three/look';
 import { pickRay, reachAt } from '$lib/breadboard/three/pick';
 import { boardScene } from '$lib/breadboard/three/scene';
 import { Stage } from '$lib/breadboard/three/stage';
@@ -21,7 +20,7 @@ import { ensureEngine } from '$lib/engine';
 import { exampleById } from '$lib/examples';
 import { contactControlFrom, isActuatedAt, isClosedAt, keptOperations } from '$lib/schematic/contacts';
 import { prepareFlow, rescale, sampleFlow, sampleIndexAt } from '$lib/schematic/flow';
-import { SINGLE_CONTACTS } from '$lib/schematic/model';
+import { SINGLE_CONTACTS, type Point } from '$lib/schematic/model';
 
 const EXAMPLE = 'breadboard-uno-button';
 /** Radians of orbit for a pixel of drag, as in the app. */
@@ -149,17 +148,11 @@ export async function openBoard(
 		easing = requestAnimationFrame(step);
 	}
 
-	const tool = createLookTool({
-		pick: (screen) => pickRay(rig.ray(screen), { schematic, breadboard, table, scene }, reachAt(rig.size)),
-		board: () => null,
-		hover: () => {},
-		select: () => {},
-		operating: () => true,
-		part: (id) => schematic.instances.find((i) => i.id === id),
-		press: () => flip(true),
-		release: () => flip(false),
-		turn: () => null
-	});
+	/** Whether the push button is what is under a point of the canvas. */
+	const onButton = (screen: Point) => {
+		const pick = pickRay(rig.ray(screen), { schematic, breadboard, table, scene }, reachAt(rig.size))?.pick;
+		return (pick?.kind === 'part' || pick?.kind === 'leg') && pick.part === button.id;
+	};
 
 	let drag: { x: number; y: number; id: number } | null = null;
 	const at = (event: PointerEvent) => {
@@ -171,7 +164,8 @@ export async function openBoard(
 		held = true;
 		cancelAnimationFrame(easing);
 		canvas.setPointerCapture(event.pointerId);
-		if (!tool.down(at(event))) drag = { x: event.clientX, y: event.clientY, id: event.pointerId };
+		if (onButton(at(event))) flip(true);
+		else drag = { x: event.clientX, y: event.clientY, id: event.pointerId };
 	});
 	canvas.addEventListener('pointermove', (event) => {
 		if (!drag || event.pointerId !== drag.id) return;
@@ -180,8 +174,8 @@ export async function openBoard(
 		show();
 	});
 	const letGo = () => {
+		if (!drag) flip(false);
 		drag = null;
-		tool.up();
 	};
 	canvas.addEventListener('pointerup', letGo);
 	canvas.addEventListener('pointercancel', letGo);

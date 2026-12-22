@@ -375,6 +375,8 @@ export async function runPage(say: (message: string) => void): Promise<void> {
 		boardAwake();
 	}).observe(stage);
 	window.addEventListener('scroll', passing, { passive: true });
+	// A hand on the board is a hand on the page: it stops pressing S1 by itself.
+	stage.addEventListener('pointerdown', () => (touched = true));
 	/** S1 is on the bar and the board has a button: one hand works both. */
 	let down = false;
 	follow = () => {

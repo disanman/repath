@@ -24,8 +24,6 @@ open in the app. The app stays where it was, and so does every link.
 
 ---
 
----
-
 ## 22 December 2026 — Build on the 3D board
 
 **A circuit can be built in 3D.** With the board shown in 3D the palette is on:
