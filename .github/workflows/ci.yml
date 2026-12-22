@@ -125,6 +125,10 @@ jobs:
         working-directory: web
       - run: npm run check
         working-directory: web
+      # Fails for a broken translation, never for a text nobody has translated:
+      # that one is shown in English, and listed in the summary of the run.
+      - run: npm run i18n
+        working-directory: web
       # Quiet for the same reason as `cargo test` above.
       - run: npm test -- --reporter=dot
         working-directory: web

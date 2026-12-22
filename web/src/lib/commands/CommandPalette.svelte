@@ -2,8 +2,9 @@
 	import { CornerDownLeft, Search } from '@lucide/svelte';
 	import PartIcon from '$lib/components/palette/PartIcon.svelte';
 	import { allParts, pickPart } from '$lib/parts/drawing';
-	import { sectionLabel, type PartEntry } from '$lib/parts/library';
+	import { partName, sectionLabel, type PartEntry } from '$lib/parts/library';
 	import { recentParts } from '$lib/parts/recent.svelte';
+	import { t, tr } from '$lib/i18n';
 	import { fold, search } from '$lib/search';
 	import { app } from '$lib/state.svelte';
 	import { Dialog, TextInput } from '$lib/ui';
@@ -58,6 +59,7 @@
 		}
 		const matchedCommands = search(commands, q, (command) => ({
 			label: command.label,
+			values: command.values,
 			keywords: command.keywords,
 			group: command.group,
 			description: command.description
@@ -72,7 +74,7 @@
 		// A command whose name starts with the query goes first; otherwise parts
 		// lead, since most typing in here is somebody naming a part.
 		const token = fold(q);
-		const [leading, trailing] = partition(matchedCommands, (c) => fold(c.label).startsWith(token));
+		const [leading, trailing] = partition(matchedCommands, (c) => fold(c.label).startsWith(token) || fold(said(c)).startsWith(token));
 		return [
 			...leading.map((command): Row => ({ type: 'command', key: 'c:' + command.id, command })),
 			...matchedParts.slice(0, 30).map((part): Row => ({ type: 'part', key: 'p:' + part.kind, part })),
@@ -112,6 +114,8 @@
 	}
 
 	function onKey(event: KeyboardEvent) {
+		// Enter also accepts what an input method suggests, which is not a choice of row.
+		if (event.isComposing) return;
 		if (event.key === 'ArrowDown') {
 			event.preventDefault();
 			highlight(Math.min(active + 1, rows.length - 1));
@@ -146,16 +150,18 @@
 			?.run();
 	}
 
+	const said = (command: Command) => tr(command.label, command.values);
+
 	/** Group headings, shown where the group changes. */
 	const heading = (row: Row) =>
-		row.type === 'part' ? (query.trim() ? 'Parts' : 'Recent parts') : row.command.group;
+		row.type === 'part' ? (query.trim() ? t('Parts') : t('Recent parts')) : tr(row.command.group);
 </script>
 
 <svelte:window onkeydown={onWindowKey} />
 
 <Dialog
 	bind:open
-	title="Find part or command"
+	title={t('Find part or command')}
 	class="top-[12vh] left-1/2 max-h-[70vh] w-[min(560px,calc(100vw-2rem))] -translate-x-1/2"
 >
 	<label class="flex items-center gap-2 border-b border-border px-3">
@@ -163,8 +169,8 @@
 		<TextInput
 			bind:value={query}
 			onkeydown={onKey}
-			placeholder="Part, command or example…"
-			aria-label="Find part or command"
+			placeholder={t('Part, command or example…')}
+			aria-label={t('Find part or command')}
 			aria-controls="command-rows"
 			aria-activedescendant={rows.length ? `command-row-${active}` : undefined}
 			autocomplete="off"
@@ -174,7 +180,7 @@
 		<kbd class="rounded border border-border px-1.5 font-mono text-3xs leading-4 text-muted">Esc</kbd>
 	</label>
 
-	<div id="command-rows" role="listbox" aria-label="Results" class="min-h-0 flex-1 overflow-y-auto p-1.5">
+	<div id="command-rows" role="listbox" aria-label={t('Results')} class="min-h-0 flex-1 overflow-y-auto p-1.5">
 		{#each rows as row, i (row.key)}
 			{#if i === 0 || heading(rows[i - 1]) !== heading(row)}
 				<div class="px-2 pt-2 pb-1 eyebrow">
@@ -195,16 +201,16 @@
 				{#if row.type === 'part'}
 					<PartIcon kind={row.part.kind} class="h-[22px] w-[30px]" />
 					<div class="flex min-w-0 flex-1 flex-col">
-						<span class="truncate text-ui">Place {row.part.label}</span>
+						<span class="truncate text-ui">{t('Place {part}', { part: partName(row.part) })}</span>
 						<span class="truncate text-3xs text-muted">
-							{sectionLabel(row.part.section)}{row.part.description ? ` · ${row.part.description}` : ''}
+							{tr(sectionLabel(row.part.section))}{row.part.description ? ` · ${tr(row.part.description)}` : ''}
 						</span>
 					</div>
 				{:else}
 					<div class="flex min-w-0 flex-1 flex-col">
-						<span class="truncate text-ui">{row.command.label}</span>
+						<span class="truncate text-ui">{said(row.command)}</span>
 						{#if row.command.description}
-							<span class="truncate text-3xs text-muted">{row.command.description}</span>
+							<span class="truncate text-3xs text-muted">{tr(row.command.description)}</span>
 						{/if}
 					</div>
 					{#if row.command.shortcut}
@@ -214,7 +220,7 @@
 				{#if i === active}<CornerDownLeft class="size-3.5 shrink-0 text-muted" />{/if}
 			</div>
 		{:else}
-			<p class="m-0 px-2 py-6 text-center text-ui text-muted">No match for “{query.trim()}”.</p>
+			<p class="m-0 px-2 py-6 text-center text-ui text-muted">{t('No match for “{query}”.', { query: query.trim() })}</p>
 		{/each}
 	</div>
 </Dialog>

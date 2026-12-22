@@ -120,6 +120,35 @@ Three boundaries are worth preserving:
   needs that sits in `state.svelte.ts` is moved out, not copied. Nothing in `web`
   imports from `cli`.
 
+## Text on the screen
+
+Every text a person reads goes through `$lib/i18n`, in English:
+
+```ts
+t('Undo')                                  // a text
+t('Place {part}', { part })                // one sentence, never glued from pieces
+tn(count, '{count} net', '{count} nets')   // one that depends on a count
+tr(definition.label)                       // one that comes from a table
+```
+
+One with markup in it is a `<Message text="…">`. The English is the key, so there
+is nothing else to fill in, and you are not asked to translate: until somebody
+does, your text is shown in English. `npm run i18n` in `web/` lists what each
+language lacks, and `npm run i18n -- --hard-coded` what never passes through `t`.
+A new table is added to `TABLES` in `web/scripts/i18n.mjs`.
+
+Names of nets, parts and pins, units and values are not translated: pass them as
+values. The design is in [docs/design/i18n.md](docs/design/i18n.md).
+
+### Correcting a translation
+
+The languages are in `web/src/lib/i18n/locales/`, a file each, from the English
+to the translation. Change the right-hand side and open a pull request; a single
+word is welcome. `{names}` in braces stay as they are, in any order. The terms
+each language uses are in `docs/i18n/`: to change one, change it there and
+everywhere it is used. If you are a native speaker and have read a whole file,
+say so, and the language loses its asterisk in the menu.
+
 ## A note on the editor
 
 Most of the subtle bugs in this project have been in one area: what stays
