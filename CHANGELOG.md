@@ -40,6 +40,44 @@ A pointer the browser took away left a gesture half done.
 
 ---
 
+## 22 December 2026 — No frequency for a trace that has none
+
+A ring that starts again on every edge of a square wave was given one frequency:
+the mean of the ring and of the waits between, which belonged to neither. A
+3.4 kHz ring on a 100 Hz square read 709 Hz. Now the scope and `repath run` give
+a frequency only where the cycles are alike. Zoom in on the ring, or make the
+run shorter, to read it.
+
+## 22 December 2026 — A temperature sensor
+
+**The TMP36 and the LM35**, the three-legged sensors of a first Arduino kit, are
+in the palette, for the schematic and for the breadboard. Turn the temperature
+with a knob, on the part itself while it runs, from −40 to 125 °C, and OUT
+follows: 10 mV for each degree. It gives as little current as a real one, so an
+LED on its output does not light. *Uno thermometer on a breadboard*, in the
+examples, prints the temperature on serial.
+([#164](https://github.com/repath-sim/repath/pull/164))
+
+---
+
+## 22 December 2026 — In eight languages
+
+**repath speaks Spanish, Brazilian Portuguese, French, German, Japanese, Hindi and
+Arabic, besides English.** It starts in the language the browser asks for. The
+language menu in the toolbar changes it, and so does the command palette; this
+device remembers. The parts, the examples, the inspector, the scope and what the
+app says of a circuit are translated, and search finds a part by its name in the
+language, by the other names people give it (*condensador*, *resistencia*) and by
+its English one. In Arabic the page is mirrored; the drawing, the plots and the
+values are not. A saved circuit, a link and a run are the same in any language.
+
+No native speaker has read the translations yet, and the menu says so.
+Corrections are welcome, a single word too: CONTRIBUTING says how. What the
+engine and the Arduino compiler say is still in English.
+([#168](https://github.com/repath-sim/repath/pull/168))
+
+---
+
 ## 22 December 2026 — Take the drawing out as an SVG
 
 **File → Export as SVG** writes the schematic as a file that opens as a picture

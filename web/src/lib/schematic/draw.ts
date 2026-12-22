@@ -44,6 +44,7 @@ import {
 	type SymbolLabel
 } from './symbols';
 import { SERVO_KIND } from './servo';
+import { TEMPERATURE_KIND } from './temperature';
 import { CANVAS_PALETTE, CANVAS_TOKENS } from '$lib/theme';
 
 export interface Theme {
@@ -388,6 +389,8 @@ function valueLabel(instance: Instance): string | null {
 			return formatWithUnit(Number(p.inductance), 'H');
 		case 'potentiometer':
 			return formatWithUnit(Number(p.resistance), 'Ω');
+		case TEMPERATURE_KIND:
+			return `${p.part} ${Math.round(Number(p.celsius) * 10) / 10} °C`;
 		case 'varcap':
 			return formatWithUnit(
 				Number(p.minimum) + (Number(p.maximum) - Number(p.minimum)) * Number(p.position),
@@ -537,7 +540,16 @@ export function partLabels(instance: Instance): PartLabel[] {
 	// about it, and "PWR1" says nothing at all — so the value takes the
 	// place the designator would have had rather than sitting under it.
 	const rail = instance.kind === 'supply';
-	const top = { y: sideways ? instance.y - clear : instance.y - 6, baseline: 'bottom' as const };
+	// Stacked beside a pin, as a sensor's output is, they stand clear of the
+	// wire or the net's tag on it.
+	const beside =
+		!sideways &&
+		def.pins.some((pin) => {
+			const at = transformPoint(pin.x, pin.y, instance.rotation, instance.mirrored);
+			return at.x > 0 && Math.abs(at.y) < 5;
+		});
+	const apart = beside ? 5 : 0;
+	const top = { y: sideways ? instance.y - clear : instance.y - 6 - apart, baseline: 'bottom' as const };
 	if (rail) {
 		const value = valueLabel(instance);
 		if (value) {
@@ -548,7 +560,7 @@ export function partLabels(instance: Instance): PartLabel[] {
 	labels.push({ slot: 'name', text: instance.name, at: moved('name', tx, top.y), align, baseline: top.baseline, strong: true });
 	const value = valueLabel(instance);
 	if (value) {
-		const y = sideways ? instance.y + clear : instance.y + 8;
+		const y = sideways ? instance.y + clear : instance.y + 8 + apart;
 		labels.push({ slot: 'value', text: value, at: moved('value', tx, y), align, baseline: 'top', strong: false });
 	}
 	return labels;

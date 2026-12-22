@@ -333,6 +333,8 @@
 		top: 0.25rem;
 		left: 4.25rem;
 		right: 0.75rem;
+		/* It names the traces, and the plot is not mirrored. */
+		direction: ltr;
 		z-index: 1;
 		display: flex;
 		/* One line: a second one covers the top of the axis. */
@@ -391,7 +393,7 @@
 	}
 
 	.time {
-		padding-left: 0.4rem;
+		padding-inline-start: 0.4rem;
 		font-family: var(--font-mono);
 		color: var(--label-dim);
 	}
@@ -400,7 +402,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.3rem;
-		margin-left: auto;
+		margin-inline-start: auto;
 		padding: 0.4rem;
 		color: var(--label-dim);
 		text-decoration: none;

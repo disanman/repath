@@ -9,6 +9,7 @@
  * times beside itself left one net with forty pins on it.
  */
 
+import { later } from '../i18n';
 import { blockOf, pointKey, SUBCIRCUIT_PREFIX, type BlockDef, type Schematic, type SubcircuitDef } from './model';
 import { pinKey, type Connectivity } from './nets';
 
@@ -104,7 +105,7 @@ export function joinedByPaste(
 		}
 		for (const key of net.points) {
 			const [x, y] = key.split(',').map(Number);
-			const what = `the wire at ${x}, ${y}`;
+			const what = later('the wire at {x}, {y}', { x, y });
 			see('page', page.netOfPoint.get(key), what);
 			see('clip', clip.netOfPoint.get(pointKey(x - dx, y - dy)), what);
 		}
@@ -113,7 +114,7 @@ export function joinedByPaste(
 		if (pageNets.size > 1 || clipNets.size > 1 || (pageNets.size > 0 && clipNets.size > 0)) {
 			if (side.page && side.clip) return [side.page, side.clip];
 			const names = [...net.pins.map((ref) => `${ref.instance.name}.${ref.pin.name}`)];
-			return [names[0] ?? side.page ?? side.clip ?? 'a wire', names[1] ?? 'another net'];
+			return [names[0] ?? side.page ?? side.clip ?? later('a wire'), names[1] ?? later('another net')];
 		}
 	}
 	return null;

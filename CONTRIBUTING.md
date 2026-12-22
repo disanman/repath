@@ -156,7 +156,8 @@ to the translation. Change the right-hand side and open a pull request; a single
 word is welcome. `{names}` in braces stay as they are, in any order. The terms
 each language uses are in `docs/i18n/`: to change one, change it there and
 everywhere it is used. If you are a native speaker and have read a whole file,
-say so, and the language loses its asterisk in the menu.
+say so, and the language loses its asterisk in the menu. What each was least sure
+of is in [docs/i18n](docs/i18n/README.md): the best place to start.
 
 ## A note on the editor
 
