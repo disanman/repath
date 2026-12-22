@@ -12,8 +12,8 @@ import { arrangeSchematic, generatedMismatch } from '$lib/breadboard/schematic';
 import { parseDocument, serializeDocument, toDocument, type CircuitSettings, type RepathDocument } from '$lib/format';
 import { openCircuit, readSettings, type OpenedCircuit, type RunSettings } from '$lib/open';
 import { LOGIC_FAMILIES } from '$lib/schematic/logic';
-import { chipOf, netNameOf, type Instance, type Schematic } from '$lib/schematic/model';
-import { compileSchematic, type CompileResult } from '$lib/schematic/netlist';
+import { chipOf, definitionFor, netNameOf, type Instance, type Schematic } from '$lib/schematic/model';
+import { compileSchematic, NO_GROUND, type CompileResult } from '$lib/schematic/netlist';
 import { pinKey, probePin, tidiedWires } from '$lib/schematic/nets';
 import {
 	isSymbol,
@@ -85,19 +85,34 @@ export function readCircuit(text: string): Circuit {
 	if (twice) {
 		refuse({ code: 'duplicate_name', message: `Two parts are called ${twice.name}. Rename one in the app.` });
 	}
+	const nets = readNets(compiled, schematic, parts);
 	return {
 		document,
 		opened,
 		settings,
 		compiled,
 		parts,
-		nets: readNets(compiled, schematic, parts),
+		nets,
 		checks: [
-			...compiled.errors.map((message): Check => ({ level: 'error', message })),
+			...compiled.errors.map((message): Check => ({
+				level: 'error',
+				message: message === NO_GROUND ? `Nothing is on ${GROUND}, which is 0 V. Put a pin on it.` : message
+			})),
 			...mistakes.map(({ message }): Check => ({ level: 'warning', message })),
-			...unreplaced(compiled.warnings, mistakes).map((message): Check => ({ level: 'warning', message }))
+			...unreplaced(compiled.warnings, mistakes).map((message): Check => ({ level: 'warning', message })),
+			// On a board the mistakes above say it, and by which strips.
+			...(board ? [] : shorted(nets, parts))
 		]
 	};
+}
+
+/** Parts with both of their pins on one net: no current that means anything, or all there is. */
+function shorted(nets: readonly Net[], parts: readonly Instance[]): Check[] {
+	return parts.flatMap((part): Check[] => {
+		const pins = definitionFor(part).pins.map((pin) => `${part.name}.${pin.name}`);
+		const net = pins.length === 2 && nets.find((n) => pins.every((pin) => n.pins.includes(pin)));
+		return net ? [{ level: 'warning', message: `${part.name} is shorted: both of its pins are on ${net.named ? net.name : 'one net'}.` }] : [];
+	});
 }
 
 /** The nets by the names a description gives them. */
@@ -157,8 +172,9 @@ export function describe(circuit: Circuit): Description {
 	for (const part of parts) {
 		const params = describeParams(part);
 		const pins: Record<string, string> = {};
-		for (const [pin, net] of on) {
-			if (pin.startsWith(`${part.name}.`)) pins[pin.slice(part.name.length + 1)] = net;
+		for (const { name } of definitionFor(part).pins) {
+			const net = on.get(`${part.name}.${name}`);
+			if (net !== undefined) pins[name] = net;
 		}
 		described[part.name] = {
 			type: part.kind,
