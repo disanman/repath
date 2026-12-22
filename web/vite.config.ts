@@ -3,7 +3,12 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
+/** Served to this machine only. A dev server that others can reach has run their code before. */
+const host = '127.0.0.1';
+
 export default defineConfig({
+	server: { host },
+	preview: { host },
 	plugins: [
 		tailwindcss(),
 		sveltekit({

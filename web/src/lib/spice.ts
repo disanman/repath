@@ -705,6 +705,9 @@ export interface Expansion {
 	skipped: string[];
 }
 
+/** The global ground, which no port can stand for, whatever it is called. */
+const isGround = (node: string) => node === '0' || node.toLowerCase() === 'gnd';
+
 /**
  * Expand a subcircuit placed as `instanceName`, with its ports already bound to
  * the nets they touch in the parent drawing.
@@ -727,7 +730,7 @@ export function expandSubcircuit(
 	const spelling = new Map<string, string>();
 
 	const node = (name: string) => {
-		if (name === '0' || name.toLowerCase() === 'gnd') return 'gnd';
+		if (isGround(name)) return 'gnd';
 		const key = name.toUpperCase();
 		const port = bound.get(key);
 		if (port !== undefined) return port;
@@ -988,7 +991,7 @@ export function portInjections(sub: Subcircuit, instanceName: string): PortInjec
 		element.nodes.forEach((node, index) => {
 			const terminal = flow[index];
 			const port = ports.get(node.toUpperCase());
-			if (!terminal || port === undefined) return;
+			if (!terminal || port === undefined || isGround(node)) return;
 			out.push({
 				port,
 				element: `${instanceName}.${element.name}${terminal.series ?? ''}`,
