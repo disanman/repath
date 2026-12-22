@@ -25,6 +25,7 @@ import { sampleIndexAt } from './schematic/flow';
 import { contactControlFrom, isHighAt, keptOperations } from './schematic/contacts';
 import { Acquisition } from './acquire';
 import { liveChanges, type RetuneAt } from './retune';
+import { valueAt } from './measure';
 import { nameRefusal } from './entry';
 import type { Capture } from './capture';
 import { Trace, endName, readEndName, wireRef, type EndToken, type JumperRef, type Step } from './trace';
@@ -52,6 +53,7 @@ import {
 	type EditorState,
 	type RepathDocument
 } from './format';
+import { DEFAULT_AC_START, DEFAULT_AC_STOP, DEFAULT_TEMPERATURE, openCircuit, readSettings, settleBlocks } from './open';
 import { parseSubcircuits } from './spice';
 import { findBurnouts, type Burnout } from './schematic/led';
 import { LCD_HISTORY, sameGlass, type LcdFrame } from './schematic/lcd';
@@ -79,7 +81,6 @@ import {
 	landedPins,
 	type LandedPin,
 	splitByBoxing,
-	outgrownPins,
 	planBlock,
 	reattachCopies,
 	registerBlocks,
@@ -106,20 +107,18 @@ import {
 	DIODE_PRESETS,
 	REGULATOR_PRESETS,
 	followRenames,
-	migrateInstance,
 	nextName,
 	OPERABLE,
-	normaliseWire,
 	flipPlacement,
 	pinPosition,
 	pointKey,
 	portFlow,
 	READS_ITS_FACE,
-	rotatePoint,
 	registerKind,
 	registerSubcircuits,
 	simplifyPath,
 	snap,
+	transformPoint,
 	SUBCIRCUIT_PREFIX,
 	validateParam,
 	wireSegments,
@@ -137,7 +136,7 @@ import {
 	type Wire
 } from './schematic/model';
 import { elbow, rerouteMoved, routeWire, type RouteBetween } from './schematic/route';
-import { compileSchematic, railWarningsBeyond, type CompileResult } from './schematic/netlist';
+import { compileSchematic, railWarningsBeyond, withoutInitialConditions, type CompileResult } from './schematic/netlist';
 import {
 	compileBreadboard,
 	holeKey,
@@ -150,10 +149,10 @@ import {
 	type Placement
 } from './breadboard/lower';
 import { footprintOf, type Footprint } from './breadboard/footprints';
-import { JUMPER_COLOURS, breadboardRefusal, keptBreadboard, rekeyBreadboard } from './breadboard/stored';
+import { JUMPER_COLOURS, breadboardRefusal, keptBreadboard } from './breadboard/stored';
 import { onBoard, sameEnd, turnedPlacement } from './breadboard/edit';
 import { layTable } from './breadboard/table';
-import { findMistakes, reversedLeds, type BoardMistake } from './breadboard/mistakes';
+import { findMistakes, reversedLeds, unreplaced, type BoardMistake } from './breadboard/mistakes';
 import { drawBoard, type BoardDrawing } from './breadboard/schematic';
 import { serialBytes, usbSerialName, type LineEnding } from './schematic/serial';
 import { bridgedByPaste, joinedByPaste, mergeSubcircuits, reachedDefinitions, renameSubcircuitKinds } from './schematic/paste';
@@ -163,8 +162,7 @@ import {
 	openForPins,
 	pinPartition,
 	probePin,
-	remapProbes,
-	SWAPPABLE,
+	swappable,
 	tidiedWires,
 	unexpectedJoin,
 	liesWithin,
@@ -243,29 +241,7 @@ export interface Envelope {
 	high: Map<string, Float64Array>;
 }
 
-/**
- * A signal read at an arbitrary time, interpolated between its samples.
- *
- * Exported for its own test rather than only through a run: this is what makes
- * two samples comparable at all. The adaptive timestep gives every run a grid of
- * its own, so lining two of them up index by index would be comparing different
- * instants and calling the difference a tolerance.
- */
-export function valueAt(time: Float64Array, samples: Float64Array, t: number): number {
-	if (time.length === 0) return 0;
-	let lo = 0;
-	let hi = time.length - 1;
-	if (t <= time[lo]) return samples[lo];
-	if (t >= time[hi]) return samples[hi];
-	while (hi - lo > 1) {
-		const mid = (lo + hi) >> 1;
-		if (time[mid] <= t) lo = mid;
-		else hi = mid;
-	}
-	const span = time[hi] - time[lo];
-	const alpha = span > 0 ? (t - time[lo]) / span : 0;
-	return samples[lo] + (samples[hi] - samples[lo]) * alpha;
-}
+export { valueAt } from './measure';
 
 /** Everything a drag needs to recompute itself from scratch on each frame. */
 interface MoveOrigin {
@@ -406,12 +382,6 @@ const DEFAULT_STOP_TIME = 5e-3;
  * question, so what is worked out from it can be kept against it.
  */
 const NO_OPERATIONS: readonly number[] = Object.freeze([]);
-
-/** Degrees Celsius: the temperature every datasheet quotes at. */
-const DEFAULT_TEMPERATURE = 27;
-/** The frequency sweep a circuit gets until somebody chooses one: 1 Hz to 1 MHz. */
-const DEFAULT_AC_START = 1;
-const DEFAULT_AC_STOP = 1e6;
 
 const STANDARD_KEY = 'repath.symbols';
 /** Why a port name that would not fit inside the box's edge is refused. */
@@ -1318,10 +1288,9 @@ class AppState {
 	 * voltages on one net, which the inside alone cannot see.
 	 */
 	warnings = $derived.by((): string[] => {
-		const replaced = new Set(this.boardMistakes.flatMap((m) => (m.replaces ? [m.replaces] : [])));
 		const own = this.compiled.warnings;
 		const all = this.depth > 0 ? [...own, ...railWarningsBeyond(own, this.circuit.warnings)] : own;
-		return replaced.size === 0 ? all : all.filter((warning) => !replaced.has(warning));
+		return unreplaced(all, this.boardMistakes);
 	});
 
 	/** The board mistake whose entry is under the pointer, by its id: lit on the board. */
@@ -1861,7 +1830,6 @@ class AppState {
 	}
 
 	/**
-<<<<<<< HEAD
 	 * Turn the parts selected on the board: a rigid one a quarter turn about
 	 * its first leg, a flexible one with its legs swapped. All of them or none,
 	 * and the board says why when it is none.
@@ -2058,7 +2026,7 @@ class AppState {
 			const part = this.schematic.instances.find((i) => i.id === id);
 			// A resistor's two ends, a capacitor's two plates: the same metal, so a
 			// flip that swaps them has changed nothing anyone can measure.
-			return part && SWAPPABLE.has(part.kind) ? id : `${id}:${name}`;
+			return part && swappable(part) ? id : `${id}:${name}`;
 		};
 		if (pinPartition(wasJoined, ends) !== pinPartition(nowJoined, ends)) {
 			this.schematic = adopt(JSON.parse(was.document) as Schematic);
@@ -2633,7 +2601,7 @@ class AppState {
 			const from = origin.instances.get(instance.id);
 			if (!from) continue;
 			for (const pin of definitionFor(instance).pins) {
-				const at = rotatePoint(pin.x, pin.y, instance.rotation);
+				const at = transformPoint(pin.x, pin.y, instance.rotation, instance.mirrored);
 				out.push({ x: from.x + dx + at.x, y: from.y + dy + at.y });
 			}
 		}
@@ -3632,8 +3600,18 @@ class AppState {
 		wasCalled: Map<string, string>
 	): string[] {
 		const turn = (p: Point): Point => {
-			const r = rotatePoint(p.x, p.y, placed.rotation);
+			const r = transformPoint(p.x, p.y, placed.rotation, placed.mirrored);
 			return { x: placed.x + r.x, y: placed.y + r.y };
+		};
+		// A part inside is placed the box's way and then its own: the box's flip
+		// turns the part's own turn the other way round (`R(r)·F = F·R(-r)`), and
+		// the two flips cancel when there are two.
+		const alongWith = (inner: Instance): { rotation: Rotation; mirrored: boolean } => {
+			const turned = placed.mirrored ? placed.rotation - inner.rotation : placed.rotation + inner.rotation;
+			return {
+				rotation: (((turned % 360) + 360) % 360) as Rotation,
+				mirrored: (placed.mirrored === true) !== (inner.mirrored === true)
+			};
 		};
 		const fresh = new Map<string, Instance>();
 		const existing = this.schematic.instances.filter((i) => i.id !== placed.id);
@@ -3651,9 +3629,11 @@ class AppState {
 					: inner.name,
 				x: at.x,
 				y: at.y,
-				rotation: ((inner.rotation + placed.rotation) % 360) as Rotation,
+				rotation: alongWith(inner).rotation,
 				params: { ...inner.params }
 			};
+			if (alongWith(inner).mirrored) copy.mirrored = true;
+			else delete copy.mirrored;
 			existing.push(copy);
 			fresh.set(inner.id, copy);
 			wasCalled.set(copy.id, `${placed.id}/${inner.id}`);
@@ -3712,25 +3692,6 @@ class AppState {
 			{ id: freshId(), name: block.name, members }
 		];
 		return members;
-	}
-
-	/**
-	 * Bring the wires on a drawing's blocks to where the pins are now.
-	 *
-	 * The box of a block was sized for its port names alone until it learned
-	 * to fit its own name, and a drawing saved before that has its wires
-	 * ending at the narrower box's pins: inside the box, with the pin sitting
-	 * on the wire further out. Every whole drawing that arrives goes through
-	 * this, so it is drawn to the box it has; a drawing saved since has nothing
-	 * to move.
-	 */
-	private settleBlocks(): void {
-		// The inside of a block can hold a block too, wired to its pins.
-		const blocks = this.schematic.blocks ?? [];
-		for (const drawing of [this.schematic, ...blocks.map((b) => interior(b, this.schematic))]) {
-			const moved = outgrownPins(drawing);
-			if (moved.size > 0) this.rewire(moved, this.router(drawing), drawing);
-		}
 	}
 
 	/**
@@ -4756,7 +4717,7 @@ class AppState {
 			this.historyBytes = 0;
 			this.schematic = adopt(circuit.schematic);
 			this.breadboard = circuit.breadboard ?? null;
-			this.settleBlocks();
+			settleBlocks(this.schematic);
 			this.tidyWires();
 			// Asked once here, so a part the catalog does not know throws now,
 			// with the editor put back, rather than on every read from then on.
@@ -4862,31 +4823,7 @@ class AppState {
 	 * it and nothing on screen said so.
 	 */
 	private applySettings(settings: CircuitSettings = {}): void {
-		const finite = (value: unknown, fallback: number) =>
-			typeof value === 'number' && Number.isFinite(value) ? value : fallback;
-		const positive = (value: unknown, fallback: number) =>
-			finite(value, fallback) > 0 ? finite(value, fallback) : fallback;
-		this.temperature = Math.min(Math.max(finite(settings.temperature, DEFAULT_TEMPERATURE), -273), 1000);
-		this.logicFamily =
-			typeof settings.logicFamily === 'string' && isLogicFamily(settings.logicFamily)
-				? settings.logicFamily
-				: DEFAULT_FAMILY;
-		this.sample = Math.max(0, Math.round(finite(settings.sample, 0)));
-		this.sweepCount = Math.min(Math.max(0, Math.round(finite(settings.sweepCount, 0))), 200);
-		this.analysis = isAnalysis(settings.analysis) ? settings.analysis : 'transient';
-		this.acStart = positive(settings.acStart, DEFAULT_AC_START);
-		this.acStop = positive(settings.acStop, DEFAULT_AC_STOP);
-		// Kept as they came, even a combination that cannot be swept: Run says
-		// what is wrong with it, which is more use than quietly changing it.
-		this.dcSource = typeof settings.dcSource === 'string' ? settings.dcSource : '';
-		this.dcStart = finite(settings.dcStart, DEFAULT_DC_START);
-		this.dcStop = finite(settings.dcStop, DEFAULT_DC_STOP);
-		this.dcStep = finite(settings.dcStep, DEFAULT_DC_STEP);
-		this.dcCurrents = Array.isArray(settings.dcCurrents)
-			? settings.dcCurrents.filter((name): name is string => typeof name === 'string')
-			: [];
-		this.trigger = readTrigger(settings.trigger);
-		this.spectrum = readSpectrum(settings.spectrum);
+		Object.assign(this, readSettings(settings));
 		this.envelope = null;
 	}
 
@@ -4980,75 +4917,19 @@ class AppState {
 		schematic: Schematic,
 		parsed: { stopTime?: number; probes?: string[]; settings?: CircuitSettings; breadboard?: Breadboard }
 	): void {
-		// Asked of the board as the file has it, before anything is re-keyed.
-		const refused = parsed.breadboard && breadboardRefusal(schematic, parsed.breadboard);
-		if (refused) throw new Error(`Cannot open the file: ${refused}`);
-		// Definitions before instances, because the loop below asks the catalog what
-		// every part is and an imported one would not be there yet.
-		const subcircuits = schematic.subcircuits ?? [];
-		registerSubcircuits({ instances: [], wires: [], subcircuits });
-		// A block's insides keep their own ids: they name nothing outside the
-		// definition, and the ports inside it refer to them.
-		const blocks: BlockDef[] = (schematic.blocks ?? []).map((block) => ({
-			id: String(block.id),
-			name: String(block.name ?? ''),
-			instances: (block.instances ?? []).map((i) => migrateInstance(i)),
-			wires: (block.wires ?? [])
-				.map((wire, index) => normaliseWire(wire, `w${index}`))
-				.filter((wire): wire is Wire => wire !== null),
-			groups: block.groups
-		}));
-		const looped = selfContained({ instances: [], wires: [], blocks });
-		if (looped) throw new Error(`Cannot open the file: ${looped} is placed inside itself.`);
-		registerBlocks({ instances: [], wires: [], blocks });
-		// The parts inside a block are asked of the catalog as well as the drawing's:
-		// one it does not know would otherwise surface later, on every compile.
-		for (const block of blocks) for (const inner of block.instances) definitionOf(inner.kind);
-		// Re-key everything so a pasted circuit cannot collide with what is open.
-		const remap = new Map<string, string>();
-		const instances = schematic.instances.map((instance) => {
-			const id = freshId();
-			remap.set(instance.id, id);
-			const migrated = migrateInstance({ ...instance, id });
-			definitionOf(migrated.kind); // throws early on an unknown component
-			return migrated;
-		});
-		// Files written before wires became polylines still load: the two-point
-		// form is upgraded rather than rejected.
-		const wires = (schematic.wires ?? [])
-			.map((wire) => normaliseWire(wire, freshId()))
-			.filter((wire): wire is Wire => wire !== null);
-
-		// Groups follow their parts to the new ids; one whose parts are all gone
-		// from the file is nothing and is not kept.
-		const groups: PartGroup[] = (schematic.groups ?? [])
-			.map((group) => ({
-				id: freshId(),
-				name: String(group.name ?? ''),
-				members: (group.members ?? []).map((m) => remap.get(m)).filter((m) => m !== undefined)
-			}))
-			.filter((group) => group.members.length > 0);
-
+		const opened = openCircuit({ ...parsed, schematic }, freshId);
 		this.leaveEverything();
 		this.past = [];
 		this.future = [];
 		this.historyBytes = 0;
-		this.schematic = { instances, wires, subcircuits, blocks, groups };
-		this.breadboard = parsed.breadboard ? rekeyBreadboard(parsed.breadboard, remap, freshId) : null;
-		this.settleBlocks();
-		this.tidyWires();
-		const stopTime = parsed.stopTime;
-		this.stopTime = typeof stopTime === 'number' && stopTime > 0 && Number.isFinite(stopTime) ? stopTime : 1e-3;
+		this.schematic = opened.schematic;
+		this.breadboard = opened.breadboard;
+		this.stopTime = opened.stopTime;
 		this.exampleId = '';
 		this.applySettings(parsed.settings);
 		this.acResult = null;
 		this.dcResult = null;
-		// Pointed at the ids this load minted, not the ones the file was written
-		// with. The map was being built here and never used, so every probe on a
-		// saved circuit resolved to nothing and vanished on opening it — the
-		// signals somebody had chosen to watch were the one part of their work that
-		// did not survive being saved.
-		this.probes = remapProbes(parsed.probes ?? [], remap);
+		this.probes = opened.probes;
 		this.selection = [];
 		this.discardRun();
 		this.error = null;
@@ -5682,7 +5563,15 @@ class AppState {
 						'No source drives the sweep. Set the AC drive of a voltage source to 1.'
 					);
 				}
-				this.acResult = await runFrequencySweep(compiled.netlist, this.acStart, this.acStop);
+				// A sweep and an AC bias point are not the start of a transient: `.ic` does
+				// not touch `.dc` or `.ac` in SPICE, and a capacitor pinned at its seeded
+				// voltage would be held there at every point of the sweep instead of
+				// being an open circuit.
+				this.acResult = await runFrequencySweep(
+					withoutInitialConditions(compiled.netlist),
+					this.acStart,
+					this.acStop
+				);
 				if (this.probes.length === 0) this.autoProbe();
 			} else if (this.analysis === 'dc') {
 				this.discardRun();
@@ -5694,7 +5583,11 @@ class AppState {
 				}
 				const plan = this.dcPlan;
 				if ('error' in plan) throw new Error(plan.error);
-				this.dcResult = await runDcSweep(compiled.netlist, source.name, plan.values);
+				this.dcResult = await runDcSweep(
+					withoutInitialConditions(compiled.netlist),
+					source.name,
+					plan.values
+				);
 				if (this.probes.length === 0 && this.dcCurrents.length === 0) this.autoProbe();
 			} else {
 				this.discardRun();

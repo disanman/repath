@@ -219,6 +219,19 @@ export function brightness(current: number, full: number = TEST_CURRENT): number
 	return Math.min((current / full) ** 0.45, 1.6);
 }
 
+/** Below this an LED's brightness is a leakage current, not a light. */
+export const LIGHT_FLOOR = 0.05;
+
+/**
+ * How lit an LED is shown for a current: its brightness, or 0 below the
+ * floor. Drawing less would put a permanent smudge on every LED in the
+ * circuit, lit or not. Every view of a light asks this.
+ */
+export function lightLevel(current: number): number {
+	const lit = brightness(current);
+	return lit < LIGHT_FLOOR ? 0 : lit;
+}
+
 /**
  * Ink for an LED symbol that is not lit.
  *

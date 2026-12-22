@@ -313,7 +313,7 @@ because each step is what makes the next one worth having:
       chips straddling the channel (each footprint from the chip's pin
       layout), the Nano, a scope probe clipped onto a hole, current dots
       along strips and jumpers, and the Uno and battery moved by hand.
-- [ ] **The breadboard in 3D** — real 3D parts under a free camera, built in that view; designed in [docs/design/breadboard-3d.md](docs/design/breadboard-3d.md). Steps 1 and 2 of 10 are done (#134, #135): a 3D preview of a board with the real parts' shapes, looked at and not built in, behind the 3D preview / Flat switch. Flat is the default.
+- [ ] **The breadboard in 3D** — real 3D parts under a free camera, built in that view; designed in [docs/design/breadboard-3d.md](docs/design/breadboard-3d.md). Steps 1 to 3 of 10 are done (#134, #135, #136): a 3D preview of a board with the real parts' shapes, behind the 3D preview / Flat switch. A hovered hole lights its net and a click selects a part or a jumper; the board is not built in 3D yet. Flat is the default. Open edge: a part's selection frame is the flat body's box, so it is a little wide of the 3D resistor.
 - [x] **Net names that join** — a net label joins every label of its name on
       its sheet (the drawing, or the inside of one placed block), and supplies
       of one name are one rail on every sheet, named after their voltage when
@@ -411,7 +411,9 @@ because each step is what makes the next one worth having:
 - [ ] **Dark-mode-aware PNG export** — light background for printing.
 - [ ] **Engine as a published crate** on crates.io, and as an npm package, for
       people who want the solver without the editor.
-- [ ] **Headless CLI** — `repath run circuit.json` for scripting and CI.
+- [ ] **Circuits by AI agents** — a local MCP server to describe a circuit by
+      names, check it, run it, look at it and hand it over. Designed in
+      [docs/design/agents.md](docs/design/agents.md).
 
 ---
 

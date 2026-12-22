@@ -25,8 +25,9 @@ export interface Transform {
  * - `lens`: an LED's body, which can glow.
  * - `print`: a flat face with a painted texture.
  * - `shadow`: a soft dark patch on the table under a thing that sits on it.
+ * - `mark`: what the editor marks a thing with, in its own colour whatever the light.
  */
-export type PieceMaterial = 'plastic' | 'metal' | 'lens' | 'print' | 'shadow';
+export type PieceMaterial = 'plastic' | 'metal' | 'lens' | 'print' | 'shadow' | 'mark';
 
 /** A painted texture by name, and the part of it a face shows: left, top, right, bottom, each 0 to 1. */
 export interface PieceTexture {
@@ -38,12 +39,14 @@ interface PieceBase {
 	at: Transform;
 	material: PieceMaterial;
 	colour: string;
-	/** Set by the run: how much it glows, 0 to 1. */
-	emissive?: number;
+	/** Set by the run: the light it gives off, as red, green and blue from 0. */
+	emissive?: Vec3;
 	/** A piece that moves or changes during a run: a button's cap, a pot's shaft, an LED's lens. */
 	role?: 'cap' | 'shaft' | 'lens';
 	/** For a lens that is one of a board's own lights: its name, `L` or `ON`. */
 	light?: string;
+	/** Set where a thing is marked: the colour its painted face is tinted towards, which its own colour cannot say. */
+	tint?: string;
 }
 
 export type Piece = PieceBase &

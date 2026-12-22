@@ -1,6 +1,6 @@
 # The breadboard in 3D
 
-**Status: steps 1 and 2 of the ten under "PR by PR" are done** (#134, #135). The questions
+**Status: steps 1 to 6 of the ten under "PR by PR" are done** (#134, #135, #136, the run, the previews, and the pointers). The questions
 under "Risks, and questions for the owner" are settled with the answers
 proposed there. Written for review before the first line of it, as
 [breadboard.md](breadboard.md) was.
@@ -890,21 +890,77 @@ it shows cannot be edited yet.
    jumper for the inspector; strip and part frames for the selection.
    *Checked by:* the picking round trip in Node; a browser check that a
    hover at a hole's projected point shows that hole's name.
+   *Done in #136.* `three/pick.ts`, `three/look.ts` for the tool and
+   `three/marks.ts` for the frames. Ends come before bodies with no test of
+   what hides them, as in `pickAt`. A hole is hovered where it is seen: a
+   body or a wire in front of it names none. The frames are thin bars
+   0.4 mm high, instanced, and a marked net's holes change colour in place:
+   the board is not made again for a hover. A selection makes it again, to
+   tint the part or thicken the jumper. The canvas gives its camera's pose
+   in `data-pose`, so a browser check finds a hole on the screen with a
+   projection of its own.
 4. **The run.** Hole tints, LED emissive and glow, the burnt LED, the Uno's
    lights, the pressed cap, the pot's shaft; pressing a button and turning a
    pot during a run. Per-frame updates without a rebuild.
    *Checked by:* the piece tests for a given `LiveBoard`; the browser check
    that runs each board example in 3D and finds its LED lit, by value and by
    the relative pixel check.
+   *Done in the run's pull request.* `three/live.ts` turns a `LiveBoard` into
+   what changes: tinted holes, lenses with an emissive colour, glows, a crack,
+   a lowered cap. `liveboard.svelte.ts` reads that run once a frame for both
+   views, and `lightLevel` (`schematic/led.ts`) is the one floor under which a
+   light is not shown. The stage applies the look to what it has drawn, with
+   no board made again; a frame is drawn only for a new instant. During a run
+   `three/look.ts` operates: a press holds a push button, a drag or the wheel
+   turns a pot, and the camera leaves those presses alone. Undo is refused
+   during a run, as on the flat board. The canvas says which lights are lit in
+   `data-lit`, and a check reads a pixel through `data-probe`.
 5. **Previews as data, and the pick through the source.** `BoardPreview`
    out of the two tools; the flat view draws it. `BoardSource.pick`, which
    the flat view leaves to `pickAt`. No visible change, nothing 3D.
    *Checked by:* the existing tool and drawing tests, unchanged in what they
    assert.
+   *Done in the previews' pull request.* `breadboard/preview.ts` has
+   `BoardPreview` and `drawPreview`, the flat painter's way of showing one
+   (the ghost part, the strips lit with the ends a hole would refuse, the
+   jumper, the inset). `createBoardTool` and `createBoardPlaceTool` return a
+   `BoardTool`: a `Tool` with `preview()`, and their `drawOverlay` is
+   `drawPreview` of it. `BoardSource.pick(at)` takes the table point and the
+   screen point, not a pointer, because a wheel turn over a pot has no pointer;
+   an `EditorPointer` and an `EditorWheel` both fit. A source that picks is
+   believed in everything the tools ask of the table during a press: the part,
+   leg, jumper, bend or hole pressed, the part a right click turns, and, during
+   a run, the push button held and the pot turned, by drag and by wheel. The
+   jumper tool still starts from `holeAt(pointer.world)`, since a 3D press
+   always has a table point. What a drag moves by is still the difference of
+   `pointer.world`: the plane that makes it right is step 7's. Before the
+   change, the tools' overlay, previews, hover and refusals were pinned by
+   tests that pass on the old code and on the new.
 6. **The pointer bookkeeping out of `CanvasEditor`.** `canvas/pointers.ts`
    with a navigator; `CanvasEditor` uses it. No visible change, nothing 3D.
    *Checked by:* the schematic's and the board's tool tests and browser
    gesture checks, unchanged.
+   *Done in the pointers' pull request.* `Pointers` in `canvas/pointers.ts`
+   takes a `PointerOwner`: the element, a `Navigator` (`panBy`, `zoomAt`,
+   `pinch`, which a `Viewport` already is), the tool and its context, the
+   screen-to-world map, `viewChanged`, `setCursor`, and `nothingUnder`. It
+   owns the listeners, the drag threshold, the click count, the fingers and
+   the pinch, and what a press belongs to (`claim`: the `tool`, a `pan`, or a
+   finger on nothing to `hold` back). `CanvasEditor` keeps the layers, the
+   fit, the resize, the keys and the pick radius, and is the first owner. The
+   flat editor's rule for a press (middle button or Alt pans; a finger on
+   nothing is held; the rest is the tool's) is the one place `claim` is
+   decided, so step 7 adds a case there for the camera (a right press or
+   Ctrl turns it, a mouse on bare plastic pans) rather than a second copy of
+   the bookkeeping, and gives the navigator an orbit. What the editor does
+   with a pointer was written down first, as tests that pass on both: they
+   say, and the move keeps, that a drag is counted from the last move and not
+   from the press (the board's tool measures from the press itself), that a
+   finger is captured twice, that a lost capture is not heard, that a pan
+   reports the world under the pointer before its own move, and that the
+   finger left over from a pinch is hovering, not pressing. There is no Space
+   drag and no long press in the editor: Space is a key, and a held finger is
+   a tap whenever it lifts.
 7. **Editing in 3D, mouse and trackpad.** The stage as a second owner of
    `pointers.ts` and of the board tools. Place, move, bend, turn, jumper,
    delete, with the lifted part and the lit strips; camera against edit as
