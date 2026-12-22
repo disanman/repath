@@ -194,6 +194,8 @@ output {
 	pointer-events: none;
 }
 .band {
+	top: 0;
+	left: 0;
 	position: absolute;
 }
 .band canvas {
@@ -769,7 +771,7 @@ section,
 	}
 	.hero .note {
 		max-width: none;
-		margin: 0 0 20px;
+		margin: 0 0 52px;
 		font-size: 15px;
 		text-align: left;
 	}

@@ -103,7 +103,7 @@ export class Sheet {
 		for (let i = first; i <= last; i++) wanted.add(i);
 		const free = this.bands.filter((band) => !wanted.delete(band.index));
 		for (const index of wanted) {
-			const band = free.pop() ?? this.make();
+			const band = free.shift() ?? this.make();
 			this.move(band, index);
 		}
 		for (const band of free) {
@@ -145,7 +145,8 @@ export class Sheet {
 		const left = Math.max(Math.floor(band.covers.x * this.scale + this.origin.x), 0);
 		const right = Math.min(Math.ceil((band.covers.x + band.covers.w) * this.scale + this.origin.x), this.size.width);
 		const width = Math.max(right - left, 1);
-		band.element.style.cssText = `left:${left}px;top:${top}px;width:${width}px;height:${this.height}px`;
+		// By transform: bands are reused as the page scrolls, and a new left or top is a layout each time.
+		band.element.style.cssText = `transform:translate(${left}px,${top}px);width:${width}px;height:${this.height}px`;
 		const dpr = this.ratio;
 		for (const painter of [band.still, band.live]) {
 			const { canvas } = painter.ctx;

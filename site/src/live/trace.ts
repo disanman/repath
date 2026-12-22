@@ -72,7 +72,12 @@ export class Trace {
 		ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
 		ctx.clearRect(0, 0, this.width, this.height);
 		this.rules();
-		if (!ring || !press) return;
+		if (ring && press) this.sweeps(ring, press);
+		// Last, and with an edge of the ground's colour: on a narrow page the trace falls across them.
+		this.names();
+	}
+
+	private sweeps(ring: NonNullable<PageRun['ring']>, press: PageRun['presses'][number]): void {
 		if (this.current?.at !== press.down) {
 			this.before = this.current;
 			this.current = { at: press.down, points: [], marks: [] };
@@ -140,13 +145,10 @@ export class Trace {
 	private rules(): void {
 		const { ctx } = this;
 		ctx.lineWidth = 1;
-		ctx.font = '12px "Geist Mono Variable", ui-monospace, monospace';
-		ctx.textAlign = 'right';
-		ctx.textBaseline = 'bottom';
-		for (const [volts, text, dash] of [
-			[5, '5 V', []],
-			[0, '0 V', []],
-			[THRESHOLD, `U1 switches at ${THRESHOLD} V`, [2, 6]]
+		for (const [volts, dash] of [
+			[5, []],
+			[0, []],
+			[THRESHOLD, [2, 6]]
 		] as const) {
 			const y = Math.round(this.level(volts)) + 0.5;
 			ctx.strokeStyle = dash.length ? '#6d7a8f' : '#2a3140';
@@ -156,8 +158,26 @@ export class Trace {
 			ctx.lineTo(this.width, y);
 			ctx.stroke();
 			ctx.setLineDash([]);
-			ctx.fillStyle = '#8a93a6';
-			ctx.fillText(text, this.width - 16, y - 5);
+		}
+	}
+
+	private names(): void {
+		const { ctx } = this;
+		ctx.font = '12px "Geist Mono Variable", ui-monospace, monospace';
+		ctx.textAlign = 'right';
+		ctx.textBaseline = 'bottom';
+		ctx.lineJoin = 'round';
+		ctx.lineWidth = 6;
+		ctx.strokeStyle = '#0e1116';
+		ctx.fillStyle = '#8a93a6';
+		for (const [volts, text] of [
+			[5, '5 V'],
+			[0, '0 V'],
+			[THRESHOLD, `U1 switches at ${THRESHOLD} V`]
+		] as const) {
+			const y = Math.round(this.level(volts)) - 4.5;
+			ctx.strokeText(text, this.width - 16, y);
+			ctx.fillText(text, this.width - 16, y);
 		}
 	}
 
