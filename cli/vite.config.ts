@@ -6,6 +6,8 @@ const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.u
 
 /** Where wasm-pack leaves the engine: built once, for the app and for this. */
 const ENGINE = path('../web/src/lib/wasm/repath_bg.wasm');
+/** What the app writes on a circuit with. */
+const FONT = path('../web/node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2');
 
 export default defineConfig({
 	publicDir: false,
@@ -20,8 +22,9 @@ export default defineConfig({
 			}))
 		]
 	},
-	// One file with everything in it, so that running it needs no install.
-	ssr: { noExternal: true },
+	// One file with everything in it, so that running it needs no install. The canvas cannot be: it is a native
+	// program. Without it there are no pictures, and the rest works.
+	ssr: { noExternal: true, external: ['@napi-rs/canvas'] },
 	build: {
 		ssr: path('./src/repath.ts'),
 		target: 'node22',
@@ -30,8 +33,11 @@ export default defineConfig({
 	},
 	plugins: [
 		{
-			name: 'copy-engine',
-			closeBundle: () => copyFileSync(ENGINE, path('./dist/repath_bg.wasm'))
+			name: 'copy-what-is-loaded',
+			closeBundle: () => {
+				copyFileSync(ENGINE, path('./dist/repath_bg.wasm'));
+				copyFileSync(FONT, path('./dist/geist-mono.woff2'));
+			}
 		}
 	],
 	test: {
