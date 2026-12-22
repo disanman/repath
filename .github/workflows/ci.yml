@@ -106,6 +106,12 @@ jobs:
             web/package-lock.json
             cli/package-lock.json
 
+      # One version for the whole project: a release that bumped some of the
+      # files and not the rest is caught here, before anybody tags it.
+      # Ahead of the engine's build, which would rewrite a stale Cargo.lock.
+      - run: npm run check:version
+        working-directory: web
+
       # The released binary rather than a third-party action: the maintained
       # ones are still on a runtime GitHub has deprecated, and a pinned tarball
       # is faster than building from source and one fewer thing to trust.
@@ -145,10 +151,6 @@ jobs:
       # build and fails if a first visit would fetch any of it, or if it has
       # grown past its budget.
       - run: npm run check:bundle
-        working-directory: web
-      # One version for the whole project: a release that bumped some of the
-      # files and not the rest is caught here, before anybody tags it.
-      - run: npm run check:version
         working-directory: web
 
       # The command line is the app's own modules without the browser, so a

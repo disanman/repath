@@ -33,10 +33,10 @@ for (const folder of ['web', 'cli']) {
 note('CHANGELOG.md (newest heading)', /^## (\d+\.\d+\.\d+) — /m.exec(read('CHANGELOG.md'))?.[1]);
 
 const versions = new Set(found.values());
-if (versions.size === 1) {
+if (versions.size === 1 && !versions.has('(not found)')) {
 	console.log(`one version, ${[...versions][0]}, in ${found.size} places`);
 } else {
 	for (const [where, version] of found) console.error(`${where}: ${version}`);
-	console.error('the project has one version, and these do not agree');
+	console.error('the project has one version, and these do not agree or were not found');
 	process.exit(1);
 }
