@@ -11,6 +11,35 @@ early entries point at those instead.
 
 ---
 
+## 22 December 2026 — Symbols you can tell apart
+
+**Every chip in the palette shows what it does.** Eighty of the eighty-one were
+the same empty box. Each now carries its gate, or a word such as CTR, MUX or
+RAM, or a shape such as an op-amp or a switch. The gates follow the ANSI, IEC and
+GOST selector.
+
+**Palette icons are larger, centred and never cut off.** The seven-segment had
+lost two edges and a lead. The LCD, the LED matrix and the bar graph were grey
+patches, and the IEC gates were boxes with a mark too small to read.
+
+**Some symbols were wrong, and are right now:**
+
+- The body of an NMOS or a PMOS is tied to its source. It ended in the air. The
+  channel is visibly broken, which is what marks an enhancement device.
+- The inputs of an XOR or an XNOR stop at the gate instead of running through its
+  second curve. The middle input of a three-input OR reaches the gate.
+- An IEC three-state buffer has the ▽ that says so, and its EN is clear of the edge.
+- A supply is one arrow, not a rail with an arrowhead loose above it.
+- A zener's bar is bent at a slant, so it is not taken for a Schottky's.
+- The + of a battery is clear of the battery's name, and the text inside boxes is
+  centred.
+
+No pin moved: every saved drawing connects as it did.
+
+[#149](https://github.com/repath-sim/repath/pull/149)
+
+---
+
 ## 22 December 2026 — An AI agent can build a breadboard, and look at it
 
 **Ask an AI agent for a circuit on a breadboard.** It says what is joined, and
