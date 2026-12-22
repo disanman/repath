@@ -27,6 +27,9 @@ const EXAMPLE = 'breadboard-uno-button';
 /** Radians of orbit for a pixel of drag, as in the app. */
 const ORBIT_RATE = 0.008;
 const EASE_TIME = 400;
+/** How far the scroll turns the board, in radians, and how much nearer it brings it. */
+const LEAN = 0.62;
+const CLOSER = 0.16;
 
 export interface BoardView {
 	press(): void;
@@ -34,6 +37,8 @@ export interface BoardView {
 	look(preset: Preset): void;
 	turn(by: number, tilt: number): void;
 	nearer(factor: number): void;
+	/** Where the page is scrolled to, 0 to 1 as the board goes by: the camera leans with it until a hand takes it. */
+	pass(share: number): void;
 	wake(on: boolean): void;
 }
 
@@ -116,15 +121,15 @@ export async function openBoard(
 	}
 
 	/** Nearer than a preset, and from the side: the button, the LED and the Uno, with the empty end out of sight. */
-	const opening = (): Pose => {
+	const opening = (share = 0.5): Pose => {
 		const whole = rig.presetPose('angle');
 		const { x, y, w, h } = rig.bounds;
 		const narrow = rig.size.width < rig.size.height * 1.2;
 		return {
 			target: { x: x + w * (narrow ? 0.44 : 0.4), y: y + h * 0.52 },
-			turn: -0.42,
-			tilt: 0.86,
-			distance: whole.distance * (narrow ? 0.62 : 0.66)
+			turn: -0.42 + (share - 0.5) * LEAN,
+			tilt: 0.86 + (0.5 - share) * 0.24,
+			distance: whole.distance * (narrow ? 0.62 : 0.66) * (1 + (0.5 - share) * CLOSER)
 		};
 	};
 
@@ -163,6 +168,7 @@ export async function openBoard(
 	};
 	canvas.addEventListener('pointerdown', (event) => {
 		if (event.button !== 0 || drag) return;
+		held = true;
 		cancelAnimationFrame(easing);
 		canvas.setPointerCapture(event.pointerId);
 		if (!tool.down(at(event))) drag = { x: event.clientX, y: event.clientY, id: event.pointerId };
@@ -181,12 +187,14 @@ export async function openBoard(
 	canvas.addEventListener('pointercancel', letGo);
 
 	let posed = false;
+	let held = false;
+	let passed = 0.5;
 	const observer = new ResizeObserver(([entry]) => {
 		const { width, height } = entry.contentRect;
 		if (width <= 0 || height <= 0) return;
 		rig.size = { width, height };
 		stage.resize(width, height, Math.min(window.devicePixelRatio || 1, 2));
-		if (!posed) rig.pose = opening();
+		if (!held) rig.pose = opening(passed);
 		posed = true;
 		show();
 	});
@@ -196,12 +204,23 @@ export async function openBoard(
 	return {
 		press: () => flip(true),
 		release: () => flip(false),
-		look: (preset) => moveTo(rig.presetPose(preset)),
+		look(preset) {
+			held = true;
+			moveTo(rig.presetPose(preset));
+		},
 		turn(by, tilt) {
+			held = true;
 			rig.orbit(by, tilt);
 			show();
 		},
+		pass(share) {
+			passed = share;
+			if (held || !posed) return;
+			rig.pose = opening(share);
+			show();
+		},
 		nearer(factor) {
+			held = true;
 			const from = rig.pose;
 			rig.dolly(factor);
 			const to = rig.pose;

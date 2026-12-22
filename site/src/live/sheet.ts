@@ -13,17 +13,15 @@
 import { Painter } from '$lib/canvas/painter';
 import { Viewport } from '$lib/canvas/viewport';
 import type { Rect } from '$lib/canvas/geometry';
-import { createAnimationState, forget } from '$lib/schematic/animate';
 import { isActuatedAt } from '$lib/schematic/contacts';
 import { drawSchematic, instanceVisible, readTheme, setCurrentTheme, wireVisible, type Theme } from '$lib/schematic/draw';
-import { drawDynamic, tick, type DynamicView } from '$lib/schematic/dynamic';
-import { prepareFlow, rescale, sampleFlow, sampleIndexAt, type FlowContext } from '$lib/schematic/flow';
+import { drawDynamic } from '$lib/schematic/dynamic';
 import { junctionDots } from '$lib/schematic/nets';
 import { instanceBounds } from '$lib/schematic/scene';
 import type { Schematic } from '$lib/schematic/model';
+import { Moving, NO_COLOURS, NOTHING } from './moving';
 import { SLOWED, type PageRun } from './run';
 
-/** How much of the run the dots' speed and the wires' colours are measured against. */
 const WINDOW = 6e-3;
 /** Room round a part for its name, its value and its glow, in drawing units. */
 const REACH = 70;
@@ -49,20 +47,18 @@ export class Sheet {
 	private origin = { x: 0, y: 0 };
 	private seen = { top: 0, bottom: 0 };
 	private junctions: ReturnType<typeof junctionDots> = [];
-	private flow: FlowContext | null = null;
-	private planned: unknown = null;
-	private last: number | null = null;
-	private readonly animation = createAnimationState();
+	private readonly moving: Moving;
 	private thrown = new Map<string, boolean>();
-	/** Whether the current is drawn moving. */
-	moving = true;
 
 	constructor(
 		private readonly host: HTMLElement,
-		private readonly run: PageRun
+		private readonly run: PageRun,
+		dots: boolean
 	) {
 		this.theme = readTheme(host);
 		setCurrentTheme(this.theme);
+		this.moving = new Moving(this.theme, WINDOW, SLOWED);
+		this.moving.dots = dots;
 	}
 
 	/** The drawing was laid out again: at another scale, in another place. */
@@ -72,7 +68,7 @@ export class Sheet {
 		this.origin = origin;
 		this.height = Math.max(Math.round(windowHeight * 0.6), 360);
 		this.junctions = junctionDots(this.run.schematic);
-		this.planned = null;
+		this.moving.replan();
 		for (const band of this.bands) band.index = -1;
 		this.place();
 	}
@@ -214,56 +210,16 @@ export class Sheet {
 		const result = run.result;
 		const { compiled, schematic } = run;
 		if (!result) return;
-		if (this.planned !== compiled.connectivity || !this.flow) {
-			this.planned = compiled.connectivity;
-			this.flow = prepareFlow(schematic, compiled.connectivity, compiled.names, result, undefined, compiled.portFlow);
-			forget(this.animation);
-			this.last = null;
-		}
-		const { flow } = this;
 		const now = run.time;
-		if (this.last !== null && now < this.last) {
-			this.last = null;
-			forget(this.animation);
-		}
-		const index = sampleIndexAt(result.time, now);
-		const since = this.last === null ? index : sampleIndexAt(result.time, this.last);
-		rescale(flow, result, sampleIndexAt(result.time, now - WINDOW), index);
-
 		const s1 = run.part('S1');
 		const closed = isActuatedAt(s1, now, run.operations);
 		if (this.thrown.get(s1.id) !== closed) {
 			this.thrown = new Map([[s1.id, closed]]);
-			forget(this.animation);
+			this.moving.forget();
 			this.repaint();
 		}
 
-		const view: DynamicView = {
-			schematic,
-			frame: sampleFlow(flow, result, index, since),
-			context: flow,
-			animation: this.animation,
-			netOfPoint: compiled.connectivity.netOfPoint,
-			junctions: this.junctions,
-			showVoltage: true,
-			showCurrent: this.moving,
-			showLight: true,
-			showValues: false,
-			running: run.running,
-			time: now,
-			stopTime: WINDOW,
-			burnouts: NONE,
-			displays: NONE,
-			buzzers: NONE,
-			servos: NONE,
-			ink: this.theme.symbol,
-			floating: NO_NETS,
-			selection: NOTHING,
-			selectionColour: this.theme.selection
-		};
-		// The dots go by the reader's clock, as in the app.
-		tick(view, (now - (this.last ?? now)) * SLOWED);
-		this.last = now;
+		const view = this.moving.at({ schematic, compiled, junctions: this.junctions, running: run.running }, result, now);
 		for (const band of this.bands) {
 			band.behind = !this.inWindow(band);
 			if (band.behind) continue;
@@ -272,8 +228,3 @@ export class Sheet {
 		}
 	}
 }
-
-const NOTHING: ReadonlySet<string> = new Set();
-const NO_NETS: ReadonlySet<number> = new Set();
-const NO_COLOURS: ReadonlyMap<number, string> = new Map();
-const NONE: ReadonlyMap<string, never> = new Map<string, never>();

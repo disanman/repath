@@ -131,6 +131,10 @@ the app's engine and drawing code and holds no copy of either, and nothing in
 `web/src` imports from it. A number or a claim on it has to be one a reader can
 check: solved while they watch, or written in this repository.
 
+The agent's session on it is a recording, in `site/session`. Its text on the page
+comes out of the recording. A change to what the MCP server answers makes a test
+fail; build `cli`, then `node site/session/record.mjs` records it again.
+
 ## Text on the screen
 
 Every text a person reads goes through `$lib/i18n`, in English:

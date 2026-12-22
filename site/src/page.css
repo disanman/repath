@@ -531,8 +531,21 @@ section,
 	color: var(--ground);
 }
 
+/* From here on S1 has no part in it, so the sections stand closer and each has something of its own that moves. */
+.cost,
+.link,
+.agents,
+.open {
+	padding-top: clamp(96px, 9.5vw, 160px);
+}
+.cost {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+	gap: 5vw;
+	align-items: end;
+}
 .cost dl {
-	margin-top: 48px;
+	margin-top: 36px;
 	border-top: 1px solid var(--line);
 }
 .cost dl div {
@@ -540,67 +553,179 @@ section,
 	justify-content: space-between;
 	align-items: baseline;
 	gap: 24px;
-	padding: 0.7em 0;
+	padding: 0.6em 0;
 	border-bottom: 1px solid var(--rule);
 }
 .cost dd {
 	flex: none;
 	color: var(--ink);
-	font-size: clamp(1.5rem, 2.8vw, 2.8rem);
+	font-size: clamp(1.3rem, 1.9vw, 2rem);
 	font-weight: 500;
-	letter-spacing: -0.035em;
+	letter-spacing: -0.03em;
 	line-height: 1.1;
 	font-variant-numeric: tabular-nums;
 }
-.after {
-	margin-top: 1.2em;
-	color: var(--ink);
+#fan {
+	display: block;
+	width: calc(100% + var(--edge));
+	height: clamp(280px, 33vw, 560px);
+}
+figcaption {
+	display: flex;
+	gap: 24px;
+	align-items: start;
+	justify-content: space-between;
+	min-height: 6em;
+	margin-top: 20px;
+	font-size: 16px;
+}
+figcaption .button {
+	flex: none;
 }
 
-.link .words {
-	display: flex;
-	flex-wrap: wrap;
-	justify-content: space-between;
-	align-items: end;
-	gap: 0 40px;
-	margin-top: 12px;
+.link {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+	gap: 5vw;
 }
-.address {
-	height: 17.4em;
-	margin-top: 44px;
+.link .actions {
+	margin-top: 1.5em;
+}
+.words .address {
+	max-width: none;
+	height: 8.7em;
+	margin-top: 32px;
 	overflow: hidden;
 	color: #6d86ab;
-	font: 400 clamp(13px, 1.1vw, 18px) / 1.45 var(--mono);
+	font: 400 14px/1.45 var(--mono);
 	word-break: break-all;
+	mask-image: linear-gradient(#000 40%, transparent);
+}
+.embed {
+	position: relative;
+	height: clamp(460px, 48vw, 780px);
+	margin-right: calc(var(--edge) * -0.5);
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	overflow: hidden;
+}
+.embed iframe,
+.embed .still {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	border: 0;
+}
+.embed iframe {
+	opacity: 0;
+}
+.embed.up iframe {
+	opacity: 1;
+}
+.embed.up .still {
+	visibility: hidden;
+}
+.embed .button {
+	position: absolute;
+	left: 20px;
+	bottom: 20px;
+}
+.still canvas,
+.wired canvas {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
 }
 
-.agents {
+.agents .words {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+	grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
 	gap: 5vw;
 	align-items: end;
 }
-.agents pre {
-	padding: 24px 0;
+.replay {
+	display: grid;
+	grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+	gap: 5vw;
+	margin-top: 48px;
+}
+.wired {
+	position: relative;
+	height: clamp(420px, 46vw, 720px);
+	margin-left: calc(var(--edge) * -0.5);
+	border: 1px solid var(--rule);
+	border-radius: 8px;
+}
+.screen .note {
+	margin-top: 12px;
+}
+.calls {
+	margin: 20px 0 24px;
+	padding: 0;
 	border-top: 1px solid var(--line);
-	border-bottom: 1px solid var(--line);
-	color: var(--soft);
-	font: 400 14px/1.7 var(--mono);
-	overflow-x: auto;
+	list-style: none;
 }
-.agents pre b {
-	color: var(--ink);
-	font-weight: 600;
+.calls li {
+	padding: 6px 0 12px;
+	border-bottom: 1px solid var(--rule);
+	transition: opacity 260ms var(--out);
 }
-.agents pre i {
+.calls .later {
+	opacity: 0.32;
+}
+.calls button {
+	width: 100%;
+	min-height: 40px;
+	padding: 6px 0;
+	border: 0;
+	background: none;
 	color: var(--dim);
-	font-style: normal;
+	font: 400 14px/1.45 var(--mono);
+	text-align: left;
+	overflow-wrap: anywhere;
+}
+.calls b {
+	color: var(--soft);
+	font-weight: 500;
+}
+.calls button[aria-pressed='true'] b {
+	color: var(--signal);
+}
+.calls p {
+	font-size: 16px;
+	line-height: 1.4;
+}
+.calls .bad {
+	color: #ff9d8c;
 }
 
 .open {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-	gap: 5vw;
+	gap: 56px 5vw;
+}
+.parts {
+	grid-column: 1 / -1;
+	height: clamp(260px, 25vw, 400px);
+	margin: 0 calc(var(--edge) * -1);
+	overflow: hidden;
+}
+.parts canvas {
+	display: block;
+	animation: by 150s linear infinite alternate paused;
+}
+.parts canvas:nth-child(even) {
+	animation-direction: alternate-reverse;
+}
+.parts.goes canvas {
+	animation-play-state: running;
+}
+@keyframes by {
+	to {
+		transform: translateX(calc(100vw - 100%));
+	}
 }
 .open .words > :first-child {
 	margin-top: 0.3em;
@@ -614,7 +739,7 @@ section,
 	flex-wrap: wrap;
 	gap: 0 5vw;
 	align-items: end;
-	padding-bottom: 130px;
+	padding-bottom: 150px;
 }
 .end .rig {
 	margin-left: calc(var(--edge) * -0.5);
@@ -635,18 +760,24 @@ section,
 .bench {
 	position: fixed;
 	z-index: 6;
-	left: 50%;
-	bottom: 18px;
-	translate: -50% 0;
+	inset: auto 0 0;
 	display: flex;
 	align-items: center;
-	gap: 26px;
-	padding: 8px 22px 8px 8px;
-	border: 1px solid var(--line);
-	border-radius: 10px;
-	background: var(--raised);
+	gap: 32px;
+	padding: 9px var(--edge) calc(9px + env(safe-area-inset-bottom));
+	border-top: 1px solid var(--line);
+	background: var(--ground);
 	font: 500 14px/1 var(--mono);
 	white-space: nowrap;
+	transition: transform 280ms var(--out);
+}
+/* The sections it has nothing to do with get the whole window. */
+.bench.aside {
+	transform: translateY(100%);
+}
+.bench .button {
+	margin-left: auto;
+	font-family: var(--sans);
 }
 .bench .press {
 	min-width: 116px;
@@ -721,8 +852,14 @@ section,
 
 @media (max-width: 1199px) {
 	.uno,
-	.agents {
+	.cost,
+	.link,
+	.replay {
 		grid-template-columns: minmax(0, 1fr);
+	}
+	.embed,
+	.wired {
+		margin: 0;
 	}
 	/* The editor is over the board here, so the wire goes round both by the gutter. */
 	.lane.round {
@@ -748,7 +885,7 @@ section,
 	.uno,
 	.check,
 	.verdict,
-	.agents,
+	.agents .words,
 	.open {
 		display: block;
 	}
@@ -815,19 +952,34 @@ section,
 	.verdict > div {
 		margin-top: 28px;
 	}
-	.agents pre,
 	.open .words {
 		margin-top: 36px;
 	}
+	.open h2 {
+		margin-top: 48px;
+	}
+	figcaption {
+		display: block;
+		min-height: 11em;
+	}
+	figcaption .button {
+		margin-top: 14px;
+	}
+	.embed {
+		height: 128vw;
+	}
+	.wired {
+		height: 96vw;
+		margin: 0 calc(var(--edge) * -1);
+		border-width: 1px 0;
+		border-radius: 0;
+	}
 	.bench {
-		left: 0;
-		right: 0;
-		bottom: 0;
-		translate: none;
 		gap: 14px;
 		padding: 8px 14px calc(8px + env(safe-area-inset-bottom)) 8px;
-		border-width: 1px 0 0;
-		border-radius: 0;
+	}
+	.bench .button {
+		display: none;
 	}
 	.turn {
 		flex: 1;
@@ -857,5 +1009,6 @@ section,
 @media (prefers-reduced-motion: reduce) {
 	* {
 		transition: none !important;
+		animation: none !important;
 	}
 }

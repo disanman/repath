@@ -1,6 +1,7 @@
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
+import { listed } from '../site/session/tell.ts';
 
 /**
  * The project's page, in `site/`, built into the app's own output as `/about/`.
@@ -28,8 +29,14 @@ const appStatic: Plugin = {
 	}
 };
 
+/** The recorded session, written into the page from the recording. */
+const session: Plugin = {
+	name: 'repath-session',
+	transformIndexHtml: (html) => html.replace('<!-- session -->', () => listed)
+};
+
 export default defineConfig({
-	plugins: [appStatic],
+	plugins: [appStatic, session],
 	root: path('../site'),
 	base: '/about/',
 	// The favicon, the compiler and the rest of `static/` are the app's, already served at the root.

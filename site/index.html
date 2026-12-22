@@ -179,8 +179,9 @@
 							<button type="button" data-step="0.3e-6" aria-pressed="true">0.3&nbsp;µs</button>
 						</div>
 						<p>
-							Halve the time step and the gap falls to about a quarter. <span id="solved"></span>
+							Halve the time step and the gap falls to about a quarter.
 						</p>
+						<p id="solved">Being solved on this device.</p>
 						<p>
 							In the app the longest step is 1/200 of the window you look at. This check opens at 3&nbsp;µs.
 							<a href="/" data-open="check">Open it</a>
@@ -190,30 +191,46 @@
 			</section>
 
 			<section class="cost" aria-labelledby="cost-title">
-				<h2 id="cost-title">Nothing to install.</h2>
-				<dl>
-					<div><dt>The engine, compressed</dt><dd id="engine-size">309 kB</dd></div>
-					<div><dt>Points in time solved since you arrived</dt><dd id="solved-total">0</dd></div>
-					<div><dt>The Arduino compiler, only if you compile</dt><dd>14 MB</dd></div>
-					<div><dt>Account</dt><dd>None</dd></div>
-					<div><dt>Server that gets your circuit</dt><dd>None</dd></div>
-				</dl>
-				<p class="after">Turn off your network. The circuit still runs.</p>
+				<div class="words">
+					<h2 id="cost-title">Nothing to install.</h2>
+					<dl>
+						<div><dt>The engine, compressed</dt><dd id="engine-size">313 kB</dd></div>
+						<div><dt>The Arduino compiler, only if you compile</dt><dd>14 MB</dd></div>
+						<div><dt>Account</dt><dd>None</dd></div>
+						<div><dt>Server that gets your circuit</dt><dd>None</dd></div>
+						<div><dt>Points in time solved since you arrived</dt><dd id="solved-total">0</dd></div>
+					</dl>
+				</div>
+				<figure>
+					<canvas id="fan" aria-hidden="true"></canvas>
+					<figcaption>
+						<p id="fanned" role="status">The ring at 48 values of R1, from 1 Ω to 47 Ω. Each line is a circuit, solved in this tab.</p>
+						<button class="button" id="again" type="button" hidden>Solve them again</button>
+					</figcaption>
+				</figure>
 			</section>
 
 			<section class="link" aria-labelledby="link-title">
-				<h2 id="link-title">The link is the circuit.</h2>
 				<div class="words">
+					<h2 id="link-title">The link is the circuit.</h2>
 					<p>
 						This is the circuit on this page: every part, wire and value, and the program in the Uno, in one
 						address<span id="link-size"></span>. No file, no account.
+					</p>
+					<p>
+						The same address puts it in your own page, live. Here it is, in this one. Start it and press S1.
+						<a href="https://github.com/repath-sim/repath/blob/main/docs/embed.md">How to embed</a>
 					</p>
 					<p class="actions">
 						<button class="button solid" id="copy" type="button">Copy the link</button>
 						<a class="button" href="/" data-open="page">Open it</a>
 					</p>
+					<p class="address" id="address" aria-hidden="true"></p>
 				</div>
-				<p class="address" id="address" aria-hidden="true"></p>
+				<div class="embed" id="embed">
+					<div class="still" id="embed-still" aria-hidden="true"></div>
+					<button class="button solid" id="load-embed" type="button">Load the live circuit</button>
+				</div>
 			</section>
 
 			<section class="agents" aria-labelledby="agents-title">
@@ -221,29 +238,36 @@
 					<h2 id="agents-title">An agent can wire it too.</h2>
 					<p>
 						repath is also a command line and an MCP server, for Claude, Cursor and others. The agent says
-						what each pin is on. repath draws the circuit, says what is wrong, and measures the run.
-					</p>
-					<p>
-						For now it runs from a checkout.
-						<a href="https://github.com/repath-sim/repath#with-an-ai-agent">Set it up</a>
+						what each pin is on. repath draws the circuit, says what is wrong, and measures the run. For now it runs from a checkout.
 					</p>
 				</div>
-				<pre tabindex="0" role="region" aria-label="Terminal session"><b>$ repath build led.json led.repath</b>
-error: parts.D1.pins.a: D1 (led) has no pin “a”. Did you mean anode?
-
-<i># the pin is corrected in led.json</i>
-<b>$ repath build led.json led.repath</b>
-<b>$ repath run led.repath --signal "V(led)" --signal "I(D1)"</b>
-V(led)  unit=V  min=1.8557  max=1.8557  average=1.8557  …
-I(D1)  unit=A  min=0.0095282  max=0.00953065  …</pre>
+				<div class="replay">
+					<div class="screen">
+						<div class="wired" id="wired" role="img" aria-label="The circuit the agent made: two LEDs that flash in turn"></div>
+						<p class="note">The circuit runs here, in real time.</p>
+					</div>
+					<div>
+						<p class="note">Recorded. An agent made these calls to the MCP server, and these are the answers.</p>
+						<ol class="calls" id="calls">
+							<!-- session -->
+						</ol>
+						<p class="actions">
+							<button class="button" id="replay" type="button">Play it again</button>
+							<a class="button" href="/" data-open="flasher">Open its circuit</a>
+							<a class="button" href="https://github.com/repath-sim/repath#with-an-ai-agent">Set it up</a>
+						</p>
+					</div>
+				</div>
 			</section>
 
 			<section class="open" aria-labelledby="open-title">
+				<div class="parts" id="parts" aria-hidden="true"></div>
 				<h2 id="open-title">Open source, and open about its limits.</h2>
 				<div class="words">
 					<p>
-						MIT licence. A change to what the engine computes needs a test against something independent of
-						the code: a formula, a conservation law, a datasheet equation.
+						<b id="parts-count">151</b> parts to place, and an MIT licence. A change to what the engine
+						computes needs a test against something independent of the code: a formula, a conservation law, a
+						datasheet equation.
 					</p>
 					<p>What it does not do yet is written down. Some of it:</p>
 					<ul>
@@ -284,6 +308,7 @@ I(D1)  unit=A  min=0.0095282  max=0.00953065  …</pre>
 				<span>pressed <b data-say="pressed">0</b></span>
 				<span>counted <b data-say="counted">0</b></span>
 			</p>
+			<a class="button" href="/">Open the app</a>
 		</div>
 		<noscript><p class="nojs">The circuit needs JavaScript. The text does not.</p></noscript>
 		<script type="module" src="/src/main.ts"></script>

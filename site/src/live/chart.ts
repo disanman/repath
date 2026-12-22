@@ -1,6 +1,6 @@
 /** The formula as a line, the engine as points on it, and the gap between them below, on its own scale. */
 
-import { SPAN, type Comparison } from './check';
+import { SPAN, type Comparison } from './solve';
 
 const TOP = 10;
 /** The share of the height the two answers get; the rest is the gap. */

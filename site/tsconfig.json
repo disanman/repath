@@ -18,5 +18,5 @@
 			"three": ["../web/node_modules/@types/three"]
 		}
 	},
-	"include": ["src", "../web/site.vite.config.ts"]
+	"include": ["src", "session", "../web/site.vite.config.ts"]
 }

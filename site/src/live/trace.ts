@@ -7,7 +7,7 @@
  * circuit really comes to rest, and turning R1 up makes it green sooner.
  */
 
-import { C1, L1, SUPPLY } from './circuit';
+import { C1, L1, SUPPLY } from './values';
 import { DEFAULT_FAMILY, logicFamily } from '$lib/schematic/logic';
 import type { PageRun } from './run';
 

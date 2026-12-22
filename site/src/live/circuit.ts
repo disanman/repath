@@ -24,6 +24,7 @@ import {
 	type Schematic,
 	type Wire
 } from '$lib/schematic/model';
+import { C1, L1, SUPPLY } from './values';
 
 /** The clusters, in the order the signal goes through them, with the room each takes in drawing units. */
 export const RIGS = {
@@ -51,10 +52,6 @@ export const EXITS = {
 	lampIn: { x: 30, y: 10 }
 } as const;
 
-export const R1 = { least: 1, most: 47, start: 1.5 } as const;
-export const L1 = 1e-3;
-export const C1 = 2.2e-6;
-export const SUPPLY = 5;
 /** What the changeover contact adds in series: its closed resistance, as the app's switch has it. */
 export const CONTACT_OHMS = 0.1;
 

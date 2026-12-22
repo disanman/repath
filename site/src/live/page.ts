@@ -1,15 +1,21 @@
 /** The page at work: the drawing in its places, the hand on it, and what the text says of it. */
 
 import type { SharedCircuit } from '$lib/format';
+import { webglProbe } from '$lib/breadboard/probe';
+import { embedUrl } from '$lib/embed';
 import { shareUrl } from '$lib/share';
 import type { BoardView } from './board3d';
-import { compare, checkCircuit, type Comparison } from './check';
+import { checkCircuit } from './check';
 import { drawChart, volts } from './chart';
-import { COMPACT, drawPage, EXITS, R1 } from './circuit';
+import { COMPACT, drawPage, EXITS } from './circuit';
+import { idle, whenNear } from './near';
 import { readLayout } from './layout';
 import { PageRun } from './run';
 import { Sheet } from './sheet';
+import type { Comparison } from './solve';
+import { solve } from './solver';
 import { FOOT, TOP, Trace } from './trace';
+import { R1 } from './values';
 import edgesHex from '../firmware/counts-every-edge.hex?raw';
 import edgesSketch from '../firmware/counts-every-edge.ino?raw';
 import quietHex from '../firmware/waits-for-quiet.hex?raw';
@@ -35,6 +41,12 @@ const all = <T extends Element = HTMLElement>(query: string) => [...document.que
 const quietly = window.matchMedia('(prefers-reduced-motion: reduce)');
 const wide = window.matchMedia('(min-width: 800px)');
 
+/** Whether what is only for show may be fetched without being asked for. */
+const generous = () => {
+	const link = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+	return !quietly.matches && !link?.saveData && !/2g|3g/.test(link?.effectiveType ?? '');
+};
+
 const ohmsAt = (place: number) => Number((R1.least * (R1.most / R1.least) ** (place / 100)).toPrecision(2));
 const placeOf = (ohms: number) => Math.round((100 * Math.log(ohms / R1.least)) / Math.log(R1.most / R1.least));
 
@@ -53,9 +65,8 @@ export async function runPage(say: (message: string) => void): Promise<void> {
 	let layout = readLayout(sheetElement);
 	const draw = () => drawPage(layout.place, ohms, program.hex, program.sketch);
 	const run = new PageRun(draw(), () => (quietly.matches ? 8 : 1));
-	const sheet = new Sheet($('#drawing'), run);
+	const sheet = new Sheet($('#drawing'), run, !quietly.matches);
 	const trace = new Trace(traceElement, run);
-	sheet.moving = !quietly.matches;
 
 	// Layout ---------------------------------------------------------------
 
@@ -124,7 +135,10 @@ export async function runPage(say: (message: string) => void): Promise<void> {
 		put(serial, run.fault ?? lines.slice(-12).join(' '));
 		put(total, figures.format(run.steps + compared));
 	};
+	/** What else S1 works. */
+	let follow = () => {};
 	run.onChange = () => {
+		follow();
 		if (stale) return;
 		stale = true;
 		requestAnimationFrame(show);
@@ -266,13 +280,15 @@ export async function runPage(say: (message: string) => void): Promise<void> {
 			busy = true;
 			owed = false;
 			try {
-				shown = await compare(ohms, maxStep);
+				shown = await solve(ohms, maxStep);
 				compared += shown.steps;
 				drawChart(chart, shown);
 				put($('#gap'), volts(shown.worst));
 				put($('#peak'), volts(shown.peak.formula));
-				put($('#solved'), `This device solved ${figures.format(shown.steps)} points in ${Math.max(shown.ms, 1).toFixed(0)} ms.`);
+				put($('#solved'), `Solved here: ${figures.format(shown.steps)} points in ${Math.max(shown.ms, 1).toFixed(0)} ms.`);
 				tell();
+			} catch (cause) {
+				put($('#solved'), cause instanceof Error ? cause.message : String(cause));
 			} finally {
 				busy = false;
 			}
@@ -294,7 +310,8 @@ export async function runPage(say: (message: string) => void): Promise<void> {
 				near = entry.isIntersecting;
 				void work();
 			},
-			{ rootMargin: '300px' }
+			// Far enough ahead for the worker to start and answer.
+			{ rootMargin: '1200px' }
 		).observe(chart);
 		new ResizeObserver(() => shown && drawChart(chart, shown)).observe(chart);
 		return { want };
@@ -306,8 +323,16 @@ export async function runPage(say: (message: string) => void): Promise<void> {
 	const loader = $<HTMLButtonElement>('#load-board');
 	let board: BoardView | null = null;
 	let boardSeen = true;
+	let boardAsked = false;
 	const boardAwake = () => board?.wake(boardSeen && !document.hidden);
-	loader.addEventListener('click', async () => {
+	const passing = () => {
+		if (!board || !boardSeen || quietly.matches) return;
+		const { top, height } = stage.getBoundingClientRect();
+		board.pass(Math.min(Math.max((window.innerHeight - top) / (window.innerHeight + height), 0), 1));
+	};
+	const loadBoard = async () => {
+		if (boardAsked) return false;
+		boardAsked = true;
 		const canvas = $<HTMLCanvasElement>('#board');
 		loader.disabled = true;
 		loader.textContent = 'Loading.';
@@ -319,15 +344,22 @@ export async function runPage(say: (message: string) => void): Promise<void> {
 				loader.textContent = message;
 			};
 			board = await openBoard(canvas, getComputedStyle(stage).backgroundColor, fail);
-			$('#poster').hidden = true;
+			passing();
+			$('#poster').classList.add('gone');
 			$('#camera').hidden = false;
-			$('#board-press').focus({ preventScroll: true });
 			boardAwake();
+			return true;
 		} catch {
 			canvas.hidden = true;
 			loader.textContent = 'This browser has no WebGL for the 3D view.';
+			return false;
 		}
+	};
+	loader.addEventListener('click', async () => {
+		if (await loadBoard()) $('#board-press').focus({ preventScroll: true });
 	});
+	// It comes by itself where it costs nobody anything: a real GPU, and a reader who asked for no less.
+	if (generous() && webglProbe() === 'hardware') whenNear(stage, '900px', () => idle(() => void loadBoard()));
 	holds($('#board-press'), () => board?.press(), () => board?.release());
 	const camera: Record<string, () => void> = {
 		left: () => board?.turn(-0.35, 0),
@@ -342,6 +374,64 @@ export async function runPage(say: (message: string) => void): Promise<void> {
 		boardSeen = entry.isIntersecting;
 		boardAwake();
 	}).observe(stage);
+	window.addEventListener('scroll', passing, { passive: true });
+	/** S1 is on the bar and the board has a button: one hand works both. */
+	let down = false;
+	follow = () => {
+		if (run.pressed === down) return;
+		down = run.pressed;
+		if (down) board?.press();
+		else board?.release();
+	};
+
+	// What is solved while the reader looks --------------------------------
+
+	const again = $<HTMLButtonElement>('#again');
+	const fan = $<HTMLCanvasElement>('#fan');
+	whenNear(fan, '0px', async () => {
+		const { Fan } = await import('./fan');
+		const lines = new Fan(fan);
+		const go = async () => {
+			again.disabled = true;
+			let told = 0;
+			try {
+				await lines.run(({ points, ms, worst }, count) => {
+					compared += points - told;
+					told = points;
+					tell();
+					$('#fanned').textContent =
+						`${count} values of R1, from ${R1.least} Ω to ${R1.most} Ω. Each line is a circuit, solved in this tab: ` +
+						`${figures.format(points)} points in ${Math.max(ms, 1).toFixed(0)} ms, all within ${volts(worst)} of the formula.`;
+				});
+			} catch (cause) {
+				$('#fanned').textContent = cause instanceof Error ? cause.message : String(cause);
+			}
+			again.disabled = false;
+			again.hidden = false;
+		};
+		again.addEventListener('click', go);
+		await go();
+	});
+
+	// The agent's session --------------------------------------------------
+
+	const wired = $('#wired');
+	whenNear(wired, '0px', async () => {
+		const { openSession } = await import('./session');
+		const session = openSession(wired, all<HTMLButtonElement>('#calls button'), quietly.matches);
+		$('#replay').addEventListener('click', () => session.play());
+		new IntersectionObserver(([entry]) => session.wake(entry.isIntersecting)).observe(wired);
+		session.play();
+	});
+
+	const parts = $('#parts');
+	whenNear(parts, '400px', async () => {
+		const { drawParts, PARTS } = await import('./parts');
+		await document.fonts.load('12px "Geist Mono Variable"');
+		drawParts(parts, 2);
+		put($('#parts-count'), String(PARTS));
+		new IntersectionObserver(([entry]) => parts.classList.toggle('goes', entry.isIntersecting)).observe(parts);
+	});
 
 	// The links ------------------------------------------------------------
 
@@ -358,7 +448,8 @@ export async function runPage(say: (message: string) => void): Promise<void> {
 			const example = exampleById('breadboard-uno-button');
 			const schematic = example.build();
 			return { schematic, stopTime: example.stopTime, breadboard: example.breadboard!(schematic) };
-		}
+		},
+		flasher: async () => (await import('./session')).circuitAfter(Infinity)!
 	};
 	let pageLink = '';
 	let linking = 0;
@@ -372,18 +463,46 @@ export async function runPage(say: (message: string) => void): Promise<void> {
 			put($('#link-size'), ` of ${figures.format(pageLink.length)} characters`);
 			const checkLink = await shareUrl(await circuits.check(), app);
 			for (const a of all<HTMLAnchorElement>('[data-open="check"]')) a.href = checkLink;
+			embedded();
 		}, 200);
 	};
-	linked();
-	new IntersectionObserver(
-		async ([entry], observer) => {
-			if (!entry.isIntersecting) return;
-			observer.disconnect();
-			const link = await shareUrl(await circuits.board(), app);
-			for (const a of all<HTMLAnchorElement>('[data-open="board"]')) a.href = link;
-		},
-		{ rootMargin: '600px' }
-	).observe(stage);
+	const linkNear = (name: 'board' | 'flasher', near: Element) =>
+		whenNear(near, '600px', async () => {
+			const link = await shareUrl(await circuits[name](), app);
+			for (const a of all<HTMLAnchorElement>(`[data-open="${name}"]`)) a.href = link;
+		});
+	linkNear('board', stage);
+	linkNear('flasher', wired);
+
+	// The same link in a frame: the page as somebody else's, with a live circuit in it.
+	const embed = $('#embed');
+	let frame: HTMLIFrameElement | null = null;
+	let embedWanted = false;
+	const embedded = () => {
+		if (embedWanted) loadEmbed();
+		// By `replace`, so that turning R1 leaves nothing to go back through.
+		if (frame?.dataset.up) frame.contentWindow!.location.replace(embedUrl(pageLink));
+	};
+	const loadEmbed = () => {
+		embedWanted = true;
+		if (frame || !pageLink) return;
+		frame = document.createElement('iframe');
+		frame.title = 'The circuit on this page, embedded';
+		frame.src = embedUrl(pageLink);
+		frame.addEventListener('load', () => {
+			frame!.dataset.up = 'yes';
+			embed.classList.add('up');
+			embedded();
+		});
+		embed.append(frame);
+		$('#load-embed').hidden = true;
+	};
+	$('#load-embed').addEventListener('click', loadEmbed);
+	whenNear(embed, '500px', async () => {
+		const { CircuitView } = await import('./view');
+		await new CircuitView($('#embed-still'), false).show((await circuits.page()).schematic);
+		if (generous() && wide.matches) idle(loadEmbed);
+	});
 	const copy = $('#copy');
 	copy.addEventListener('click', async () => {
 		try {
@@ -403,10 +522,27 @@ export async function runPage(say: (message: string) => void): Promise<void> {
 	});
 	await breathe();
 	await run.start();
+	idle(linked);
 	await breathe();
 	stale = false;
 	run.onChange();
-	$('#bench').hidden = false;
+	const bench = $('#bench');
+	bench.hidden = false;
+	// It steps aside for the sections S1 has nothing to do with.
+	const apart = new Set<Element>();
+	const aside = new IntersectionObserver(
+		(entries) => {
+			for (const { target, isIntersecting } of entries) {
+				if (isIntersecting) apart.add(target);
+				else apart.delete(target);
+			}
+			bench.classList.toggle('aside', apart.size > 0);
+			bench.inert = apart.size > 0;
+		},
+		// Judged by what is at the foot of the window, where the bar is.
+		{ rootMargin: '-88% 0px 0px 0px' }
+	);
+	for (const section of all('.cost, .link, .agents, .open')) aside.observe(section);
 	const engine = performance.getEntriesByType('resource').find((e) => e.name.includes('.wasm')) as
 		| PerformanceResourceTiming
 		| undefined;
@@ -431,7 +567,7 @@ export async function runPage(say: (message: string) => void): Promise<void> {
 	let made = 1;
 	const timer = setInterval(() => {
 		if (touched || made >= DEMO_PRESSES) clearInterval(timer);
-		else if (heroSeen && !document.hidden) {
+		else if ((heroSeen || (board && boardSeen)) && !document.hidden) {
 			made++;
 			demo();
 		}
