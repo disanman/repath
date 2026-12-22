@@ -11,6 +11,15 @@ early entries point at those instead.
 
 ---
 
+## 22 December 2026 — Currents at the pins of a pasted subcircuit
+
+**A `.subckt` whose elements write a port in other capitals shows its current.**
+SPICE reads `in` and `IN` as one node, and the simulation did too, but the
+drawing matched the letters: that pin was drawn as carrying nothing.
+([#158](https://github.com/repath-sim/repath/pull/158))
+
+---
+
 ## 22 December 2026 — A model card keeps its temperature parameters
 
 **`EG`, `XTB` and `TNOM` on a `.model` card are used.** They were dropped without
