@@ -259,6 +259,8 @@ export class Pointers {
 				if (other) {
 					this.owner.navigator.pinch([previous, other], [screen, other]);
 					this.owner.viewChanged();
+					// What is under the pointer now that the view has moved.
+					this.world = this.owner.toWorld(screen);
 				}
 			}
 			return;
@@ -277,6 +279,8 @@ export class Pointers {
 			this.owner.navigator.panBy(screen.x - gesture.lastScreen.x, screen.y - gesture.lastScreen.y);
 			gesture.lastScreen = screen;
 			gesture.last = this.owner.toWorld(screen);
+			// Read again: the pan has moved what is under the pointer.
+			this.world = gesture.last;
 			this.owner.viewChanged();
 			return;
 		}
