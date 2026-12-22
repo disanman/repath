@@ -28,11 +28,15 @@ export interface SearchFields {
 	description?: string;
 }
 
-/** Lower case, no accents: "Réglage" is found by "reglage". */
+/**
+ * Lower case, no accents: "Réglage" is found by "reglage". The points of Hebrew
+ * and Arabic go too, since nobody types them. The vowel signs of Hindi stay: they
+ * are letters.
+ */
 export function fold(text: string): string {
 	return text
 		.normalize('NFD')
-		.replace(/[̀-ͯ]/g, '')
+		.replace(/[\u0300-\u036f\u0591-\u05c7\u064b-\u065f\u0670]/g, '')
 		.toLowerCase();
 }
 

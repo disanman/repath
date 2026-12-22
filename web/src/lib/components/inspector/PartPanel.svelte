@@ -156,7 +156,7 @@
 				open={more}
 				onOpenChange={toggleMore}
 				class="flex flex-col gap-2.5"
-				triggerClass="flex w-full cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left text-2xs text-muted hover:text-fg"
+				triggerClass="flex w-full cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-start text-2xs text-muted hover:text-fg"
 				panelClass="flex flex-col gap-2.5"
 			>
 				{#snippet trigger()}
@@ -164,7 +164,7 @@
 					{t('More settings')}
 					<span class="font-mono opacity-70">({advanced.length})</span>
 					{#if changed > 0 && !more}
-						<span class="ml-auto rounded bg-accent/15 px-1.5 text-3xs text-accent">
+						<span class="ms-auto rounded bg-accent/15 px-1.5 text-3xs text-accent">
 							{tn(changed, '{count} changed', '{count} changed')}
 						</span>
 					{/if}

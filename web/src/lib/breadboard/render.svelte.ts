@@ -7,6 +7,7 @@
  * anything reachable from the entry without a dynamic import holds three.js.
  */
 
+import { later } from '../i18n';
 import type { Component } from 'svelte';
 import { app } from '../state.svelte';
 import { probeNote, webglProbe, type Probe } from './probe';
@@ -18,7 +19,7 @@ export type Board3DView = Component<
 >;
 
 /** What is said at the foot of the board when it goes back to flat. */
-export const FELL_BACK = '3D did not load. Showing the flat board.';
+export const FELL_BACK = later('3D did not load. Showing the flat board.');
 
 /**
  * Whether a board is to be shown in 3D now: there is one, it is the view

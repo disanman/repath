@@ -295,6 +295,8 @@ export function drawPart(painter: Painter, view: BreadboardView, placement: Plac
 			return drawButton(painter, instance, legs, fault);
 		case 'potentiometer':
 			return drawPot(painter, instance, legs, fault);
+		case 'temperature':
+			return drawTo92(painter, instance, legs, fault);
 	}
 }
 
@@ -461,6 +463,9 @@ function buttonCap(body: Rect): number {
 /** The radius of a trimmer's round body. */
 const POT_RADIUS = 1.3 * PITCH;
 
+/** A TO-92 case, 4.8 mm across: its radius, and how far its flat is from the middle. */
+const TO92 = { radius: 0.95 * PITCH, flat: 0.5 * PITCH };
+
 const boxBody = (bounds: Rect): Body => ({
 	bounds,
 	hit: (p, tolerance) =>
@@ -514,6 +519,8 @@ export function partBody(table: Table, placement: Placement | undefined, instanc
 			return boxBody(around(legs, BUTTON_PAD));
 		case 'potentiometer':
 			return roundBody(centre(around(legs, 0)), POT_RADIUS, []);
+		case 'temperature':
+			return roundBody(centre(around(legs, 0)), TO92.radius, legs);
 	}
 	return null;
 }
@@ -536,6 +543,28 @@ function drawPot(painter: Painter, instance: Instance, legs: readonly Point[], f
 		{ x: at.x + Math.cos(turn) * slot, y: at.y + Math.sin(turn) * slot },
 		{ color: '#1b1d21', width: px(painter, 2.5) }
 	);
+	drawName(painter, instance.name, { x: at.x, y: at.y + radius + 0.45 * PITCH });
+}
+
+/** A TO-92 case from above: round behind, cut flat in front, over three legs in a row. */
+function drawTo92(painter: Painter, instance: Instance, legs: readonly Point[], fault: string | null): void {
+	const [first, last] = [legs[0], legs[legs.length - 1]];
+	const at = middle(first, last);
+	const { radius, flat } = TO92;
+	for (const leg of legs) painter.circle(leg, 1.8, { color: BOARD_COLOURS.leg });
+	const angle = (Math.atan2(last.y - first.y, last.x - first.x) * 180) / Math.PI;
+	painter.transformed(at, angle, () => {
+		const half = Math.sqrt(radius * radius - flat * flat);
+		const body = new Path2D(`M${half} ${flat} A${radius} ${radius} 0 1 0 ${-half} ${flat} Z`);
+		painter.fillPath(body, { color: BOARD_COLOURS.chip });
+		painter.strokePath(body, { color: fault ?? '#0f1013', width: fault ? 1.5 : 1 });
+	});
+	painter.text(String(instance.params.part), at, {
+		size: Math.min(6 * painter.viewport.scale, 9),
+		color: BOARD_COLOURS.silk,
+		baseline: 'middle',
+		minSize: 5
+	});
 	drawName(painter, instance.name, { x: at.x, y: at.y + radius + 0.45 * PITCH });
 }
 

@@ -16,10 +16,16 @@ export interface KnobRange {
 /** A position knob: 0 to 1, a hundredth a key, a tenth a page. */
 export const UNIT_RANGE: KnobRange = { min: 0, max: 1, step: 0.01, largeStep: 0.1 };
 
-/** A knob over `min` to `max`, a hundredth of it a key and a tenth a page. */
+/**
+ * A knob over `min` to `max`, about a hundredth of it a key and a tenth a
+ * page: the round number at or below, so -40 to 125 goes by ones.
+ */
 export function rangeOf(min = 0, max = 1): KnobRange {
-	const span = max - min;
-	return { min, max, step: span / 100, largeStep: span / 10 };
+	const hundredth = (max - min) / 100;
+	// The nudge is for a hundredth that floats just under the decade it is.
+	const decade = 10 ** Math.floor(Math.log10(hundredth) + 1e-9);
+	const step = Number((decade * ([5, 2].find((n) => n * decade <= hundredth) ?? 1)).toPrecision(10));
+	return { min, max, step, largeStep: Number((step * 10).toPrecision(10)) };
 }
 
 /** The arc the pointer travels, in degrees, centred on straight up. */
@@ -102,6 +108,19 @@ export function readPercent(text: string, range: KnobRange): number | null {
 	const p = Number(match[1].replace(',', '.'));
 	if (!Number.isFinite(p)) return null;
 	return settle(range.min + (p / 100) * (range.max - range.min), range);
+}
+
+/** A value in its own unit, to a tenth where a tenth is there: 25 °C, 24.5 °C. */
+export function reading(value: number, unit: string): string {
+	return `${Math.round(value * 10) / 10} ${unit}`;
+}
+
+/** Read a typed value: `25`, `-3,5`, `25 °C`. Null for anything else. Clamped to the range. */
+export function readReading(text: string, unit: string, range: KnobRange): number | null {
+	const trimmed = text.trim();
+	const number = (trimmed.endsWith(unit) ? trimmed.slice(0, -unit.length) : trimmed).trim();
+	if (!/^-?\d+(?:[.,]\d+)?$/.test(number)) return null;
+	return settle(Number(number.replace(',', '.')), range);
 }
 
 /** An SVG arc around (`cx`, `cy`) from angle `from` to `to`, in the knob's degrees. */
