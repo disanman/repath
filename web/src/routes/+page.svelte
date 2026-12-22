@@ -541,8 +541,8 @@
 
 	<!--
 		What a phone has no room or keys for. The panels are one tap away instead
-		of always open; Rotate, Delete and Fit stand in for R, Del and F; and the
-		scope can be put away so the drawing gets the whole screen.
+		of always open; Rotate, Flip, Delete and Fit stand in for R, H, Del and F;
+		and the scope can be put away so the drawing gets the whole screen.
 	-->
 	<nav class="phone-bar" aria-label="Phone controls">
 		<Button size="touch" active={panel === 'parts'} onclick={() => (panel = panel === 'parts' ? null : 'parts')}>
@@ -563,6 +563,14 @@
 			title="Rotate 90°; wires follow"
 		>
 			Rotate
+		</Button>
+		<Button
+			size="touch"
+			disabled={app.selection.length === 0 || app.locked || app.viewOnly}
+			onclick={() => app.flipSelection('h')}
+			title="Flip left to right; the circuit stays as it is"
+		>
+			Flip
 		</Button>
 		<Button
 			size="touch"

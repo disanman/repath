@@ -322,6 +322,7 @@ would show you.
 | Move or edit a label | drag a part's name or value to move it clear of a wire; double-click it to type over it — a value reads the way it is said: `330` is ohms on a resistor, `330 mohm` is milliohms, `4k7`, `2.2 megohms`, `100 nanofarads` |
 | Select | click, `Shift`-click or `Ctrl`-click to add or remove one, or drag a box around things |
 | Rotate / delete | `R` / `Del` |
+| Flip | `H` turns the selection over left to right, `Shift`+`H` top to bottom. The mirror is of the drawing, wires and all, so the circuit is not reconnected; a part whose two ends mean different things — a diode, a transistor, a source — puts up a notice instead of being flipped into a different circuit |
 | Pan | middle-drag, or `Alt`-drag |
 | Zoom | scroll — `Shift`-scroll pans sideways |
 | Fit to the drawing | `F` |
@@ -479,6 +480,36 @@ on and leaves the drawing to repath:
 node dist/repath.mjs build divider.json divider.repath   # open it in the app
 node dist/repath.mjs show divider.repath                 # and back to a description
 ```
+
+## With an AI agent
+
+The same program is an [MCP](https://modelcontextprotocol.io) server, so an agent
+can find parts, write a circuit, check it, run it, measure it and hand you a link.
+Build it as above, and name one folder for its circuits. For Claude Code:
+
+```sh
+claude mcp add repath -- node /path/to/repath/cli/dist/repath.mjs mcp --dir /path/to/circuits
+```
+
+Claude Desktop, Cursor and most others take the same as JSON:
+
+```json
+{
+  "mcpServers": {
+    "repath": {
+      "command": "node",
+      "args": ["/path/to/repath/cli/dist/repath.mjs", "mcp", "--dir", "/path/to/circuits"]
+    }
+  }
+}
+```
+
+Schematics and breadboards both work. On a breadboard the agent says what is
+joined, and repath chooses the holes and the jumpers.
+
+It reads and writes `.repath` files in that folder and nothing else. It talks to
+the program that started it, opens no port and sends nothing anywhere. How it is
+made, and why: [docs/design/agents.md](docs/design/agents.md).
 
 ## Roadmap
 

@@ -11,6 +11,102 @@ early entries point at those instead.
 
 ---
 
+## 22 December 2026 — Symbols you can tell apart
+
+**Every chip in the palette shows what it does.** Eighty of the eighty-one were
+the same empty box. Each now carries its gate, or a word such as CTR, MUX or
+RAM, or a shape such as an op-amp or a switch. The gates follow the ANSI, IEC and
+GOST selector.
+
+**Palette icons are larger, centred and never cut off.** The seven-segment had
+lost two edges and a lead. The LCD, the LED matrix and the bar graph were grey
+patches, and the IEC gates were boxes with a mark too small to read.
+
+**Some symbols were wrong, and are right now:**
+
+- The body of an NMOS or a PMOS is tied to its source. It ended in the air. The
+  channel is visibly broken, which is what marks an enhancement device.
+- The inputs of an XOR or an XNOR stop at the gate instead of running through its
+  second curve. The middle input of a three-input OR reaches the gate.
+- An IEC three-state buffer has the ▽ that says so, and its EN is clear of the edge.
+- A supply is one arrow, not a rail with an arrowhead loose above it.
+- A zener's bar is bent at a slant, so it is not taken for a Schottky's.
+- The + of a battery is clear of the battery's name, and the text inside boxes is
+  centred.
+
+No pin moved: every saved drawing connects as it did.
+
+[#149](https://github.com/repath-sim/repath/pull/149)
+
+---
+
+## 22 December 2026 — An AI agent can build a breadboard, and look at it
+
+**Ask an AI agent for a circuit on a breadboard.** It says what is joined, and
+repath chooses the holes and the jumpers: parts along the current, 0 V and the
+supply on the rails. It can also put a leg in a hole you name, or copy a board
+you have in front of you, jumper by jumper. A later change moves only the parts
+it must. The agent can now also see a picture of any circuit, schematic or
+breadboard, as the app draws it. `repath draw` saves one from a terminal.
+([#146](https://github.com/repath-sim/repath/pull/146))
+
+---
+
+## 21 December 2026 — The 3D preview looks like a real board
+
+**Parts look like the ones on your desk.** You can see into an LED: its die,
+its two posts, and which one is the cathode. Lit, it is the brightest thing on
+the board. Metal shines, wires are round and bend without corners, holes have
+depth, and each part casts a shadow on what it stands on. The battery has its
+label, with `+` and `−` at the snap each is by. A ceramic capacitor has its
+code: 104 is 100 nF.
+
+**The Uno's pins can be read from the front.** Each name is also on the
+outside of its header, and what stands on the board is there: the USB socket
+with its opening, the jack, the chip in its socket, the crystal.
+([#142](https://github.com/repath-sim/repath/pull/142))
+
+---
+
+## 21 December 2026 — Flip a part over
+
+**H flips the selection left to right, and Shift+H top to bottom**, from the
+drawing or the command palette. Turning a symbol reaches four of the eight ways
+it can face; the other four are reflections — an LED hung under a rail, a diode
+that reads better flipped than turned, the right-hand side of a symmetric
+arrangement.
+
+**A flip changes the drawing, never the circuit.** The selection reflects about
+its own centre, wires and all, so what comes out is what was on screen seen in a
+mirror and every wire stays on the pin it was on. Where the reflection would
+rewire something — a transistor's collector and emitter trading nets, a diode's
+ends swapping — the flip is undone with a notice rather than kept. A resistor, a
+capacitor, an inductor, a fuse or a lamp has the same metal at both ends and
+flips freely — unless it starts with a state, which has a sign — and so does any selection taken as one figure with its wires.
+Displays do not flip: their digits would read backwards.
+
+Saved files and links carry the flip, in format v4; an older build refuses a file
+that has one rather than quietly dropping it. A single wired transistor is the
+one part that cannot be flipped on its own yet; that limitation is in
+`BACKLOG.md`.
+
+[#113](https://github.com/repath-sim/repath/pull/113)
+
+---
+
+## 21 December 2026 — Circuits by an AI agent
+
+**An AI agent can make, check, run and share a circuit.** repath is now also an
+MCP server, for Claude, Cursor and others. The agent names the parts and what
+each pin is on, and repath draws the circuit. It measures the run in numbers,
+changes values, and gives you a link or a file to open in the app. For now it
+makes schematics. Breadboards it can read, run and measure.
+
+It is run from a checkout, and works in one folder that you name. See the README.
+([#144](https://github.com/repath-sim/repath/pull/144))
+
+---
+
 ## 21 December 2026 — repath from the command line
 
 **A circuit can be checked and run without the browser.** `repath check` lists

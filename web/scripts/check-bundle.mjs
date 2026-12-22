@@ -1,12 +1,15 @@
 /**
- * Checks the built site for what the 3D board promises: someone who never
- * opens a board in 3D downloads none of it.
+ * Checks the built site for what a first visit promises: someone who never
+ * opens a board in 3D downloads none of it, and nobody downloads a language
+ * they do not read.
  *
- * Two things, read off `build/` after `vite build`:
+ * Three things, read off `build/` after `vite build`:
  *
  * 1. No file loaded on a first visit holds three.js. A first visit loads the
  *    entry, every route node, and whatever those import statically.
  * 2. What the 3D board adds, three.js included, is within its budget.
+ * 3. No file loaded on a first visit holds a language, and each language is a
+ *    file of its own.
  *
  * Raising the budget is a decision made in a pull request, as `RUST_VERSION`
  * is in `ci.yml`.
@@ -79,6 +82,16 @@ console.log(`first visit: ${kB([...first].reduce((sum, file) => sum + gzipped(fi
 console.log(`3D board: ${kB(size)} gzipped in ${added.length} scripts (budget ${kB(BUDGET)})`);
 if (size > BUDGET) {
 	console.error(`the 3D board is over its budget by ${kB(size - BUDGET)}`);
+	failed = true;
+}
+
+// A language file says which it is, in a field nothing else has.
+for (const [file, text] of sources) {
+	const tags = [...text.matchAll(/["'`]?@language["'`]?\s*:\s*["'`]([\w-]+)["'`]/g)].map((match) => match[1]);
+	if (tags.length === 0) continue;
+	console.log(`${tags.join(', ')}: ${kB(gzipped(file))} gzipped`);
+	if (!first.has(file) && tags.length === 1) continue;
+	console.error(`${file} holds ${tags.join(', ')} and ${first.has(file) ? 'is loaded on a first visit' : 'should be one language'}`);
 	failed = true;
 }
 process.exit(failed ? 1 : 0);

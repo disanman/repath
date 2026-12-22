@@ -26,6 +26,7 @@ import {
 import { BARS, DIGITS, SEGMENTS, SEGMENT_SHAPES, digitSegment } from './led';
 import { CHIP_BODY_HALF_WIDTH, chipOf, chipPinLayout, chipReach, rotatePoint, type Rotation } from './model';
 import { chipName, isUnused, type BoardShape, type ChipDef } from './chips';
+import { chipIcon } from './chip-icon';
 import {
 	DOT_SIZE,
 	LCD_BEZEL,
@@ -105,12 +106,15 @@ export interface SymbolGeometry {
 	shapes: Shape[];
 	labels: SymbolLabel[];
 	/**
-	 * How far the drawing reaches from the origin, when that is not the 40 units
-	 * every hand-drawn symbol was built to fit in. A DIP-16 is 120 by 176, so an
-	 * icon frame that assumes 40 cuts its body off at both edges.
+	 * What the palette draws instead, for a part whose own symbol is only a grey
+	 * patch or an empty box at that size. Drawn about the origin, to fill
+	 * `ICON_FRAME`.
 	 */
-	extent?: { x: number; y: number };
+	icon?: { shapes: Shape[]; labels: SymbolLabel[] };
 }
+
+/** The units an icon is framed in: half a pixel each in the palette's 46x34. */
+const ICON_FRAME = { w: 92, h: 68 };
 
 const path = (d: string, fill = false): Shape => ({ kind: 'path', d, fill });
 const sign = (x: number, y: number, plus: boolean, r = 3.5): Shape => ({ kind: 'sign', x, y, r, plus });
@@ -123,9 +127,6 @@ const GATES = new Set(['and', 'nand', 'or', 'nor', 'xor', 'xnor']);
 const BLOCK_NAME_LINE = 11;
 /** Lead length on a generated block, matching what the catalog places its pins at. */
 const LEAD = 16;
-
-/** What a symbol reaches from the origin unless it says otherwise. */
-const DEFAULT_EXTENT = 40;
 
 /**
  * The drawing conventions a schematic can be read in.
@@ -311,9 +312,9 @@ const STATIC: Record<string, SymbolGeometry> = {
 	},
 
 	supply: {
-		// Ground's mirror image, and read the same way: a stem up to a rail, with
-		// an arrow saying which way the potential goes.
-		shapes: [path('M0 10 V-4 M-11 -4 H11 M-6 -10 L0 -16 L6 -10')],
+		// Ground's mirror image: a stem up to an arrow, saying which way the
+		// potential goes, in one line with nothing across it.
+		shapes: [path('M0 10 V-16 M-7 -9 L0 -16 L7 -9')],
 		labels: []
 	},
 
@@ -325,8 +326,8 @@ const STATIC: Record<string, SymbolGeometry> = {
 			path('M8 0 H30'),
 			// Two arrows leaving the junction: the mark that says this one emits.
 			// Drawn clear of the body so the glow has somewhere to sit.
-			path('M-2 -12 L6 -20 M1 -20 H6 V-15'),
-			path('M5 -12 L13 -20 M8 -20 H13 V-15')
+			path('M-6 -12 L1 -19 M-3 -19 H1 V-15'),
+			path('M5 -12 L12 -19 M8 -19 H12 V-15')
 		],
 		labels: []
 	},
@@ -369,8 +370,7 @@ const STATIC: Record<string, SymbolGeometry> = {
 			anchor: 'start' as const,
 			size: 7,
 			fine: true
-		})),
-		extent: { x: 100, y: 50 }
+		}))
 	},
 
 	// The module as it sits on a bench: the board with its four mounting holes,
@@ -405,13 +405,24 @@ const STATIC: Record<string, SymbolGeometry> = {
 		],
 		labels: LCD_LEGS.map((leg, i) => ({
 			x: LCD_BOARD.x + 4,
-			y: lcdLegY(i) + 2.5,
+			y: lcdLegY(i) + 0.5,
 			text: leg,
 			size: 6.5,
 			anchor: 'start' as const,
 			fine: true
 		})),
-		extent: { x: -LCD_LEG_X, y: LCD_BOARD.h / 2 }
+		// Thirty-two outlined cells close up into one white bar in the palette.
+		icon: {
+			shapes: [
+				{ kind: 'rect', x: -34, y: -22, w: 74, h: 44 },
+				{ kind: 'rect', x: -26, y: -12, w: 58, h: 24 },
+				...[-5, 5].flatMap((y) =>
+					[-20, -12, -4, 4, 12, 20].map((x) => ({ kind: 'rect' as const, x, y: y - 3, w: 4, h: 6, fill: true }))
+				),
+				path('M-42 -15 H-34 M-42 -5 H-34 M-42 5 H-34 M-42 15 H-34')
+			],
+			labels: []
+		}
 	},
 
 	// The matrix module from the front: the board, the black face of the
@@ -431,7 +442,7 @@ const STATIC: Record<string, SymbolGeometry> = {
 		labels: [
 			...MATRIX_LEGS.map((leg, i) => ({
 				x: MATRIX_BOARD.x + 2,
-				y: matrixLegY(i) + 2,
+				y: matrixLegY(i) + 0.5,
 				text: leg,
 				size: 5,
 				anchor: 'start' as const,
@@ -439,14 +450,24 @@ const STATIC: Record<string, SymbolGeometry> = {
 			})),
 			{
 				x: MATRIX_BOARD.x + MATRIX_BOARD.w - 2,
-				y: 2,
+				y: 0.5,
 				text: 'DOUT',
 				size: 5,
 				anchor: 'end' as const,
 				fine: true
 			}
 		],
-		extent: { x: MATRIX_OUT_X, y: MATRIX_BOARD.h / 2 }
+		// Sixty-four rings close up into a grey square there; five dots a side do not.
+		icon: {
+			shapes: [
+				{ kind: 'rect', x: -30, y: -30, w: 60, h: 60 },
+				...[-20, -10, 0, 10, 20].flatMap((y) =>
+					[-20, -10, 0, 10, 20].map((cx) => ({ kind: 'circle' as const, cx, cy: y, r: 2.8, fill: true }))
+				),
+				path('M-40 -20 H-30 M-40 -10 H-30 M-40 0 H-30 M-40 10 H-30 M-40 20 H-30 M30 0 H40')
+			],
+			labels: []
+		}
 	},
 
 	// The quartz between its two electrodes, drawn the same in every standard.
@@ -475,9 +496,10 @@ const STATIC: Record<string, SymbolGeometry> = {
 		shapes: [
 			path('M-18 6 A18 18 0 0 1 18 6 Z'),
 			path('M-10 6 A10 10 0 0 1 10 6'),
-			path('M-10 6 V30 M10 6 V30')
+			path('M-10 6 V30 M10 6 V30'),
+			sign(-16, 20, true)
 		],
-		labels: [{ x: -14, y: 22, text: '+', anchor: 'end', size: 10 }]
+		labels: []
 	},
 
 	// Two cells, long plate positive. Two rather than one because one cell is
@@ -486,9 +508,11 @@ const STATIC: Record<string, SymbolGeometry> = {
 		shapes: [
 			path('M0 -30 V-8'),
 			path('M-12 -8 H12 M-6 -3 H6 M-12 3 H12 M-6 8 H6'),
-			path('M0 8 V30')
+			path('M0 8 V30'),
+			// On the side its name is not printed on.
+			sign(-9, -16, true)
 		],
-		labels: [{ x: 10, y: -16, text: '+', anchor: 'start', size: 10 }]
+		labels: []
 	},
 
 	bargraph: {
@@ -499,18 +523,29 @@ const STATIC: Record<string, SymbolGeometry> = {
 			...BARS.map((_, i) => path(`M-40 ${(i - 5) * 10} H-30 M30 ${(i - 5) * 10} H40`))
 		],
 		labels: [],
-		extent: { x: 40, y: 58 }
+		// Half the bars, at a pitch the palette can keep apart.
+		icon: {
+			shapes: [
+				{ kind: 'rect', x: -20, y: -32, w: 40, h: 64 },
+				...[-24, -12, 0, 12, 24].flatMap((y) => [
+					{ kind: 'rect' as const, x: -12, y: y - 3, w: 24, h: 6, fill: true },
+					path(`M-28 ${y} H-20 M20 ${y} H28`)
+				])
+			],
+			labels: []
+		}
 	},
 
 	nmos: {
 		shapes: [
 			path('M-30 0 H-16 M-16 -14 V14'),
-			path('M-8 -14 V-5 M-8 -4 V4 M-8 5 V14'),
+			path('M-8 -14 V-8 M-8 -3 V3 M-8 8 V14'),
 			path('M-8 -11 H10 M10 -11 V-30 M-8 11 H10 M10 11 V30'),
-			path('M-8 0 H10'),
+			// The body is tied to the source, below.
+			path('M-8 0 H10 V11'),
 			// The arrow points into the channel for an n-channel device: on the body
 			// line, its tip at the channel.
-			path('M-8 0 L-2 -4 L-2 4 Z', true)
+			path('M-8 0 L0 -4.5 L0 4.5 Z', true)
 		],
 		labels: []
 	},
@@ -518,11 +553,12 @@ const STATIC: Record<string, SymbolGeometry> = {
 	pmos: {
 		shapes: [
 			path('M-30 0 H-16 M-16 -14 V14'),
-			path('M-8 -14 V-5 M-8 -4 V4 M-8 5 V14'),
+			path('M-8 -14 V-8 M-8 -3 V3 M-8 8 V14'),
 			path('M-8 -11 H10 M10 -11 V-30 M-8 11 H10 M10 11 V30'),
-			path('M-8 0 H10'),
+			// Its source is the upper lead, and the body goes up to it.
+			path('M-8 0 H10 V-11'),
 			// …and out of it, towards the source, for a p-channel one.
-			path('M2 0 L-4 -4 L-4 4 Z', true)
+			path('M4 0 L-4 -4.5 L-4 4.5 Z', true)
 		],
 		labels: []
 	},
@@ -555,10 +591,17 @@ const STATIC: Record<string, SymbolGeometry> = {
 			path('M-30 0 H-22 M22 0 H30 M0 16 V30')
 		],
 		labels: [
-			{ x: -18, y: 3, text: 'IN', anchor: 'start', size: 7 },
-			{ x: 18, y: 3, text: 'OUT', anchor: 'end', size: 7 },
-			{ x: 0, y: 13, text: 'COM', anchor: 'middle', size: 7 }
-		]
+			{ x: -18, y: 0.5, text: 'IN', anchor: 'start', size: 7, fine: true },
+			{ x: 18, y: 0.5, text: 'OUT', anchor: 'end', size: 7, fine: true },
+			{ x: 0, y: 11, text: 'COM', anchor: 'middle', size: 7, fine: true }
+		],
+		icon: {
+			shapes: [
+				{ kind: 'rect', x: -26, y: -22, w: 52, h: 34 },
+				path('M-36 -5 H-26 M26 -5 H36 M0 12 V26')
+			],
+			labels: [{ x: 0, y: -4, text: 'REG', size: 19 }]
+		}
 	},
 
 	opamp: {
@@ -578,11 +621,11 @@ const STATIC: Record<string, SymbolGeometry> = {
 		shapes: [
 			path('M-30 -10 H-20 M-30 10 H-20 M20 0 H30'),
 			{ kind: 'rect', x: -20, y: -22, w: 40, h: 44 },
-			path('M-2 -17 L6 -13 L-2 -9 Z'),
+			path('M-4 -18 L6 -12.5 L-4 -7 Z'),
 			sign(-13, -10, true),
 			sign(-13, 10, false)
 		],
-		labels: [{ x: 13, y: -13, text: '∞', size: 9 }]
+		labels: [{ x: 13, y: -12.5, text: '∞', size: 12 }]
 	},
 
 	not: {
@@ -607,7 +650,7 @@ const STATIC: Record<string, SymbolGeometry> = {
 			// rather than as another thing being buffered.
 			path('M0 -30 V-8')
 		],
-		labels: [{ x: 4, y: -18, text: 'EN', anchor: 'start', size: 8 }]
+		labels: [{ x: 4, y: -18, text: 'EN', anchor: 'start', size: 8, fine: true }]
 	},
 
 	dff: {
@@ -618,9 +661,9 @@ const STATIC: Record<string, SymbolGeometry> = {
 			path('M-22 14 L-14 20 L-22 26')
 		],
 		labels: [
-			{ x: -17, y: -16, text: 'D', anchor: 'start', size: 11 },
-			{ x: 17, y: -16, text: 'Q', anchor: 'end', size: 11 },
-			{ x: 17, y: 24, text: 'Q̅', anchor: 'end', size: 11 }
+			{ x: -17, y: -19, text: 'D', anchor: 'start', size: 13 },
+			{ x: 17, y: -19, text: 'Q', anchor: 'end', size: 13 },
+			{ x: 17, y: 20, text: 'Q̅', anchor: 'end', size: 13 }
 		]
 	},
 
@@ -633,23 +676,26 @@ const STATIC: Record<string, SymbolGeometry> = {
 			{ kind: 'rect', x: -14, y: -16, w: 28, h: 32 },
 			{ kind: 'circle', cx: 18, cy: 0, r: 3.5 }
 		],
-		labels: [{ x: 0, y: 4, text: '1', size: 12 }]
+		labels: [{ x: 0, y: 1, text: '1', size: 16 }]
 	},
 
 	'buffer@iec': {
 		shapes: [path('M-30 0 H-14 M14 0 H30'), { kind: 'rect', x: -14, y: -16, w: 28, h: 32 }],
-		labels: [{ x: 0, y: 4, text: '1', size: 12 }]
+		labels: [{ x: 0, y: 1, text: '1', size: 16 }]
 	},
 
 	'tristate@iec': {
 		shapes: [
 			path('M-30 0 H-14 M14 0 H30'),
 			{ kind: 'rect', x: -14, y: -16, w: 28, h: 32 },
-			path('M0 -30 V-16')
+			path('M0 -30 V-16'),
+			// The triangle on its point that marks a three-state output. Without
+			// it this was a plain buffer with a lead on top.
+			path('M4 -3 H12 L8 4 Z')
 		],
 		labels: [
-			{ x: 0, y: 4, text: '1', size: 12 },
-			{ x: 4, y: -19, text: 'EN', anchor: 'start', size: 8 }
+			{ x: -5, y: 3, text: '1', size: 14 },
+			{ x: 0, y: -10, text: 'EN', size: 8, fine: true }
 		]
 	},
 
@@ -695,12 +741,18 @@ function gate(kind: string, count: number, standard: SymbolStandard): SymbolGeom
 		shapes.push(path(`M-26 ${-half} Q-12 0 -26 ${half}`));
 	}
 
-	// Leads to where the body is, not to where the widest part of it is: on a
-	// curved back the outer inputs meet it further left than the middle ones.
-	const stop = rounded ? -18 : -16;
+	// Each lead ends on the back it meets: on a curved one the outer inputs meet
+	// it further left than the middle one, and on an exclusive gate the back is
+	// the second curve, which a lead run on to the body would cross.
+	const back = kind === 'xor' || kind === 'xnor' ? -26 : -20;
+	const stop = (y: number) => {
+		if (rounded) return -18;
+		const t = (y + half) / (2 * half);
+		return Math.round((back + 28 * t * (1 - t)) * 10) / 10;
+	};
 	for (const pin of gatePins(count)) {
 		if (pin.name === 'y') continue;
-		shapes.push(path(`M-30 ${pin.y} H${stop}`));
+		shapes.push(path(`M-30 ${pin.y} H${stop(pin.y)}`));
 	}
 
 	if (inverted) {
@@ -741,7 +793,7 @@ function boxGate(
 	} else {
 		shapes.push(path('M20 0 H30'));
 	}
-	return { shapes, labels: [{ x: 0, y: 4, text, size: 12 }] };
+	return { shapes, labels: [{ x: 0, y: 1, text, size: 16 }] };
 }
 
 /**
@@ -779,8 +831,8 @@ function potentiometer(step: number, standard: SymbolStandard): SymbolGeometry {
 function switchSymbol(action: string, start: string): SymbolGeometry {
 	const closed = start === 'closed';
 	const shapes: Shape[] = [
-		path('M-30 0 H-14'),
-		path('M14 0 H30'),
+		path('M-30 0 H-16'),
+		path('M16 0 H30'),
 		{ kind: 'circle', cx: -14, cy: 0, r: 2 },
 		{ kind: 'circle', cx: 14, cy: 0, r: 2 }
 	];
@@ -789,7 +841,7 @@ function switchSymbol(action: string, start: string): SymbolGeometry {
 		// A bar on a plunger: pressing it drives the bar down onto the contacts,
 		// so a normally-closed button is drawn with the bar already resting there.
 		const bar = closed ? 0 : -8;
-		shapes.push(path(`M-14 ${bar} H14`));
+		shapes.push(path(closed ? 'M-12 0 H12' : `M-14 ${bar} H14`));
 		shapes.push(path(`M0 ${bar} V-18 M-8 -18 H8`));
 	} else {
 		// A blade on a pivot, lifted clear when the switch is open.
@@ -800,7 +852,7 @@ function switchSymbol(action: string, start: string): SymbolGeometry {
 		// read as hinged at the wrong end, like the open one mirrored. A blade
 		// that is closed touches both contacts, and there is no way to say that
 		// on a slope; the two terminal circles are what mark it as a switch.
-		shapes.push(closed ? path('M-14 0 H14') : path('M-13 -2 L11 -16'));
+		shapes.push(closed ? path('M-12 0 H12') : path('M-13 -2 L11 -16'));
 	}
 	return { shapes, labels: [] };
 }
@@ -838,7 +890,7 @@ function changeoverSymbol(start: string): SymbolGeometry {
 	const thrown = start === 'closed';
 	return {
 		shapes: [
-			path('M-30 0 H-14 M14 -10 H30 M14 10 H30'),
+			path('M-30 0 H-16 M16 -10 H30 M16 10 H30'),
 			{ kind: 'circle', cx: -14, cy: 0, r: 2 },
 			{ kind: 'circle', cx: 14, cy: -10, r: 2 },
 			{ kind: 'circle', cx: 14, cy: 10, r: 2 },
@@ -850,11 +902,11 @@ function changeoverSymbol(start: string): SymbolGeometry {
 
 function diode(variant: string): SymbolGeometry {
 	const shapes: Shape[] = [path('M-30 0 H-8'), path('M-8 -9 L-8 9 L8 0 Z', true)];
-	// A zener's cathode bar is bent, which is the whole visual distinction, and a
-	// Schottky's is hooked back at both ends into an S.
+	// The bar is the whole visual distinction: a zener's ends are bent out at a
+	// slant, a Schottky's are hooked back square into an S.
 	shapes.push(
 		variant === 'zener'
-			? path('M8 -9 H3 M8 -9 V9 M8 9 H13')
+			? path('M3 -11 L8 -7 V7 L13 11')
 			: variant === 'schottky'
 				? path('M3 -5 V-9 H8 V9 H13 V5')
 				: path('M8 -9 V9')
@@ -972,7 +1024,7 @@ function dip(chip: ChipDef): SymbolGeometry {
 		if (!isUnused(name)) {
 			labels.push({
 				x: x + 24 * inward,
-				y: y + 3,
+				y: y + 0.5,
 				text: name,
 				size: 9,
 				anchor: x < 0 ? 'start' : 'end',
@@ -992,7 +1044,7 @@ function dip(chip: ChipDef): SymbolGeometry {
 		fine: true,
 		onSide: { x: 0, y: 0 }
 	});
-	return { shapes, labels, extent: { x: Math.abs(places[0].x), y: half } };
+	return { shapes, labels, icon: chipIcon(chip, currentStandard) };
 }
 
 /**
@@ -1007,11 +1059,6 @@ function boardSymbol(board: BoardShape): SymbolGeometry {
 		...board.art.fills.map((d) => path(d, true))
 	];
 	const labels: SymbolLabel[] = [];
-	const { body } = board;
-	let reach = {
-		x: Math.max(-body.x, body.x + body.w),
-		y: Math.max(-body.y, body.y + body.h)
-	};
 	for (const [name, tip] of Object.entries(board.pins)) {
 		// Inward from the tip along the axis the pin faces, the same rule the
 		// router reads a pin's direction by.
@@ -1033,14 +1080,13 @@ function boardSymbol(board: BoardShape): SymbolGeometry {
 				fine: true
 			});
 		}
-		reach = { x: Math.max(reach.x, Math.abs(tip.x)), y: Math.max(reach.y, Math.abs(tip.y)) };
 	}
 	for (const light of board.lights) {
 		shapes.push(path(`M${light.x - 6} ${light.y - 3.5} h12 v7 h-12 Z`));
 		labels.push({ x: light.x + 15, y: light.y, text: light.name, size: 7, anchor: 'middle', fine: true });
 	}
 	for (const print of board.art.print) labels.push({ ...print, anchor: 'middle', fine: true });
-	return { shapes, labels, extent: reach };
+	return { shapes, labels };
 }
 
 export function symbolGeometry(
@@ -1108,13 +1154,12 @@ function servoSymbol(horn: boolean): SymbolGeometry {
 		],
 		labels: SERVO_LEGS.map((leg, i) => ({
 			x: SERVO_BODY.x + 4,
-			y: servoLegY(i) + 2.5,
+			y: servoLegY(i) + 0.5,
 			text: leg,
 			size: 6.5,
 			anchor: 'start' as const,
 			fine: true
-		})),
-		extent: { x: -SERVO_LEG_X, y: SERVO_SCALE.outer }
+		}))
 	};
 }
 
@@ -1132,7 +1177,7 @@ function relaySymbol(start: string): SymbolGeometry {
 			path('M-20 -30 V-12 M-20 12 V30'),
 			{ kind: 'rect', x: -28, y: -12, w: 16, h: 24 },
 			path('M-12 0 H-8 M-4 0 H0 M4 0 H8 M12 0 H16'),
-			path('M40 0 H30 M10 -30 V-10 M10 30 V10'),
+			path('M40 0 H32 M10 -30 V-12 M10 30 V12'),
 			{ kind: 'circle', cx: 30, cy: 0, r: 2 },
 			{ kind: 'circle', cx: 10, cy: -10, r: 2 },
 			{ kind: 'circle', cx: 10, cy: 10, r: 2 },
@@ -1146,12 +1191,34 @@ function relaySymbol(start: string): SymbolGeometry {
 	};
 }
 
-/** The half-extent of a symbol, for callers that have to frame it. */
-export function symbolExtent(
+/** What the palette draws for a part, without the print too fine to read there. */
+export function symbolIcon(
 	kind: string,
 	params: Record<string, unknown> = {}
-): { x: number; y: number } {
-	return symbolGeometry(kind, params).extent ?? { x: DEFAULT_EXTENT, y: DEFAULT_EXTENT };
+): { shapes: Shape[]; labels: SymbolLabel[] } {
+	const geometry = symbolGeometry(kind, params);
+	if (geometry.icon) return geometry.icon;
+	return { shapes: geometry.shapes, labels: geometry.labels.filter((label) => !label.fine) };
+}
+
+/**
+ * The part of the plane an icon shows: the symbol's own box, centred, in a frame
+ * of one size for every part that fits it, so a ground is not blown up to the
+ * size of a transformer. A bigger part gets a bigger frame.
+ *
+ * Centred on even units and set back by one, which in the palette puts the
+ * lines of the ten-unit grid on the middle of a pixel instead of between two.
+ */
+export function iconFrame(
+	kind: string,
+	params: Record<string, unknown> = {}
+): { x: number; y: number; w: number; h: number } {
+	const own = symbolGeometry(kind, params).icon !== undefined;
+	const box = own ? { x: 0, y: 0, w: 0, h: 0 } : definitionOf(kind).box;
+	const w = Math.max(ICON_FRAME.w, box.w + 8);
+	const h = Math.max(ICON_FRAME.h, box.h + 8);
+	const even = (n: number) => 2 * Math.round(n / 2);
+	return { x: even(box.x + box.w / 2) - w / 2 - 1, y: even(box.y + box.h / 2) - h / 2 - 1, w, h };
 }
 
 /**
@@ -1178,7 +1245,8 @@ function block(kind: string, named = false): SymbolGeometry {
 			y: pin.y,
 			text: clippedName(pin.name, BLOCK_PORT_WIDTH),
 			anchor: onLeft ? 'start' : 'end',
-			size: 8
+			size: 8,
+			fine: true
 		});
 	}
 	// A boxed-up circuit is known by the name it was given, which is the one
@@ -1201,12 +1269,7 @@ function block(kind: string, named = false): SymbolGeometry {
 			});
 		});
 	}
-	// A long name hangs below the origin further than the box reaches above it.
-	return {
-		shapes,
-		labels,
-		extent: { x: Math.max(DEFAULT_EXTENT, -x), y: Math.max(DEFAULT_EXTENT, -y, y + h) }
-	};
+	return { shapes, labels };
 }
 
 /**
@@ -1229,19 +1292,33 @@ function portSymbol(flow: string): SymbolGeometry {
  */
 function labelSymbol(across: boolean): SymbolGeometry {
 	const tag = across ? LABEL_TAG.across : LABEL_TAG.along;
-	return { shapes: [path(`M0 0 H${tag.stalk}`), { kind: 'rect', ...tag.box }], labels: [] };
+	return {
+		shapes: [path(`M0 0 H${tag.stalk}`), { kind: 'rect', ...tag.box }],
+		labels: [],
+		// A tag with nothing written in it is only a box.
+		icon: {
+			shapes: [path('M-36 0 H-26'), { kind: 'rect', x: -26, y: -12, w: 60, h: 24 }],
+			labels: [{ x: 4, y: 1, text: 'NET', size: 18 }]
+		}
+	};
 }
 
 /** SVG `d` for a shape, so the palette can render one element per shape. */
-export function shapeToPathData(shape: Shape, rotation: Rotation = 0): string {
+export function shapeToPathData(shape: Shape, rotation: Rotation = 0, mirrored = false): string {
 	switch (shape.kind) {
 		case 'path':
 			return shape.d;
 		case 'sign': {
 			// The bar that has to come out horizontal on the page, in the part's
-			// own frame: the part's turn undone.
-			const along = rotatePoint(shape.r, 0, ((360 - rotation) % 360) as Rotation);
-			const across = rotatePoint(0, shape.r, ((360 - rotation) % 360) as Rotation);
+			// own frame: the part's placement undone. The placement is the flip and
+			// then the turn, so undoing it is the turn back and then the flip again.
+			const back = ((360 - rotation) % 360) as Rotation;
+			const inFrame = (x: number, y: number) => {
+				const turned = rotatePoint(x, y, back);
+				return mirrored ? { x: -turned.x, y: turned.y } : turned;
+			};
+			const along = inFrame(shape.r, 0);
+			const across = inFrame(0, shape.r);
 			const bar = (u: { x: number; y: number }) =>
 				`M${fix(shape.x - u.x)} ${fix(shape.y - u.y)} L${fix(shape.x + u.x)} ${fix(shape.y + u.y)}`;
 			return shape.plus ? `${bar(along)} ${bar(across)}` : bar(along);
