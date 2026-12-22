@@ -26,6 +26,27 @@ by anything that can read a file.
 
 ---
 
+## 22 December 2026 — Currents at the pins of a pasted subcircuit
+
+**A `.subckt` whose elements write a port in other capitals shows its current.**
+SPICE reads `in` and `IN` as one node, and the simulation did too, but the
+drawing matched the letters: that pin was drawn as carrying nothing.
+([#158](https://github.com/repath-sim/repath/pull/158))
+
+---
+
+## 22 December 2026 — A model card keeps its temperature parameters
+
+**`EG`, `XTB` and `TNOM` on a `.model` card are used.** They were dropped without
+a word: a Schottky diode with `EG=0.69` followed silicon's 1.11 eV and read
+0.095 V at 77 °C where SPICE gives 0.168 V. `XTI`, and the `EG` of a transistor,
+are named as not modelled when they differ from the value the engine uses. A
+transistor in a pasted `.subckt` has a gain that does not move with temperature
+unless its card says so, as in SPICE.
+([#157](https://github.com/repath-sim/repath/pull/157))
+
+---
+
 ## 22 December 2026 — Currents that agree at any voltage
 
 **A diode, a MOSFET or a transistor carries the current of the parts in series
