@@ -550,23 +550,30 @@ export function arrangeSchematic(
 				attach(end, side, net);
 			}
 		}
-		// A row of legs below goes half to each side, the outermost turning first.
-		const below = pinsOf(copy)
-			.filter((pin) => facing(copy, pin) === 'down')
-			.sort((a, b) => a.x - b.x);
-		const half = Math.ceil(below.length / 2);
-		for (const [i, pin] of below.entries()) {
-			const net = netOf(copy, pin);
-			if (!joined(net)) continue;
-			const side = i < half ? 'left' : 'right';
-			const outermost = side === 'left' ? below[0] : below[below.length - 1];
-			const at = pinPosition(copy, pin);
-			const turn = { x: at.x, y: at.y + 20 * (1 + (side === 'left' ? i : below.length - 1 - i)) };
-			const end = { x: copy.x + outermost.x + (side === 'left' ? -20 : 20), y: turn.y };
-			wire([at, turn, end]);
-			attach(end, side, net);
+		// A row of legs below or above goes half to each side, the outermost turning first.
+		for (const edge of ['down', 'up'] as const) {
+			const legs = pinsOf(copy)
+				.filter((pin) => facing(copy, pin) === edge)
+				.sort((a, b) => a.x - b.x);
+			// One leg above has room for its label where it is.
+			if (edge === 'up' && legs.length < 2) {
+				for (const pin of legs) attach(pinPosition(copy, pin), 'up', netOf(copy, pin));
+				continue;
+			}
+			const half = Math.ceil(legs.length / 2);
+			for (const [i, pin] of legs.entries()) {
+				const net = netOf(copy, pin);
+				if (!joined(net)) continue;
+				const side = i < half ? 'left' : 'right';
+				const outermost = side === 'left' ? legs[0] : legs[legs.length - 1];
+				const at = pinPosition(copy, pin);
+				const run = 20 * (1 + (side === 'left' ? i : legs.length - 1 - i));
+				const turn = { x: at.x, y: at.y + (edge === 'down' ? run : -run) };
+				const end = { x: copy.x + outermost.x + (side === 'left' ? -20 : 20), y: turn.y };
+				wire([at, turn, end]);
+				attach(end, side, net);
+			}
 		}
-		attachRest(copy, pinsOf(copy).filter((pin) => facing(copy, pin) !== 'up'));
 	};
 
 	// The parts on the left: boards one under another, then batteries beside them.
@@ -732,7 +739,8 @@ export function arrangeSchematic(
 					} else {
 						const copy = placedPart(item.part, 0, 0, 0);
 						const bounds = instanceBounds(copy);
-						copy.x = cursor + 40 - bounds.x;
+						// A symbol's box need not start on the grid, as a relay's does not: its pins do.
+						copy.x = Math.ceil((cursor + 40 - bounds.x) / 10) * 10;
 						if (moduleOf(item.part.kind)) {
 							copy.x += 40;
 							cursor += 80;
