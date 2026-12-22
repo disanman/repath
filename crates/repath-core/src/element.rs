@@ -345,6 +345,27 @@ pub trait Element: std::fmt::Debug + Send + AsAny {
     /// Discard all history and return to the pre-simulation state.
     fn reset(&mut self) {}
 
+    /// Whether the start of a run finds this part holding something the rest of
+    /// the circuit did not put there: a capacitor with an initial voltage.
+    fn starts_charged(&self) -> bool {
+        false
+    }
+
+    /// Solve the operating point as though it were not charged, or stop doing so.
+    fn discharge(&mut self, discharged: bool) {
+        let _ = discharged;
+    }
+
+    /// Hold this part's winding currents, in the operating points that follow,
+    /// at what they are in the solution `x`; `None` lets them go. A part with
+    /// an initial current of its own keeps that one.
+    ///
+    /// Returns whether there was a current to hold.
+    fn hold_current(&mut self, x: Option<&[f64]>) -> bool {
+        let _ = x;
+        false
+    }
+
     /// Throw away whatever a failed attempt at a timepoint left behind, and go
     /// back to what the last accepted one did.
     ///

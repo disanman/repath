@@ -1345,6 +1345,48 @@ impl Simulator {
         })
     }
 
+    /// The operating point a run starts from.
+    ///
+    /// A capacitor's initial voltage is a charge put on it from outside, at the
+    /// instant the run begins: nothing has had time to answer it. So the
+    /// currents of the inductors are those of the circuit at rest without it,
+    /// and only then is the point solved with the voltages held. In one solve,
+    /// the inductor is a short across the held voltage: 1 µF at 1 V into 1 mH
+    /// and 1 Ω began with 1 A already flowing, and swung to 31 V.
+    fn solve_start(&mut self, circuit: &mut Circuit, stats: &mut Stats) -> Result<(), SimError> {
+        if circuit.elements().iter().any(|e| e.starts_charged()) {
+            let mut windings = false;
+            for element in circuit.elements_mut() {
+                windings |= element.hold_current(None);
+            }
+            if windings {
+                for element in circuit.elements_mut() {
+                    element.discharge(true);
+                }
+                let rest = self.solve_operating_point(circuit, stats);
+                for element in circuit.elements_mut() {
+                    element.discharge(false);
+                }
+                circuit.reset_elements();
+                if rest.is_ok() {
+                    let x = self.x.clone();
+                    for element in circuit.elements_mut() {
+                        element.hold_current(Some(&x));
+                    }
+                    let started = self.solve_operating_point(circuit, stats);
+                    for element in circuit.elements_mut() {
+                        element.hold_current(None);
+                    }
+                    if started.is_ok() {
+                        return started;
+                    }
+                    circuit.reset_elements();
+                }
+            }
+        }
+        self.solve_operating_point(circuit, stats)
+    }
+
     fn solve_operating_point(
         &mut self,
         circuit: &mut Circuit,
@@ -1731,8 +1773,7 @@ impl Simulator {
             .map_err(|e| self.explain(circuit, e))?;
             Mode::InitialConditions
         } else {
-            self.solve_operating_point(circuit, &mut stats)
-                .map_err(|e| self.explain(circuit, e))?;
+            self.solve_start(circuit, &mut stats).map_err(|e| self.explain(circuit, e))?;
             Mode::OperatingPoint
         };
 
