@@ -11,6 +11,7 @@
 // rather than mixing old files with new ones, and starts again on the new one.
 
 import type { CompileReply, CompileRequest } from './compile';
+import { tooBig } from './messages';
 
 interface Manifest {
 	version: string;
@@ -215,25 +216,6 @@ async function compile({ source, fCpu }: CompileRequest, progress: (stage: 'down
 		throw new Error(tooBig(result.log) ?? (result.log.trim() || 'Compiling failed.'));
 	}
 	return { hex: result.hex, diagnostics: result.log };
-}
-
-/** The linker's complaint about a sketch too big for the chip, said the way the Arduino IDE says it. */
-function tooBig(message: string): string | undefined {
-	const data = /region [`']?data'? overflowed by (\d+) bytes|not within region [`']?data/.exec(message);
-	const text = /region [`']?text'? overflowed by (\d+) bytes|not within region [`']?text/.exec(message);
-	if (text) {
-		return (
-			`Sketch too big: it needs ${text[1] ? `${text[1]} bytes more than` : 'more than'} the Uno's 32,768 bytes of flash. ` +
-			`Make it smaller, or use less text and fewer tables.\n\n${message}`
-		);
-	}
-	if (data) {
-		return (
-			`Not enough memory: the sketch's global variables need ${data[1] ? `${data[1]} bytes more than` : 'more than'} ` +
-			`the Uno's 2,048 bytes of RAM. Make arrays smaller, or keep constant text in flash with F("...").\n\n${message}`
-		);
-	}
-	return undefined;
 }
 
 /** Forgets the version held, so the next Compile reads the manifest and fetches afresh. */
