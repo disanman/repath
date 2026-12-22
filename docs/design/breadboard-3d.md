@@ -340,10 +340,11 @@ Decisions inside that table:
   read from any side.
 - **Lenses are clear.** They were opaque at first, because transparent meshes
   have to be sorted. A lens is now drawn after everything solid and
-  multiplies what is behind it by its colour, as tinted plastic does. That
-  has one answer whatever the order two lenses are drawn in. A lit one has
-  its light drawn over it: white at the die, its own colour, darker at the
-  edge.
+  multiplies what is behind it by its colour, as tinted plastic does. A lit
+  one has its light drawn over it: white at the die, its own colour, darker
+  at the edge. The far ones are drawn first, each with its light, so an LED
+  is seen through the one in front of it. That is a sort of a few points a
+  frame.
 - **Materials, one for every solid.** Colour, roughness and metal are said by
   each vertex, so plastic, lacquer and legs are one mesh and one draw call.
   Metal reflects a small room of lamps made in code (`light.ts`, PMREM once
@@ -1072,6 +1073,8 @@ repeats this there.
 **The models and light, redone** (21 December 2026). Before is `main` at
 bbeea2c. Triangles and draw calls are of one frame, at the Angle preset; the
 shadow pass is apart, as it is drawn only when the board or a cap changes.
+The counts are exact. The times were taken with other heavy work on the
+machine: compare before with after, and take none of them as a floor.
 
 | Scene | Triangles | Draw calls | Shadow pass |
 |---|---|---|---|
