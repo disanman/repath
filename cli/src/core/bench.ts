@@ -25,7 +25,7 @@ import { layTable } from '$lib/breadboard/table';
 import { chipOf, type Instance, type Point, type Rotation } from '$lib/schematic/model';
 import { pinKey } from '$lib/schematic/nets';
 import { choices, type Fault } from './faults';
-import { besides, bodyOf, misfit, readHole, spotOf, waysToSit, type Holes, type Rect, type Way } from './holes';
+import { besides, bodyOf, misfit, ON_BOARD, readHole, spotOf, waysToSit, type Holes, type Rect, type Way } from './holes';
 import type { JumperSpec } from './language';
 import { asSchematic, GROUND, type Wired } from './wiring';
 
@@ -121,7 +121,8 @@ class Bench {
 				faults.push({
 					code: 'not_on_board',
 					at: `parts.${name}.type`,
-					message: `${name} (${kind}) does not go on a breadboard. Use another part, or view schematic.`
+					message: `${name} (${kind}) does not go on a breadboard. Use another part, or view schematic.`,
+					valid: [...ON_BOARD]
 				});
 			} else if (!legs && ask.holes.has(name)) {
 				faults.push({
@@ -192,7 +193,8 @@ class Bench {
 
 		const ways = waysToSit(footprint, holes);
 		const whole = known.every((leg) => holes[leg]);
-		if (whole && ways.length === 0) {
+		// One leg fits somewhere, or there is no room. Two that do not are too far apart, or too near.
+		if (ways.length === 0 && Object.keys(holes).length > 1) {
 			this.faults.push({ code: 'bad_shape', at, message: misfit(name, footprint, holes) });
 			return true;
 		}
@@ -337,6 +339,9 @@ class Bench {
 			cost += Math.abs(span - Math.hypot(usual.col, usual.row)) * 0.25;
 			// The middle row of a strip, with a hole for a jumper on each side.
 			cost += Math.abs(body.top - 5) * 0.12;
+		} else if (new Set(ends.map((hole) => stripOf(hole)!)).size < ends.length) {
+			// A button lies across the channel. On one side of it, its legs share strips.
+			cost += 3;
 		}
 		if (cost >= enough || this.trouble(instance, holes)) return Infinity;
 

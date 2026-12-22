@@ -15,8 +15,9 @@ import {
 	terminalName
 } from '$lib/breadboard/board';
 import { turnStep } from '$lib/breadboard/edit';
-import type { Footprint } from '$lib/breadboard/footprints';
-import type { Point, Rotation } from '$lib/schematic/model';
+import { FOOTPRINTS, footprintOf, type Footprint } from '$lib/breadboard/footprints';
+import { BUILT_IN } from '$lib/parts/library';
+import { chipOf, type Point, type Rotation } from '$lib/schematic/model';
 import type { Fault } from './faults';
 
 /** Which hole each leg is in, by leg name. */
@@ -134,17 +135,46 @@ const stepFrom = (hole: string, step: { col: number; row: number }): string | nu
 	return holeAtOffset({ x: from.x + step.col * PITCH, y: from.y + step.row * PITCH });
 };
 
+/** The types that go on a breadboard, the ones with sockets beside it included. */
+export const ON_BOARD: readonly string[] = [
+	...Object.keys(FOOTPRINTS),
+	...BUILT_IN.map(({ kind }) => kind).filter((kind) => chipOf(kind)?.board)
+];
+
+/** How a type goes on a breadboard, in words. */
+export function sitting(kind: string): string {
+	const footprint = footprintOf(kind);
+	if (!footprint) {
+		return ON_BOARD.includes(kind)
+			? 'Beside the board. Jumpers go in its sockets, which have the names of its pins: "U1.D13".'
+			: 'Does not go on a breadboard.';
+	}
+	const { legs, shape } = footprint;
+	const names = legs.map(({ name, pin }) => (name === pin ? name : `${name} (pin ${pin})`)).join(', ');
+	if (shape.kind === 'rigid') return `Legs ${names}. They do not bend. ${example(footprint, 'e10')}`;
+	const reach = Number.isFinite(shape.maxSpan) ? `${shape.minSpan} to ${shape.maxSpan} holes apart` : 'any distance apart';
+	return `Legs ${names}, ${reach}.`;
+}
+
+const FREE = 'Give one leg only, and the rest are found.';
+
+/** Where the other legs of a part that do not bend are, with the first in `hole`. */
+function example({ legs, shape }: Footprint, hole: string | undefined): string {
+	if (hole === undefined) return FREE;
+	const steps = shape.kind === 'rigid' ? shape.at : [];
+	const rest = legs.slice(1).map((leg, i) => ({ leg: leg.name, hole: stepFrom(hole, steps[i + 1]) }));
+	if (rest.some((other) => !other.hole)) return FREE;
+	return `With ${legs[0].name} in ${hole}: ${rest.map((other) => `${other.leg} in ${other.hole}`).join(', ')}.`;
+}
+
 /** Why these holes do not fit a part, and what would. */
-export function misfit(name: string, { legs, shape }: Footprint, holes: Holes): string {
+export function misfit(name: string, footprint: Footprint, holes: Holes): string {
+	const { legs, shape } = footprint;
 	const first = holes[legs[0].name];
 	if (shape.kind === 'flexible') {
 		const second = holes[legs[1].name];
 		const span = Math.round(apart(first, second) * 10) / 10;
 		return `The legs of ${name} reach ${shape.minSpan} to ${shape.maxSpan} holes apart. ${first} and ${second} are ${span} apart.`;
 	}
-	const rest = legs.slice(1).map((leg, i) => ({ leg: leg.name, hole: stepFrom(first, shape.at[i + 1]) }));
-	const example = rest.every(({ hole }) => hole)
-		? `With ${legs[0].name} in ${first}: ${rest.map(({ leg, hole }) => `${leg} in ${hole}`).join(', ')}.`
-		: 'Give one leg only, and the rest are found.';
-	return `The legs of ${name} do not bend, and do not fit there. ${example}`;
+	return `The legs of ${name} do not bend, and do not fit there. ${example(footprint, first)}`;
 }

@@ -503,6 +503,9 @@ Claude Desktop, Cursor and most others take the same as JSON:
 }
 ```
 
+Schematics and breadboards both work. On a breadboard the agent says what is
+joined, and repath chooses the holes and the jumpers.
+
 It reads and writes `.repath` files in that folder and nothing else. It talks to
 the program that started it, opens no port and sends nothing anywhere. How it is
 made, and why: [docs/design/agents.md](docs/design/agents.md).

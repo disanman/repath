@@ -38,8 +38,8 @@ export const PART_LIMIT = 500;
 
 /** Something to look at in a circuit that was nevertheless written. */
 export interface Check {
-	/** An error keeps the circuit from running. */
-	level: 'error' | 'warning';
+	/** An error keeps the circuit from running. A note is only to be known. */
+	level: 'error' | 'warning' | 'note';
 	message: string;
 }
 
@@ -142,9 +142,12 @@ function readNets(compiled: CompileResult, schematic: Schematic, parts: readonly
 			.map((ref) => netNameOf(ref.instance))
 			.find((name): name is string => name !== null && usable(name, parts));
 		// Where nobody named it, a pin of the Uno says more than one of a resistor.
-		const board = pins.findIndex((ref) => chipOf(ref.instance.kind)?.board);
+		const onBoard = pins.find((ref) => chipOf(ref.instance.kind)?.board);
+		// Of its pins that are one, the first is the one people know it by: 5V, and not IOREF.
+		const same = onBoard && chipOf(onBoard.instance.kind)!.joined?.find((list) => list.includes(onBoard.pin.name));
+		const pin = onBoard && `${onBoard.instance.name}.${same?.[0] ?? onBoard.pin.name}`;
 		nets.push({
-			name: given ?? written[Math.max(board, 0)],
+			name: given ?? pin ?? written[0],
 			named: given !== undefined,
 			pins: written,
 			indices: [net.index]
@@ -303,7 +306,8 @@ export function writeCircuit(description: Description): Written {
 	if (faults.length > 0) throw new Refusal(faults);
 	if (onBoard) {
 		const breadboard = plug(wired!, { holes, jumpers: description.jumpers }, givenPins(parts));
-		return { text: serialize(flat(wired!), probes, run, breadboard), notes: notesOn(wired!) };
+		const text = serialize(flat(wired!), probes, run, breadboard);
+		return { text, notes: [...notesOn(wired!), ...namesLost(wired!, readCircuit(text))] };
 	}
 	return { text: serialize(draw(wired!), probes, run), notes: notesOn(wired!) };
 }
@@ -427,7 +431,10 @@ export function editCircuit(circuit: Circuit, patch: Patch, { redraw = false }: 
 	if (was && !moves && signature(was) === signature(wired!)) {
 		return { text: inPlace(circuit, parts, patch.probes === undefined ? null : probes, run), notes: [] };
 	}
-	if (opened.breadboard) return { text: replug(circuit, opened.breadboard, wired!, parts, patch, probes, run), notes: notesOn(wired!) };
+	if (opened.breadboard) {
+		const text = replug(circuit, opened.breadboard, wired!, parts, patch, probes, run);
+		return { text, notes: [...notesOn(wired!), ...namesLost(wired!, readCircuit(text))] };
+	}
 	const drawing = opened.schematic;
 	if (!redraw && !(was && shape(draw(was)) === shape(drawing))) {
 		refuse({
@@ -668,6 +675,14 @@ function notesOn(wired: Wired): Check[] {
 				message: `Only ${net.pins[0]} is on the net ${net.name}, so it joins nothing.${near ? ` Did you mean ${near}?` : ''}`
 			};
 		});
+}
+
+/** A board has nowhere to write the name of a net, so say what each one is called from now on. */
+function namesLost(wired: Wired, { nets }: Circuit): Check[] {
+	const renamed = wired.nets
+		.filter((net) => net.name !== null && net.name !== GROUND && net.pins.length > 1)
+		.map((net) => `${net.name} is now ${nets.find((other) => other.pins.includes(net.pins[0]))!.name}`);
+	return renamed.length === 0 ? [] : [{ level: 'note', message: `A breadboard keeps no net names. ${renamed.slice(0, 12).join(', ')}.` }];
 }
 
 // -- drawing ----------------------------------------------------------------

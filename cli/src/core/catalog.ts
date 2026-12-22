@@ -18,6 +18,7 @@ import {
 } from '$lib/schematic/model';
 import { formatWithUnit, parseQuantity, parseValue } from '$lib/units';
 import { choices, nearest, type Fault } from './faults';
+import { sitting } from './holes';
 
 export type Params = Record<string, number | string>;
 
@@ -221,6 +222,8 @@ export interface PartDetail extends PartSummary {
 	pins: PinDetail[];
 	params: ParamDetail[];
 	/** What the model leaves out. */
+	/** How it goes on a breadboard, in words. */
+	breadboard: string;
 	caveat?: string;
 }
 
@@ -264,6 +267,7 @@ export function describeType(kind: string): PartDetail {
 			...(param.description ? { description: param.description } : {}),
 			...(isAdvanced(param) ? { advanced: true as const } : {})
 		})),
+		breadboard: sitting(kind),
 		...(entry?.caveat ? { caveat: entry.caveat } : {})
 	};
 }
