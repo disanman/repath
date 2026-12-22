@@ -45,7 +45,8 @@ export class Workspace {
 
 	constructor(folder: string) {
 		if (!statSync(folder).isDirectory()) throw new Error(`${folder} is not a folder.`);
-		this.root = realpathSync(folder);
+		// The native one, as `realpath` below is: the other keeps the short names of Windows, and the two would not compare.
+		this.root = realpathSync.native(folder);
 	}
 
 	async list(): Promise<{ files: Listed[]; more: boolean }> {
@@ -75,7 +76,10 @@ export class Workspace {
 		if (stored) return stored;
 		const { files } = await this.list();
 		const names = files.map(({ file }) => file);
-		const near = nearest(name, names);
+		// By the names alone: the ending is the same in all of them, and would make any two look alike.
+		const stem = (file: string) => file.slice(0, -EXTENSION.length);
+		const like = nearest(stem(name), names.map(stem));
+		const near = like && `${like}${EXTENSION}`;
 		return refuse({
 			code: 'no_such_file',
 			at: 'file',

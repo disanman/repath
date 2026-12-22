@@ -55,6 +55,9 @@ const plain = (text: string) => text.toLowerCase().replace(/[\s_\-]/g, '');
 export function nearest(word: string, among: Iterable<string>): string | undefined {
 	const target = plain(word);
 	if (target === '') return undefined;
+	// `c` for `collector`: said short, as long as it can only be the one.
+	const begun = [...among].filter((candidate) => plain(candidate).startsWith(target));
+	if (begun.length === 1) return begun[0];
 	let best: string | undefined;
 	// Of a name of a letter or two, every other is one edit away: that says nothing.
 	let least = target.length < 3 ? 1 : Math.max(1, Math.floor(target.length / 3)) + 1;

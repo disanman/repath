@@ -11,6 +11,19 @@ early entries point at those instead.
 
 ---
 
+## 21 December 2026 — Circuits by an AI agent
+
+**An AI agent can make, check, run and share a circuit.** repath is now also an
+MCP server, for Claude, Cursor and others. The agent names the parts and what
+each pin is on, and repath draws the circuit. It measures the run in numbers,
+changes values, and gives you a link or a file to open in the app. For now it
+makes schematics. Breadboards it can read, run and measure.
+
+It is run from a checkout, and works in one folder that you name. See the README.
+([#PR](https://github.com/repath-sim/repath/pull/PR))
+
+---
+
 ## 21 December 2026 — repath from the command line
 
 **A circuit can be checked and run without the browser.** `repath check` lists

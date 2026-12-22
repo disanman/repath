@@ -180,9 +180,8 @@ function readSignals(circuit: Circuit, asked: string[] | undefined): Signal[] {
 
 /** A circuit that cannot be compiled is not run. */
 function mustCompile(circuit: Circuit): void {
-	const { errors } = circuit.compiled;
-	if (errors.length === 0) return;
-	throw new Refusal(errors.map((message) => ({ code: 'cannot_run', message })));
+	const errors = circuit.checks.filter((check) => check.level === 'error');
+	if (errors.length > 0) throw new Refusal(errors.map(({ message }) => ({ code: 'cannot_run', message })));
 }
 
 /** The engine's failure in the circuit's own names. */

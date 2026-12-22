@@ -10,13 +10,15 @@ const ENGINE = path('../web/src/lib/wasm/repath_bg.wasm');
 export default defineConfig({
 	publicDir: false,
 	resolve: {
-		alias: {
-			$lib: path('../web/src/lib'),
-			$cli: path('./src'),
+		alias: [
+			{ find: '$lib', replacement: path('../web/src/lib') },
+			{ find: '$cli', replacement: path('./src') },
 			// For the suite, which is outside this folder and so finds no package by itself.
-			'@modelcontextprotocol/client/stdio': path('./node_modules/@modelcontextprotocol/client/dist/stdio.mjs'),
-			'@modelcontextprotocol/client': path('./node_modules/@modelcontextprotocol/client/dist/index.mjs')
-		}
+			...['', '/stdio'].map((entry) => ({
+				find: new RegExp(`^@modelcontextprotocol/client${entry}$`),
+				replacement: path(`./node_modules/@modelcontextprotocol/client/dist${entry || '/index'}.mjs`)
+			}))
+		]
 	},
 	// One file with everything in it, so that running it needs no install.
 	ssr: { noExternal: true },
@@ -37,6 +39,7 @@ export default defineConfig({
 		include: ['../tests/cli/**/*.test.ts'],
 		environment: 'node',
 		// The same reason as in web/vitest.config.ts: a hang, not a slow machine.
-		testTimeout: 30_000
+		testTimeout: 30_000,
+		hookTimeout: 30_000
 	}
 });

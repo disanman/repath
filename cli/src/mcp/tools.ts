@@ -89,10 +89,15 @@ export const toolsOf = (files: Workspace): Tool[] => [
 		}),
 		output: z.object({
 			parts: z.array(z.object({ type: z.string(), name: z.string(), description: z.string() })),
-			total: z.number().describe('How many fit, shown or not')
+			total: z.number().describe('How many fit, shown or not'),
+			note: z.string().optional()
 		}),
 		reads: true,
-		run: ({ query, limit }) => searchTypes(query ?? '', limit)
+		run: ({ query, limit }) => {
+			const found = searchTypes(query ?? '', limit);
+			if (found.total > 0) return found;
+			return { ...found, note: 'No part fits. Search for one kind of part, or leave out query to list every type.' };
+		}
 	}),
 
 	tool({
