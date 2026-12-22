@@ -2,13 +2,16 @@
  * Checks the built site for what the 3D board promises: someone who never
  * opens a board in 3D downloads none of it.
  *
- * Two things, read off `build/` after `vite build`:
+ * Three things, read off `build/` after `vite build`:
  *
  * 1. No file loaded on a first visit holds three.js. A first visit loads the
- *    entry, every route node, and whatever those import statically.
+ *    entry, every route node but the embed's, and whatever those import
+ *    statically.
  * 2. What the 3D board adds, three.js included, is within its budget.
+ * 3. An embed (`/embed`), which is a page inside somebody else's, is within
+ *    its own, and holds no three.js either.
  *
- * Raising the budget is a decision made in a pull request, as `RUST_VERSION`
+ * Raising a budget is a decision made in a pull request, as `RUST_VERSION`
  * is in `ci.yml`.
  */
 import { readFileSync, readdirSync } from 'node:fs';
@@ -18,6 +21,10 @@ import { gzipSync } from 'node:zlib';
 
 /** The most the 3D board may add to a visit that opens one, gzipped, in bytes. */
 const BUDGET = 200_000;
+/** The most scripts an embed may load, gzipped, in bytes. */
+const EMBED_BUDGET = 260_000;
+/** An attribute only the embed's page has, which is how its node is told from the others. */
+const EMBED_MARK = 'data-embed';
 /** A name only three.js's renderer has, and that minifying keeps: it is an exported class. */
 const MARK = 'WebGLRenderer';
 
@@ -56,7 +63,12 @@ function closure(roots) {
 const gzipped = (file) => gzipSync(sources.get(file)).length;
 const kB = (bytes) => `${(bytes / 1000).toFixed(1)} kB`;
 
-const first = closure([...sources.keys()].filter((file) => file.startsWith('entry/') || file.startsWith('nodes/')));
+const entries = [...sources.keys()].filter((file) => file.startsWith('entry/'));
+const nodes = [...sources.keys()].filter((file) => file.startsWith('nodes/'));
+const embeds = nodes.filter((file) => sources.get(file).includes(EMBED_MARK));
+const first = closure([...entries, ...nodes.filter((file) => !embeds.includes(file))]);
+// The layout's node and the error page's are numbered first, and every page loads them.
+const embed = closure([...entries, ...nodes.filter((file) => /^nodes\/[01]\./.test(file)), ...embeds]);
 const marked = [...sources.keys()].filter((file) => sources.get(file).includes(MARK));
 
 let failed = false;
@@ -64,8 +76,12 @@ if (marked.length === 0) {
 	console.error(`no script holds ${MARK}: the check has nothing to look at`);
 	failed = true;
 }
+if (embeds.length !== 1) {
+	console.error(`${embeds.length} pages hold ${EMBED_MARK}, and the embed is one`);
+	failed = true;
+}
 for (const file of marked) {
-	if (!first.has(file)) continue;
+	if (!first.has(file) && !embed.has(file)) continue;
 	console.error(`${file} holds three.js and is loaded on a first visit`);
 	failed = true;
 }
@@ -79,6 +95,12 @@ console.log(`first visit: ${kB([...first].reduce((sum, file) => sum + gzipped(fi
 console.log(`3D board: ${kB(size)} gzipped in ${added.length} scripts (budget ${kB(BUDGET)})`);
 if (size > BUDGET) {
 	console.error(`the 3D board is over its budget by ${kB(size - BUDGET)}`);
+	failed = true;
+}
+const embedSize = [...embed].reduce((sum, file) => sum + gzipped(file), 0);
+console.log(`embed: ${kB(embedSize)} gzipped in ${embed.size} scripts (budget ${kB(EMBED_BUDGET)})`);
+if (embedSize > EMBED_BUDGET) {
+	console.error(`the embed is over its budget by ${kB(embedSize - EMBED_BUDGET)}`);
 	failed = true;
 }
 process.exit(failed ? 1 : 0);

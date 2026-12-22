@@ -28,6 +28,9 @@
 	import { Button } from '$lib/ui';
 	import { CANVAS_PALETTE } from '$lib/theme';
 
+	/** `bare`: the plot alone, for the embedded page, which has no room for the panel beside it. */
+	let { bare = false }: { bare?: boolean } = $props();
+
 	let canvas = $state<HTMLCanvasElement | null>(null);
 	let host = $state<HTMLDivElement | null>(null);
 	let size = $state({ width: 0, height: 0 });
@@ -1137,13 +1140,13 @@
 	});
 </script>
 
-<div class="scope">
+<div class="scope" class:bare>
 	{#if app.analysis === 'frequency'}
 		<BodePlot />
 	{:else if app.analysis === 'dc'}
 		<SweepPlot />
 	{:else}
-	<div class="stack" class:split={app.spectrum.on}>
+	<div class="stack" class:split={app.spectrum.on && !bare}>
 	<div class="plot" bind:this={host}>
 		<canvas
 			aria-label="Scope traces"
@@ -1204,13 +1207,13 @@
 				{#each readout.logic as entry (entry.key)}
 					<span class="value" style:color={entry.colour}>{entry.label} = {entry.text}</span>
 				{/each}
-				{#if marker === null}
+				{#if marker === null && !bare}
 					<span class="hint">shift-click: measure Δ</span>
 				{/if}
 			</div>
 		{/if}
 	</div>
-	{#if app.spectrum.on}
+	{#if app.spectrum.on && !bare}
 		<SpectrumPlot
 			time={app.result?.time ?? null}
 			samples={spectrumOf?.samples ?? null}
@@ -1224,6 +1227,7 @@
 	</div>
 	{/if}
 
+	{#if !bare}
 	<SignalsPanel bind:measuring bind:separate traceCount={traces.length}>
 		{#snippet actions()}
 			{#if app.analysis === 'transient'}
@@ -1348,6 +1352,7 @@
 		{/if}
 		{/snippet}
 	</SignalsPanel>
+	{/if}
 </div>
 
 <style>
@@ -1424,6 +1429,10 @@
 		.scope {
 			grid-template-columns: minmax(0, 1fr) 160px;
 		}
+	}
+
+	.scope.bare {
+		grid-template-columns: minmax(0, 1fr);
 	}
 
 	.stack {

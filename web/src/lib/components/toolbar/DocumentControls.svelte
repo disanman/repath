@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { Eraser, FileDown, FolderOpen, Grid3x3, ListOrdered, Redo2, Share2, Undo2, Workflow } from '@lucide/svelte';
+	import { CodeXml, Eraser, FileDown, FolderOpen, Grid3x3, ListOrdered, Redo2, Share2, Undo2, Workflow } from '@lucide/svelte';
 	import { Button, Menu, MenuItem, MenuSeparator, Select, ToolbarSeparator } from '$lib/ui';
 	import { SYMBOL_STANDARDS } from '$lib/schematic/symbols';
 	import {
 		clearAndReport,
+		copyEmbedAndReport,
 		copyStepsAndReport,
 		newBreadboardAndReport,
 		openAsSchematicAndReport,
@@ -91,4 +92,14 @@
 
 <Button onclick={() => shareAndReport(app, share)} title="Copy a link that contains the circuit">
 	<Share2 /> Share
+</Button>
+<Button
+	variant="ghost"
+	size="icon"
+	disabled={empty}
+	onclick={() => copyEmbedAndReport(app)}
+	title="Copy embed code: this circuit, live, in a web page"
+	aria-label="Copy embed code"
+>
+	<CodeXml />
 </Button>

@@ -904,8 +904,14 @@ class AppState {
 	 * editing comes back, and an edit then puts the stopped run away.
 	 */
 	get locked(): boolean {
-		return this.operating;
+		return this.playerOnly || this.operating;
 	}
+
+	/**
+	 * Set by the embedded page: the circuit is run and operated there and never
+	 * edited, whether or not a run is going.
+	 */
+	playerOnly = $state(false);
 
 	/** A part or a wire in the hand is put down when a run starts: it could not be used. */
 	private putDownTool(): void {
@@ -2558,6 +2564,11 @@ class AppState {
 			acquiring.setLogic(instance.name, isHighAt(instance, at, flips) ? 'high' : 'low');
 		}
 		return true;
+	}
+
+	/** Whether a push-button is being held down. */
+	get pressing(): boolean {
+		return this.held !== null;
 	}
 
 	/** The push-button being held down, and the instant of the run it went down at. */
