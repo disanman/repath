@@ -23,7 +23,7 @@ code: 104 is 100 nF.
 **The Uno's pins can be read from the front.** Each name is also on the
 outside of its header, and what stands on the board is there: the USB socket
 with its opening, the jack, the chip in its socket, the crystal.
-([#NNN](https://github.com/repath-sim/repath/pull/NNN))
+([#142](https://github.com/repath-sim/repath/pull/142))
 
 ---
 
