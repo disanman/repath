@@ -1,7 +1,7 @@
 // The page's side of the in-browser Arduino compiler (compile.worker.ts).
 
-import { later } from '../i18n';
 import { assets } from '$app/paths';
+import { explain } from './messages';
 import { prepareArduinoSketch, sketchIncludes } from './sketch';
 
 export interface CompileRequest {
@@ -21,9 +21,6 @@ export type CompileReply =
 
 /** The pinned toolchain release (and its corresponding source). */
 export const TOOLCHAIN_RELEASE_URL = 'https://github.com/repath-sim/avr-toolchain-wasm/releases/tag/v1.0.0';
-
-/** The libraries a sketch can include, for the message when it names another. */
-export const LIBRARIES = ['EEPROM', 'LiquidCrystal_I2C', 'SPI', 'Servo', 'SoftwareSerial', 'Wire'];
 
 /**
  * Where the compiler's files are served: the site's own static/avr (made by
@@ -156,16 +153,4 @@ export function compileSketch(
 	);
 	queue = job.catch(() => {});
 	return job;
-}
-
-/** The compiler's messages, with a missing library said plainly first. */
-function explain(error: string, includes: string[]): string {
-	const missing = error.match(/fatal error: ([^:\n]+): No such file or directory/)?.[1];
-	if (!missing || !includes.includes(missing)) return error;
-	return (
-		later(
-			'Library not found: {library}. The libraries that can be used here are {libraries}, and the Arduino core.\n\n{details}',
-			{ library: missing, libraries: LIBRARIES.join(', '), details: error }
-		)
-	);
 }

@@ -457,6 +457,10 @@ export function railWarningsBeyond(inside: readonly string[], whole: readonly st
 /** What is said of a drawing with nothing at 0 V. Named, so that a face with no symbols can say it another way. */
 export const NO_GROUND = later('No ground. Add a ground symbol as the 0 V reference.');
 
+/** What is said of a microcontroller with nothing to run. */
+export const noProgram = (name: string) =>
+	later('{name} has no program loaded. Load a .hex file in the inspector.', { name });
+
 /**
  * `ties` are conductors the drawing does not show, joined to the ones the
  * blocks' unfolding adds: a lowered breadboard's strips, jumpers and legs.
@@ -1146,9 +1150,7 @@ function compileFresh(
 		const name = instance.name;
 		const firmware = str(instance, 'firmware').trim();
 		if (!firmware) {
-			warnings.push(
-				later('{name} has no program loaded. Load a .hex file in the inspector.', { name })
-			);
+			warnings.push(noProgram(name));
 			return;
 		}
 		const supply = analogOf(instance, positiveSupply(chip)!);
