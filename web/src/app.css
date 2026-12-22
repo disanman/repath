@@ -332,11 +332,20 @@
 	}
 }
 
+/*
+	In a right-to-left language the page is mirrored, and three things are not:
+	a value with its unit, code, and a drawing with whatever is placed over it.
+*/
+[dir='rtl'] :is(.font-mono, code, kbd, pre, canvas, input[inputmode='decimal'], .readout, .tones, .facts, .measures dd) {
+	direction: ltr;
+	unicode-bidi: isolate;
+}
+
 /* For keyboard users: straight to the drawing, past a hundred palette buttons. */
 .skip-link {
 	position: fixed;
 	top: 0.5rem;
-	left: 0.5rem;
+	inset-inline-start: 0.5rem;
 	z-index: 100;
 	padding: 0.4rem 0.75rem;
 	border-radius: var(--radius-control);

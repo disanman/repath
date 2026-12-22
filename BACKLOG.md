@@ -390,8 +390,9 @@ because each step is what makes the next one worth having:
 ## Could
 
 - [ ] **Light theme**, and a high-contrast mode.
-- [ ] **Spanish and other translations.** The audience for a free simulator is not
-      only English-speaking.
+- [x] **Spanish and other translations.** The audience for a free simulator is not
+      only English-speaking. Spanish is in; the way in for others is
+      `docs/design/i18n.md`.
 - [ ] **Guided lessons** — a circuit plus a question, for people learning rather
       than designing.
 - [ ] **Circuit gallery** with shareable links, seeded with classic circuits.

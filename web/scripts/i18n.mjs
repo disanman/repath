@@ -171,7 +171,8 @@ function readComponent(code, path) {
 
 for (const path of files) {
 	const code = readFileSync(path, 'utf8');
-	if (path.includes(join('lib', 'i18n'))) continue;
+	// The layer itself says only what joins a list.
+	if (path.includes(join('lib', 'i18n')) && !path.endsWith('index.ts')) continue;
 	if (path.endsWith('.svelte')) readComponent(code, path);
 	else readScript(code, path, 1);
 }

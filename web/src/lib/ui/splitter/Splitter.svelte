@@ -34,6 +34,9 @@
 		return vertical ? event.clientX : event.clientY;
 	}
 
+	/** The page is mirrored in a right-to-left language, and a side panel is on the other side. */
+	const growsRight = () => (grow === 'right') !== (document.documentElement.dir === 'rtl');
+
 	function onpointerdown(event: PointerEvent) {
 		if (event.button !== 0) return;
 		event.preventDefault();
@@ -44,7 +47,7 @@
 	function onpointermove(event: PointerEvent) {
 		if (!start) return;
 		const delta = coordinate(event) - start.at;
-		onResize(start.size + (grow === 'right' ? delta : -delta));
+		onResize(start.size + (vertical && growsRight() ? delta : -delta));
 	}
 
 	function onpointerup(event: PointerEvent) {
@@ -56,8 +59,11 @@
 
 	function onkeydown(event: KeyboardEvent) {
 		const step = event.shiftKey ? 48 : 16;
-		const bigger = { right: 'ArrowRight', left: 'ArrowLeft', up: 'ArrowUp' }[grow];
-		const smaller = { right: 'ArrowLeft', left: 'ArrowRight', up: 'ArrowDown' }[grow];
+		const [bigger, smaller] = !vertical
+			? ['ArrowUp', 'ArrowDown']
+			: growsRight()
+				? ['ArrowRight', 'ArrowLeft']
+				: ['ArrowLeft', 'ArrowRight'];
 		if (event.key === bigger) onResize(size + step);
 		else if (event.key === smaller) onResize(size - step);
 		else if (event.key === 'Home') onResize(min);
@@ -91,9 +97,9 @@
 	class="group absolute z-20 touch-none outline-none select-none {vertical
 		? 'inset-y-0 w-1.5 cursor-col-resize'
 		: 'inset-x-0 h-1.5 cursor-row-resize'} {grow === 'right'
-		? 'right-0'
+		? 'end-0'
 		: grow === 'left'
-			? 'left-0'
+			? 'start-0'
 			: 'top-0'} {className}"
 >
 	<!-- A hairline that lights up on hover, focus or drag, so the handle is findable but quiet. -->
@@ -101,7 +107,7 @@
 		class="pointer-events-none absolute bg-accent opacity-0 transition-opacity group-hover:opacity-70 group-focus-visible:opacity-100 {start
 			? 'opacity-100'
 			: ''} {vertical
-			? `inset-y-0 w-0.5 ${grow === 'right' ? 'right-0' : 'left-0'}`
+			? `inset-y-0 w-0.5 ${grow === 'right' ? 'end-0' : 'start-0'}`
 			: 'inset-x-0 top-0 h-0.5'}"
 	></span>
 </div>

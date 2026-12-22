@@ -40,9 +40,9 @@
 	const cardProblem = $derived.by(() => {
 		if (card || !text.trim()) return null;
 		const cards = parseModelCards(text);
-		if (cards.length === 0) return 'No .model card found.';
+		if (cards.length === 0) return t('No .model card found.');
 		const types = [...new Set(cards.map((c) => c.type))].join(', ');
-		return `A ${types} card does not fit a ${label}.`;
+		return t('A {types} card does not fit this part: {part}.', { types, part: label });
 	});
 
 	/**

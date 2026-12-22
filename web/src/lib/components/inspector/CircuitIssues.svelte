@@ -75,7 +75,7 @@
 			<CircleX class="size-3.5" />
 			{failure.kind === 'singular' ? t('Singular matrix') : t('No convergence')}
 			{#if failure.time !== null && failure.time > 0}
-				<span class="ml-auto font-mono text-3xs font-normal opacity-70"
+				<span class="ms-auto font-mono text-3xs font-normal opacity-70"
 					>{t('at {time}', { time: formatWithUnit(failure.time, 's') })}</span
 				>
 			{/if}
@@ -84,7 +84,7 @@
 			{#each failure.parts as id, i (id)}
 				<li>
 					<Pressable
-						class="cursor-pointer border-0 bg-transparent p-0 text-left font-semibold text-fg hover:underline"
+						class="cursor-pointer border-0 bg-transparent p-0 text-start font-semibold text-fg hover:underline"
 						onclick={() => (app.selection = [id])}>{failure.partNames[i]}</Pressable
 					>
 				</li>
@@ -152,7 +152,7 @@
 	<section class="flex flex-col gap-1.5 rounded-md border border-warn/30 bg-warn/5 p-2" aria-label={t('Board mistakes')}>
 		<h3 class="m-0 flex items-center gap-1.5 text-2xs font-semibold text-warn">
 			<TriangleAlert class="size-3.5" /> {t('Check the board')}
-			<span class="ml-auto font-mono text-3xs font-normal opacity-70">{mistakes.length}</span>
+			<span class="ms-auto font-mono text-3xs font-normal opacity-70">{mistakes.length}</span>
 		</h3>
 		<ul class="m-0 flex list-none flex-col gap-1 p-0 text-2xs leading-snug text-strong">
 			{#each mistakes.slice(0, SHOWN) as mistake (mistake.id)}
@@ -163,7 +163,7 @@
 				>
 					{#if mistake.select}
 						<Pressable
-							class="cursor-pointer border-0 bg-transparent p-0 text-left text-strong hover:underline"
+							class="cursor-pointer border-0 bg-transparent p-0 text-start text-strong hover:underline"
 							onclick={() => (app.selection = [mistake.select!])}>{say(mistake.message)}</Pressable
 						>
 					{:else}
@@ -182,7 +182,7 @@
 	<section class="flex flex-col gap-1.5 rounded-md border border-warn/30 bg-warn/5 p-2">
 		<h3 class="m-0 flex items-center gap-1.5 text-2xs font-semibold text-warn">
 			<TriangleAlert class="size-3.5" /> {t('Check the wiring')}
-			<span class="ml-auto font-mono text-3xs font-normal opacity-70">{warnings.length}</span>
+			<span class="ms-auto font-mono text-3xs font-normal opacity-70">{warnings.length}</span>
 		</h3>
 		<ul class="m-0 flex list-none flex-col gap-1 p-0 text-2xs leading-snug text-strong">
 			{#each warnings.slice(0, SHOWN) as warning, i (i)}

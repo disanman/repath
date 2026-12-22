@@ -11,6 +11,21 @@ early entries point at those instead.
 
 ---
 
+## 22 December 2026 — In Spanish
+
+**repath speaks Spanish.** It starts in the language the browser asks for. The
+language menu in the toolbar changes it, and so does the command palette; this
+device remembers. The parts, the examples, the inspector, the scope and what the
+app says of a circuit are translated, and search finds a part by its Spanish name,
+by the names other countries give it (*condensador*, *resistencia*, *bobina*) and
+by its English one. A saved circuit, a link and a run are the same in any
+language. The Spanish has not been read by a native speaker yet: corrections are
+welcome, and CONTRIBUTING says how. What the engine and the Arduino compiler say
+is still in English.
+([#PR](https://github.com/repath-sim/repath/pull/PR))
+
+---
+
 ## 22 December 2026 — A model card keeps its temperature parameters
 
 **`EG`, `XTB` and `TNOM` on a `.model` card are used.** They were dropped without

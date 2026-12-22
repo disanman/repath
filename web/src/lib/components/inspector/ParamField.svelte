@@ -294,11 +294,11 @@
 						apply(joinValue(split(value).mantissa, next === UNIT_KEY ? '' : next))}
 					aria-label={t('{name} scale', { name })}
 					size="sm"
-					class="h-full rounded-none border-0 border-l border-border bg-transparent px-1.5 font-mono"
+					class="h-full rounded-none border-0 border-s border-border bg-transparent px-1.5 font-mono"
 				/>
 			{/if}
 			{#if param.unit}
-				<span class="shrink-0 border-l border-border px-2 font-mono text-3xs text-muted">
+				<span class="shrink-0 border-s border-border px-2 font-mono text-3xs text-muted">
 					{param.unit}
 				</span>
 			{/if}

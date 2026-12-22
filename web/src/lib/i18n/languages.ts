@@ -16,7 +16,10 @@ export interface LanguageInfo {
  * Listed here is offered. A language is added when its file is nearly complete,
  * so that nobody is given a screen half in English.
  */
-export const LANGUAGES: readonly LanguageInfo[] = [{ tag: 'en', name: 'English', english: 'English', reviewed: true }];
+export const LANGUAGES: readonly LanguageInfo[] = [
+	{ tag: 'en', name: 'English', english: 'English', reviewed: true },
+	{ tag: 'es', name: 'Español', english: 'Spanish' }
+];
 
 /** Longer, accented text made from the English, to find what is clipped and what is not translated. */
 export const PSEUDO = 'en-XA';

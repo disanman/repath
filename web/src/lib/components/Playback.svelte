@@ -29,13 +29,19 @@
 	/** What a setting comes to, against the clock on the wall, with this window. */
 	function against(speed: number | 'real'): string {
 		const rate = speed === 'real' ? 1 : (app.stopTime / 4) * speed;
-		if (Math.abs(rate - 1) < 1e-9) return 'real time';
-		return rate > 1 ? `${formatValue(rate, 3)}× real time` : `1/${formatValue(1 / rate, 3)} real time`;
+		if (Math.abs(rate - 1) < 1e-9) return t('real time');
+		return rate > 1
+			? t('{rate}× real time', { rate: formatValue(rate, 3) })
+			: t('1/{rate} real time', { rate: formatValue(1 / rate, 3) });
 	}
 
 	function describe(speed: number | 'real'): string {
-		if (speed === 'real') return 'Real time: 1 s simulated per 1 s';
-		return `${speed}×: one window per ${formatValue(4 / speed, 2)} s (${against(speed)})`;
+		if (speed === 'real') return t('Real time: 1 s simulated per 1 s');
+		return t('{speed}×: one window per {seconds} s ({against})', {
+			speed,
+			seconds: formatValue(4 / speed, 2),
+			against: against(speed)
+		});
 	}
 
 	const started = $derived(app.acquiring !== null);
@@ -112,7 +118,7 @@
 		</Button>
 
 		<!-- Running, the clock is the one number on the panel that is moving. -->
-		<span class="min-w-[4.5rem] text-right font-mono {app.playing ? 'text-fg' : 'text-muted'}">
+		<span class="min-w-[4.5rem] text-end font-mono {app.playing ? 'text-fg' : 'text-muted'}">
 			{formatWithUnit(app.playbackTime, 's', 3)}
 		</span>
 		{#if lagging}
@@ -167,9 +173,9 @@
 					onclick={() => (app.playbackSpeed = speed)}
 					title={describe(speed)}
 					class="h-6.5 px-1.5 font-mono {app.playbackSpeed === speed ? 'z-10' : ''} {i > 0
-						? '-ml-px rounded-l-none'
+						? '-ms-px rounded-s-none'
 						: ''} {i < SPEEDS.length - 1
-						? 'rounded-r-none'
+						? 'rounded-e-none'
 						: ''}"
 				>
 					{speed === 'real' ? '1:1' : `${speed}×`}

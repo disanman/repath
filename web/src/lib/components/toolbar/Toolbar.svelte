@@ -96,7 +96,7 @@
 		>
 			<Search />
 			<span class="max-[1200px]:hidden">{t('Find…')}</span>
-			<kbd class="ml-auto font-mono text-3xs max-[1200px]:hidden">Ctrl K</kbd>
+			<kbd class="ms-auto font-mono text-3xs max-[1200px]:hidden">Ctrl K</kbd>
 		</Button>
 		<span class="contents narrow:hidden"><ToolbarSeparator /></span>
 

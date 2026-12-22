@@ -166,7 +166,7 @@
 {#snippet shelfHeading(id: string, label: string, count: number)}
 	<ChevronRight class="size-3 transition-transform {folded.has(id) ? '' : 'rotate-90'}" />
 	{label}
-	<span class="ml-auto font-mono text-3xs font-normal tracking-normal opacity-60">{count}</span>
+	<span class="ms-auto font-mono text-3xs font-normal tracking-normal opacity-60">{count}</span>
 {/snippet}
 
 <div class="flex h-full min-h-0 w-full min-w-0 flex-col">
@@ -296,7 +296,7 @@
 						<Disclosure
 							open={!folded.has(section.id)}
 							onOpenChange={() => toggleShelf(section.id)}
-							triggerClass="group flex w-full cursor-pointer items-center gap-1 rounded border-0 bg-transparent px-0.5 py-1 text-left eyebrow hover:text-fg"
+							triggerClass="group flex w-full cursor-pointer items-center gap-1 rounded border-0 bg-transparent px-0.5 py-1 text-start eyebrow hover:text-fg"
 						>
 							{#snippet trigger()}
 								{@render shelfHeading(section.id, tr(section.label), shelf.length)}
