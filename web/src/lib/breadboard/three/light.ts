@@ -1,7 +1,7 @@
 /**
  * The light the 3D board stands in: a small room with a large soft lamp
  * overhead and to the left, a long strip on the far side and a dim one near,
- * rendered once and blurred, so metal has something to reflect and a dark
+ * rendered once and filtered, so metal has something to reflect and a dark
  * part has an edge. And the one light that casts shadows, from that lamp.
  */
 
@@ -61,7 +61,8 @@ export function roomLight(renderer: WebGLRenderer): WebGLRenderTarget {
 	add([9.9, 0.1, 9.9], [0, -2, 0], new Color(0.2, 0.2, 0.21));
 	for (const [size, at, bright] of LAMPS) add(size, at, new Color(bright, bright, bright * 1.02));
 	const generator = new PMREMGenerator(renderer);
-	const target = generator.fromScene(room, 0.03, 0.1, 30);
+	// No blur of its own first: the filter for each roughness is one, and with no GPU a second takes half a second.
+	const target = generator.fromScene(room, 0, 0.1, 30);
 	generator.dispose();
 	box.dispose();
 	for (const material of made) material.dispose();

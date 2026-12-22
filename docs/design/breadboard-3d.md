@@ -1099,7 +1099,10 @@ to about 300 ms, and no one part of it is to blame: the reflected room is a
 third, shadows a quarter, antialiasing a fifth. A board is flat by default
 there, as the probe says. For one who picks 3D all the same it is the same
 picture with half the pixels (`drawnRatio`), about 165 ms: slower than it
-was, and still not a thing to build in.
+was, and still not a thing to build in. The first board of a visit takes 4.6 s
+there, where it took 2.2: 1.5 of it is the reflected room, which three.js
+filters at 256 pixels a side at the least. It is not blurred before that: two
+more passes over it (0.6 s) that no one can see.
 
 A new board, its shadows and its first frame took 15 to 23 ms before and takes
 15 to 30 ms, on the same card. The lenses' materials are kept from one board to
