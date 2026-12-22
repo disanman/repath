@@ -433,7 +433,7 @@
 
 <div class="stage">
 	<div class="host" bind:this={host} role="application" aria-label={t('Breadboard')}></div>
-	{#if app.locked}
+	{#if app.locked && !app.playerOnly}
 		<p class="note" role="status" data-nudged={nudged ? '' : undefined}>{t('Running. Stop to edit.')}</p>
 	{:else if note}
 		<p class="note" role="status" data-testid="board-note">{inLanguage(note)}</p>
