@@ -12,7 +12,8 @@ import type { Rect, Vec2 } from '../canvas/geometry';
 import type { Painter } from '../canvas/painter';
 import { voltageColour } from '../schematic/animate';
 import { labelPlacement, labelPosition, symbolPaths, type SymbolPaths, type Theme } from '../schematic/draw';
-import { CHAR, CRACK, drawBoardLights, drawFace, drawLight } from '../schematic/dynamic';
+import { CHAR, CRACK, drawBoardLights, drawFace, drawLight, writeSpeed } from '../schematic/dynamic';
+import { MOTOR_KIND } from '../schematic/motor';
 import type { LcdFrame } from '../schematic/lcd';
 import { ledColour, ledInk, lightLevel, type Burnout } from '../schematic/led';
 import type { MatrixFrame } from '../schematic/max7219';
@@ -266,6 +267,12 @@ export function drawModules(painter: Painter, view: BreadboardView, live: LiveBo
 		const instance = instances.get(id);
 		const face = instance && moduleOf(instance.kind)?.face;
 		if (!instance || !face) continue;
+		if (instance.kind === MOTOR_KIND) {
+			// Text is placed on the screen and not in a part's frame, so it is told its own size.
+			const sensed = live?.segmentCurrent.get(`${id}:speed`);
+			if (sensed !== undefined) writeSpeed(painter, sensed, { x: at.x + face.x, y: at.y + face.y }, 'center', view.theme.symbol, face.scale);
+			continue;
+		}
 		const faces = {
 			displays: live?.displays ?? new Map(),
 			matrices: live?.matrices,

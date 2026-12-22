@@ -69,6 +69,7 @@ import {
 	matrixDot,
 	type MatrixFrame
 } from './max7219';
+import { MOTOR_KIND, MOTOR_RADIUS, motorSpeed } from './motor';
 import { SERVO_KIND, SERVO_START_ANGLE, hornPath, servoAt, type ServoFrame } from './servo';
 
 export interface DynamicView {
@@ -251,6 +252,7 @@ export function drawDynamic(painter: Painter, view: DynamicView, visible: Rect):
 		else if (instance.kind === 'bargraph') drawBars(painter, view, instance);
 		else if (instance.kind === 'lamp') drawLamp(painter, view, instance);
 		else if (instance.kind === BUZZER_KIND) drawBuzzer(painter, view, instance);
+		else if (instance.kind === MOTOR_KIND) drawMotor(painter, view, instance);
 		else drawFace(painter, view, instance);
 	}
 }
@@ -266,6 +268,31 @@ export function drawFace(painter: Painter, view: FaceView, instance: Instance): 
 	if (instance.kind === LCD_KIND) drawLcd(painter, view, instance);
 	else if (instance.kind === MATRIX_KIND) drawMatrix(painter, view, instance);
 	else if (instance.kind === SERVO_KIND) drawServo(painter, view, instance);
+}
+
+/** A motor's speed in r/min, to three figures, with a minus when it turns backwards. */
+export function writeSpeed(painter: Painter, sensed: number, at: Vec2, align: 'center' | 'left', color: string, times = 1): void {
+	const speed = motorSpeed(sensed);
+	const shown = Math.abs(speed) < 50 ? 0 : Number(speed.toPrecision(3));
+	painter.text(`${String(shown).replace('-', '−')} r/min`, at, {
+		size: Math.min(11 * times * painter.viewport.scale, 14),
+		color,
+		align,
+		baseline: 'middle'
+	});
+}
+
+/** The speed beside a motor on the schematic: under what is printed there, which is at the side of one that stands. */
+function drawMotor(painter: Painter, view: DynamicView, instance: Instance): void {
+	const sensed = view.frame.segmentCurrent.get(`${instance.id}:speed`);
+	if (sensed === undefined) return;
+	const standing = instance.rotation === 90 || instance.rotation === 270;
+	// Its current is written there too when the values are shown.
+	const down = view.showValues ? LINE : 0;
+	const at = standing
+		? { x: instance.x + MOTOR_RADIUS + 4, y: instance.y + 26 + down }
+		: { x: instance.x, y: instance.y + MOTOR_RADIUS + 24 + down };
+	writeSpeed(painter, sensed, at, standing ? 'left' : 'center', view.ink);
 }
 
 /** Whether any of the segment from `a` to `b` can be inside `region`. */
@@ -638,6 +665,7 @@ const LIT = new Set([
 	'fuse',
 	LCD_KIND,
 	MATRIX_KIND,
+	MOTOR_KIND,
 	BUZZER_KIND
 ]);
 

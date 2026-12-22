@@ -904,6 +904,11 @@ const DAMPED_STEP: f64 = 0.5;
 /// Smallest step the transient loop will attempt, relative to the run length.
 const MIN_STEP_FRACTION: f64 = 1e-11;
 
+/// The most that smallest step is, in seconds, however long the run. A
+/// transistor opening a coil needs picoseconds, over a window of a microsecond
+/// or of four seconds alike.
+const MIN_STEP_CEILING: f64 = 1e-13;
+
 /// Most unknowns the engine takes on.
 ///
 /// No longer the solver's limit: the matrix is sparse, and its cost grows with
@@ -1813,7 +1818,8 @@ impl Simulator {
         // run that is advanced piece by piece has no length to measure against —
         // and for a batch run the two are the same number, since `max_step`
         // defaults to a two-hundredth of the stop time.
-        let min_step = (cfg.max_step * MIN_STEP_FRACTION * 200.0).max(f64::MIN_POSITIVE);
+        let min_step =
+            (cfg.max_step * MIN_STEP_FRACTION * 200.0).clamp(f64::MIN_POSITIVE, MIN_STEP_CEILING);
         let coupling = Coupling::learn(circuit, self.config.gmin);
         let run = Running {
             cfg,

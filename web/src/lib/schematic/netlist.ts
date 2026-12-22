@@ -26,6 +26,7 @@ import {
 	sensorOf,
 	sensorVoltage
 } from './temperature';
+import { MOTOR_KIND, motorComponents } from './motor';
 import { ULTRASONIC_KIND, ULTRASONIC_SUPPLY_CURRENT, ultrasonicDeviceName, VOLTS_PER_CM } from './ultrasonic';
 import {
 	analogTerminals,
@@ -576,6 +577,8 @@ function compileFresh(
 			// Nor is a matrix module's DOUT: it is there to chain the next
 			// module on, and the last one in a chain, or the only one, has it open.
 			if (instance.kind === MATRIX_KIND && pin.name === 'DOUT') continue;
+			// Nor is the contact of a relay that a circuit has no use for.
+			if (instance.kind === 'relay' && (pin.name === 'no' || pin.name === 'nc')) continue;
 			// Nor is a logic output nothing reads: a flip-flop's Q̅, the spare half
 			// of a dual part, the last stage of a divider whose carry goes nowhere.
 			// A real board leaves those open as a matter of course; what is worth a
@@ -2023,6 +2026,20 @@ function compileFresh(
 			// The engine's `ultrasonic` on TRIG and ECHO, its load on the supply under
 			// the part's own name, and what is in front as a source's level, which a
 			// hand can move during a run.
+			case MOTOR_KIND: {
+				const positive = (key: string, fallback: number) => Math.max(num(instance, key, fallback), 1e-9);
+				const rating = {
+					voltage: positive('voltage', 6),
+					speed: positive('speed', 9100),
+					current: positive('current', 0.07),
+					stall: positive('stall', 0.5),
+					inductance: positive('inductance', 5e-3),
+					spinUp: positive('spin_up', 0.06)
+				};
+				const load = Math.max(num(instance, 'load', 0), 0);
+				components.push(...motorComponents(name, analogOf(instance, 'plus'), analogOf(instance, 'minus'), rating, load));
+				break;
+			}
 			case ULTRASONIC_KIND: {
 				const unpowered = chipUnpowered(instance, schematic, connectivity);
 				if (unpowered) {
