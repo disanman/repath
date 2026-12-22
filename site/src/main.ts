@@ -9,16 +9,21 @@ const say = (message: string) => {
 	status.textContent = message;
 };
 
+const off = (message: string) => {
+	document.body.classList.add('off');
+	say(message);
+};
+
 const start = async () => {
 	if (typeof WebAssembly === 'undefined') {
-		say('This browser has no WebAssembly, so the circuit is off.');
+		off('This browser has no WebAssembly, so the circuit is off.');
 		return;
 	}
 	try {
 		const { runPage } = await import('./live/page');
 		await runPage(say);
 	} catch (cause) {
-		say(`The circuit did not start. ${cause instanceof Error ? cause.message : String(cause)}`);
+		off(`The circuit did not start. ${cause instanceof Error ? cause.message : String(cause)}`);
 	}
 };
 

@@ -442,6 +442,14 @@ section,
 .poster .button {
 	position: relative;
 }
+/* It fades over the board that took its place, which stands as the picture does. */
+.poster.gone {
+	opacity: 0;
+	visibility: hidden;
+	transition:
+		opacity 500ms,
+		visibility 500ms;
+}
 .camera {
 	position: absolute;
 	left: 24px;
@@ -1010,5 +1018,23 @@ figcaption .button {
 	* {
 		transition: none !important;
 		animation: none !important;
+	}
+}
+
+/* No engine, or no script at all: what would have run leaves no empty box behind. */
+.off :is(#chart, .verdict .steps, .cost figure, .embed, .screen, #replay, .parts) {
+	display: none;
+}
+.off :is(.cost, .link, .replay) {
+	display: block;
+}
+@media (scripting: none) {
+	:is(#chart, .verdict .steps, .cost figure, .embed, .screen, #replay, .parts) {
+		display: none;
+	}
+	.cost,
+	.link,
+	.replay {
+		display: block;
 	}
 }

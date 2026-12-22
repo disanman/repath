@@ -340,7 +340,7 @@ export async function runPage(say: (message: string) => void): Promise<void> {
 		try {
 			const { openBoard } = await import('./board3d');
 			const fail = (message: string) => {
-				$('#poster').hidden = false;
+				$('#poster').classList.remove('gone');
 				loader.textContent = message;
 			};
 			board = await openBoard(canvas, getComputedStyle(stage).backgroundColor, fail);
