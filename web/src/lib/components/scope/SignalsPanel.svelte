@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t, tc } from '$lib/i18n';
 	import { ArrowDown, ArrowUp, Minus, Plus, Search, X } from '@lucide/svelte';
 	import type { Snippet } from 'svelte';
 	import { Button, Pressable, TextInput } from '$lib/ui';
@@ -92,17 +93,17 @@
 	{#if c.mixed}
 		<span
 			class="{chip} bg-[var(--badge-mixed)] text-[var(--badge-mixed-text)]"
-			title="Net bridges the analog and digital domains">mixed</span
+			title={t('Net bridges the analog and digital domains')}>{tc('net', 'mixed')}</span
 		>
 	{:else if c.logic}
-		<span class="{chip} bg-[var(--badge-logic)] text-[var(--badge-logic-text)]">logic</span>
+		<span class="{chip} bg-[var(--badge-logic)] text-[var(--badge-logic-text)]">{tc('net', 'logic')}</span>
 	{/if}
 {/snippet}
 
 <aside class="flex h-full min-h-0 flex-col overflow-y-auto border-l border-border bg-panel text-3xs">
 	<header class="flex flex-wrap items-center gap-1 px-2.5 pt-2 pb-1">
 		<h3 class="m-0 mr-auto eyebrow">
-			Signals
+			{t('Signals')}
 		</h3>
 		<Button
 			size="sm"
@@ -110,9 +111,9 @@
 			active={measuring}
 			aria-pressed={measuring}
 			onclick={() => (measuring = !measuring)}
-			title="Frequency, period, duty, RMS, rise time, overshoot"
+			title={t('Frequency, period, duty, RMS, rise time, overshoot')}
 		>
-			measure
+			{tc('button', 'measure')}
 		</Button>
 		{#if traceCount > 1}
 			<Button
@@ -122,15 +123,15 @@
 				aria-pressed={separate}
 				onclick={() => (separate = !separate)}
 				title={separate
-					? 'Use one axis for all traces'
-					: 'Give each trace its own scale'}
+					? t('Use one axis for all traces')
+					: t('Give each trace its own scale')}
 			>
 				<!--
 					One name, pressed or not. Named for the state it was in, the
 					button read "shared, not pressed" to a screen reader while the
 					axis was shared — the opposite of what was on screen.
 				-->
-				split
+				{tc('button', 'split')}
 			</Button>
 		{/if}
 		{@render actions?.()}
@@ -159,7 +160,7 @@
 					{#if c}{@render badge(c)}{/if}
 					{#if c}
 						{@const placed = app.isPlacedProbe(probe.key)}
-						{@const what = placed ? `Delete probe ${probe.label}` : `Stop plotting ${probe.label}`}
+						{@const what = placed ? t('Delete probe {name}', { name: probe.label }) : t('Stop plotting {name}', { name: probe.label })}
 						<Pressable
 							type="button"
 							class="flex cursor-pointer border-0 bg-transparent p-0 text-muted opacity-60 group-hover:opacity-100 hover:text-fg"
@@ -185,18 +186,18 @@
 						: 'hidden'}"
 				>
 					{#if probe.analog}
-						<Button variant="ghost" size="icon" class="size-5" onclick={() => app.adjustGain(probe.key, -1)} title="Less gain" aria-label="Less gain on {probe.label}">
+						<Button variant="ghost" size="icon" class="size-5" onclick={() => app.adjustGain(probe.key, -1)} title={t('Less gain')} aria-label={t('Less gain on {name}', { name: probe.label })}>
 							<Minus />
 						</Button>
 						<span class="min-w-6 text-center font-mono text-3xs">×{knob.gain}</span>
-						<Button variant="ghost" size="icon" class="size-5" onclick={() => app.adjustGain(probe.key, 1)} title="More gain" aria-label="More gain on {probe.label}">
+						<Button variant="ghost" size="icon" class="size-5" onclick={() => app.adjustGain(probe.key, 1)} title={t('More gain')} aria-label={t('More gain on {name}', { name: probe.label })}>
 							<Plus />
 						</Button>
 					{/if}
-					<Button variant="ghost" size="icon" class="size-5" onclick={() => app.adjustOffset(probe.key, 1)} title="Move up" aria-label="Move {probe.label} up">
+					<Button variant="ghost" size="icon" class="size-5" onclick={() => app.adjustOffset(probe.key, 1)} title={t('Move up')} aria-label={t('Move {name} up', { name: probe.label })}>
 						<ArrowUp />
 					</Button>
-					<Button variant="ghost" size="icon" class="size-5" onclick={() => app.adjustOffset(probe.key, -1)} title="Move down" aria-label="Move {probe.label} down">
+					<Button variant="ghost" size="icon" class="size-5" onclick={() => app.adjustOffset(probe.key, -1)} title={t('Move down')} aria-label={t('Move {name} down', { name: probe.label })}>
 						<ArrowDown />
 					</Button>
 					{#if turned}
@@ -204,13 +205,13 @@
 							type="button"
 							class="ml-auto cursor-pointer border-0 bg-transparent p-0 font-mono text-3xs text-accent hover:underline"
 							onclick={() => app.resetChannel(probe.key)}
-							title="Reset to automatic">auto</Pressable
+							title={t('Reset to automatic')}>{tc('scale', 'auto')}</Pressable
 						>
 					{/if}
 				</div>
 			</li>
 		{:else}
-			<li class="px-1 py-1 text-muted">Nothing plotted.</li>
+			<li class="px-1 py-1 text-muted">{t('Nothing plotted.')}</li>
 		{/each}
 	</ul>
 
@@ -222,8 +223,8 @@
 				<Search class="size-3 shrink-0" />
 				<TextInput
 					bind:value={query}
-					placeholder="Add a signal…"
-					aria-label="Find a net to plot"
+					placeholder={t('Add a signal…')}
+					aria-label={t('Find a net to plot')}
 					spellcheck="false"
 					class="h-full min-w-0 flex-1 border-0 bg-transparent p-0 font-mono text-2xs text-fg outline-none"
 					onkeydown={(e) => {
@@ -246,7 +247,7 @@
 							onpointerenter={() => (app.hoverNet = c.index)}
 							onpointerleave={() => (app.hoverNet = null)}
 							onclick={() => app.toggleProbe(c.point)}
-							title="Plot {c.label}"
+							title={t('Plot {name}', { name: c.label })}
 						>
 							<Plus class="size-3 shrink-0 text-muted" />
 							<span class="min-w-0 flex-1 truncate font-mono">{c.label}</span>
@@ -254,12 +255,12 @@
 						</Pressable>
 					</li>
 				{:else}
-					<li class="px-1 py-0.5 text-muted">No match for “{query.trim()}”.</li>
+					<li class="px-1 py-0.5 text-muted">{t('No match for “{query}”.', { query: query.trim() })}</li>
 				{/each}
 			</ul>
 			{#if found.length > listed.length}
 				<p class="m-0 px-1 text-3xs text-muted">
-					+{found.length - listed.length} more. Type to filter.
+					{t('+{count} more. Type to filter.', { count: found.length - listed.length })}
 				</p>
 			{/if}
 		</section>
@@ -273,7 +274,7 @@
 		-->
 		<section class="mt-2 flex flex-col gap-0.5 border-t border-border px-1.5 pt-2">
 			<h3 class="m-0 px-1 pb-0.5 eyebrow">
-				Currents
+				{t('Currents')}
 			</h3>
 			<ul class="m-0 flex list-none flex-col gap-0.5 p-0">
 				{#each app.plottedCurrents as current (current.name)}
@@ -283,8 +284,8 @@
 						<Pressable
 							type="button"
 							class="flex cursor-pointer border-0 bg-transparent p-0 text-muted opacity-60 group-hover:opacity-100 hover:text-fg"
-							title="Stop plotting {current.label}"
-							aria-label="Stop plotting {current.label}"
+							title={t('Stop plotting {name}', { name: current.label })}
+							aria-label={t('Stop plotting {name}', { name: current.label })}
 							onclick={() => app.toggleCurrent(current.name)}
 						>
 							<X class="size-3.5" />
@@ -297,7 +298,7 @@
 							type="button"
 							class="flex w-full cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1 py-0.5 text-left text-strong hover:bg-hover hover:text-fg"
 							onclick={() => app.toggleCurrent(part.name)}
-							title="Plot I({part.name})"
+							title={t('Plot {name}', { name: `I(${part.name})` })}
 						>
 							<Plus class="size-3 shrink-0 text-muted" />
 							<span class="min-w-0 flex-1 truncate font-mono">I({part.name})</span>
@@ -305,7 +306,7 @@
 					</li>
 				{:else}
 					{#if app.plottedCurrents.length === 0}
-						<li class="px-1 py-0.5 text-muted">No parts.</li>
+						<li class="px-1 py-0.5 text-muted">{t('No parts.')}</li>
 					{/if}
 				{/each}
 			</ul>
