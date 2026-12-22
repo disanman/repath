@@ -65,6 +65,15 @@ import {
 	servoDirection,
 	servoLegY
 } from './servo';
+import {
+	TRANSDUCER_RADIUS,
+	TRANSDUCERS,
+	ULTRASONIC_BOARD,
+	ULTRASONIC_KIND,
+	ULTRASONIC_LEG_Y,
+	ULTRASONIC_LEGS,
+	ultrasonicLegX
+} from './ultrasonic';
 
 export type Shape =
 	| { kind: 'path'; d: string; fill?: boolean }
@@ -1125,6 +1134,7 @@ export function symbolGeometry(
 	else if (kind === 'port') geometry = portSymbol(String(params.flow ?? 'in'));
 	else if (kind === 'label') geometry = labelSymbol(!!params.across);
 	else if (kind === 'potentiometer') geometry = potentiometer(wiperStep(params), standard);
+	else if (kind === ULTRASONIC_KIND) geometry = ultrasonicSymbol();
 	else if (kind === SERVO_KIND) geometry = servoSymbol(params.horn !== 'live');
 	else if (GATES.has(kind)) {
 		geometry = gate(kind, gateInputCount(params as Record<string, number | string>), standard);
@@ -1141,6 +1151,32 @@ export function symbolGeometry(
 	if (variantCache.size >= 2000) variantCache.clear();
 	variantCache.set(variant, geometry);
 	return geometry;
+}
+
+/** An HC-SR04 seen from the front: the board, the two transducers and the header under them. */
+function ultrasonicSymbol(): SymbolGeometry {
+	const base = ULTRASONIC_BOARD.y + ULTRASONIC_BOARD.h;
+	return {
+		shapes: [
+			rectShape(ULTRASONIC_BOARD),
+			...TRANSDUCERS.flatMap(({ x, y }): Shape[] => [
+				{ kind: 'circle', cx: x, cy: y, r: TRANSDUCER_RADIUS },
+				{ kind: 'circle', cx: x, cy: y, r: TRANSDUCER_RADIUS - 5 }
+			]),
+			...ULTRASONIC_LEGS.map((_, i) => path(`M${ultrasonicLegX(i)} ${ULTRASONIC_LEG_Y} V${base}`))
+		],
+		labels: [
+			...TRANSDUCERS.map(({ x, y, name }) => ({ x, y: y + 0.5, text: name, size: 8, anchor: 'middle' as const, fine: true })),
+			...ULTRASONIC_LEGS.map((leg, i) => ({
+				x: ultrasonicLegX(i),
+				y: base - 6,
+				text: leg,
+				size: 6.5,
+				anchor: 'middle' as const,
+				fine: true
+			}))
+		]
+	};
 }
 
 /**

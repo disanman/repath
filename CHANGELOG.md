@@ -25,6 +25,17 @@ circuits that are all edges: the Uno's LED matrix takes about 1.6 times as long.
 
 ---
 
+## 22 December 2026 — An ultrasonic distance sensor
+
+**The HC-SR04** is in the palette, for the schematic and beside the breadboard.
+Pulse TRIG for 10 µs and ECHO is high for 58 µs for each centimetre. Turn the
+distance on the part itself while it runs, from 2 cm to past the end of its
+range, where no echo comes back. *Uno distance sensor on a breadboard*, in the
+examples, prints it on serial, and `pulseIn()` reads it in your own sketch.
+([#170](https://github.com/repath-sim/repath/pull/170))
+
+---
+
 ## 22 December 2026 — A servo, an LCD and an LED matrix beside the breadboard
 
 **The modules go on the breadboard's table.** The servo, the 16×2 LCD and the

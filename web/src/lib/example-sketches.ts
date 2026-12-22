@@ -157,6 +157,29 @@ void loop() {
   delay(100);
 }`;
 
+export const DISTANCE_SKETCH = `// Distance: an HC-SR04 with TRIG on pin 9 and ECHO on pin 10. Sound takes 58 us for each cm, there and back.
+const int TRIG = 9;
+const int ECHO = 10;
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(TRIG, OUTPUT);
+  pinMode(ECHO, INPUT);
+}
+
+void loop() {
+  digitalWrite(TRIG, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(TRIG, LOW);
+  unsigned long us = pulseIn(ECHO, HIGH, 30000);
+  if (us == 0) {
+    Serial.println("no echo");
+  } else {
+    Serial.println(us / 58);
+  }
+  delay(100);
+}`;
+
 export const THERMOMETER_SKETCH = `// Thermometer: a TMP36 on A0, 500 mV at 0 degrees C and 10 mV more for each degree.
 
 void setup() {
