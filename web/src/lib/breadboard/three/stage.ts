@@ -19,6 +19,7 @@ import {
 	Mesh,
 	MeshBasicMaterial,
 	NeutralToneMapping,
+	OrthographicCamera,
 	PCFShadowMap,
 	PerspectiveCamera,
 	PlaneGeometry,
@@ -35,6 +36,7 @@ import {
 import { BOARD_COLOURS } from '../colours';
 import { FIELD_OF_VIEW, type Frame } from './camera';
 import { mixColour } from './inks';
+import { insetHalfExtent, type InsetBox } from './inset';
 import { LABELS } from './labels';
 import { aimKey, keyLight, roomLight } from './light';
 import { LENS_GAIN, type Glow, type LiveLook } from './live';
@@ -57,7 +59,7 @@ import { BOARD_PRINT } from './models/board';
 import type { HoleSet, Piece } from './pieces';
 import { boardPrintCanvas, holderPrintCanvas, labelCanvas } from './print';
 import type { BoardScene } from './scene';
-import { farthestFirst } from './space';
+import { farthestFirst, type Vec3 } from './space';
 
 /** The most device pixels drawn for one CSS pixel. */
 const MAX_PIXEL_RATIO = 2;
@@ -193,6 +195,12 @@ export class Stage {
 	private readonly canvas: HTMLCanvasElement;
 	private readonly scene = new Scene();
 	private readonly camera = new PerspectiveCamera((FIELD_OF_VIEW * 180) / Math.PI, 1, 1, 10000);
+	/** The camera of the inset above a finger: straight down, and flat, so a hole is where it is under it. */
+	private readonly looking = new OrthographicCamera(-1, 1, 1, -1, 1, 4000);
+	/** The magnified view being drawn, if a finger is dragging an end. */
+	private inset: { at: Vec3; box: InsetBox } | null = null;
+	/** The size of the frame in CSS pixels. */
+	private view = { width: 1, height: 1 };
 	private readonly key = keyLight();
 	private room: WebGLRenderTarget;
 	/** Everything made from the board; emptied and made again when the board changes. */
@@ -300,6 +308,7 @@ export class Stage {
 		if (width <= 0 || height <= 0) return;
 		this.renderer.setPixelRatio(Math.min(pixelRatio, MAX_PIXEL_RATIO));
 		this.renderer.setSize(width, height, false);
+		this.view = { width, height };
 		this.camera.aspect = width / height;
 		this.camera.updateProjectionMatrix();
 		this.invalidate();
@@ -414,6 +423,16 @@ export class Stage {
 			mesh.renderOrder = ORDER.solid;
 			this.ghost.add(mesh);
 		}
+		this.invalidate();
+	}
+
+	/**
+	 * Draw the board again from straight above `at`, a point of the scene, into
+	 * `box`, a square of the view. Null stops. It is a second frame, not a second
+	 * scene: nothing is made again.
+	 */
+	setInset(inset: { at: Vec3; box: InsetBox } | null): void {
+		this.inset = inset;
 		this.invalidate();
 	}
 
@@ -606,7 +625,36 @@ export class Stage {
 		this.info.calls = render.calls - calls;
 		this.info.triangles = render.triangles - triangles;
 		this.info.textures = memory.textures;
+		// After the counts are taken: a second render starts them again.
+		if (this.inset) this.renderInset(this.inset);
 		this.onFrame?.(this.info);
+	}
+
+	/** The inset: the same scene from straight above, into a square of the frame, over what is drawn there. */
+	private renderInset({ at, box }: { at: Vec3; box: InsetBox }): void {
+		const half = insetHalfExtent(box);
+		const looking = this.looking;
+		looking.left = -half;
+		looking.right = half;
+		looking.top = half;
+		looking.bottom = -half;
+		looking.updateProjectionMatrix();
+		looking.position.set(at[0], 2000, at[2]);
+		// What is up the screen stays up it, so the holes are where the eye has them.
+		const { elements } = this.camera.matrix;
+		const up = new Vector3(elements[4], 0, elements[6]);
+		if (up.lengthSq() < 1e-6) up.set(0, 0, -1);
+		looking.up.copy(up.normalize());
+		looking.lookAt(at[0], 0, at[2]);
+		looking.updateMatrixWorld();
+		const { renderer } = this;
+		const { width, height } = this.view;
+		renderer.setScissorTest(true);
+		renderer.setViewport(box.x, height - box.y - box.size, box.size, box.size);
+		renderer.setScissor(box.x, height - box.y - box.size, box.size, box.size);
+		renderer.render(this.scene, looking);
+		renderer.setScissorTest(false);
+		renderer.setViewport(0, 0, width, height);
 	}
 
 	/** Free everything and give the context back: a browser allows about sixteen. */

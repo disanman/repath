@@ -208,9 +208,10 @@ export function measureBurst(burst: Burst): LogicMeasurements | null {
  * ripple counter's slowest stage may have only one, and one is enough.
  *
  * Null with fewer than two rising edges, which is a lane that has not gone
- * round even once. Anything but a clean high or low — unknown, high-Z — is
- * treated as not high, so a lane that spent its time undriven does not report a
- * duty for a signal it never carried.
+ * round even once, and with uneven cycles, as when a contact bounces. Anything
+ * but a clean high or low — unknown, high-Z — is treated as not high, so a lane
+ * that spent its time undriven does not report a duty for a signal it never
+ * carried.
  */
 export function measureLogic(
 	events: readonly DigitalTransition[],
@@ -239,7 +240,7 @@ export function measureLogic(
 		since = event.time;
 	}
 	const cycles = rising.length - 1;
-	if (cycles < 1) return null;
+	if (cycles < 1 || !even(rising)) return null;
 	const measured = rising[rising.length - 1] - rising[0];
 	const period = measured / cycles;
 	if (!(period > 0)) return null;

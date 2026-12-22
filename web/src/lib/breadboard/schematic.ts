@@ -486,7 +486,8 @@ export function arrangeSchematic(
 	const attach = (at: Point, direction: Direction, net: number) => {
 		// A pin alone on its net is left open, as on the board: a label there
 		// would join nothing, and be what a compile warns of instead of the pin.
-		if (net < 0 || (!isGround(net) && (connectivity.nets[net]?.pins.length ?? 0) < 2)) return;
+		// Unless somebody gave it a name, which has nowhere else to be.
+		if (net < 0 || (!isGround(net) && !given.has(net) && (connectivity.nets[net]?.pins.length ?? 0) < 2)) return;
 		if (isGround(net) && direction === 'down') ground(at);
 		else label(at, direction, net);
 	};
