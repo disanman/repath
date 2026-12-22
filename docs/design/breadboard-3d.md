@@ -342,7 +342,8 @@ Decisions inside that table:
   have to be sorted. A lens is now drawn after everything solid and
   multiplies what is behind it by its colour, as tinted plastic does. A lit
   one has its light drawn over it: white at the die, its own colour, darker
-  at the edge. The far ones are drawn first, each with its light, so an LED
+  at the edge. The glows are drawn before all of them: one drawn after its own
+  lens cuts it in two. Then the far ones first, each with its light, so an LED
   is seen through the one in front of it. That is a sort of a few points a
   frame.
 - **Materials, one for every solid.** Colour, roughness and metal are said by

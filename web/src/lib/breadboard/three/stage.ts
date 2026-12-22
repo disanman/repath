@@ -151,10 +151,10 @@ function geometryOf(merged: Merged, painted = false): BufferGeometry {
  * What is drawn when. First what is solid, nearest first: a print hides the
  * plastic just under it and the board hides the table, and what is hidden by
  * then costs nothing to shade. Then flat things on a face one after another,
- * then what is clear: each lens and the light in it, between `lens` and
- * `glow`, by `orderLenses`.
+ * then what is clear: the glows, and over them each lens and the light in it,
+ * by `orderLenses`. A glow drawn after its own lens cuts it where the two meet.
  */
-const ORDER = { print: -2, solid: -1, table: 0, patch: 1, label: 2, hole: 3, lens: 4, glow: 5 };
+const ORDER = { print: -2, solid: -1, table: 0, patch: 1, label: 2, hole: 3, glow: 4, lens: 5 };
 
 export class Stage {
 	readonly renderer: WebGLRenderer;
