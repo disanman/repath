@@ -19,7 +19,7 @@ supply on the rails. It can also put a leg in a hole you name, or copy a board
 you have in front of you, jumper by jumper. A later change moves only the parts
 it must. The agent can now also see a picture of any circuit, schematic or
 breadboard, as the app draws it. `repath draw` saves one from a terminal.
-([#NNN](https://github.com/repath-sim/repath/pull/NNN))
+([#146](https://github.com/repath-sim/repath/pull/146))
 
 ---
 
