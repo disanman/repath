@@ -464,18 +464,54 @@ export function buildConnectivity(
  * are exactly what tidying leaves alone. The points move: a junction gains one, a
  * redundant corner loses one, and comparing those would report a difference on
  * every successful tidy.
+ *
+ * `label` renames a pin before it is compared, which is how flipping a resistor is
+ * allowed to swap its two ends: give an interchangeable part one name for both its
+ * pins and the swap stops being a difference. A part whose ends are not the same
+ * piece of metal is left alone, because for it the swap is a different circuit.
  */
-export function pinPartition(connectivity: Connectivity): string {
+export function pinPartition(
+	connectivity: Connectivity,
+	label: (pin: string) => string = (pin) => pin
+): string {
 	const byNet = new Map<number, string[]>();
 	for (const [pin, net] of connectivity.netOfPin) {
+		const named = label(pin);
 		const list = byNet.get(net);
-		if (list) list.push(pin);
-		else byNet.set(net, [pin]);
+		if (list) list.push(named);
+		else byNet.set(net, [named]);
 	}
 	return [...byNet.values()]
 		.map((pins) => pins.sort().join(' '))
 		.sort()
 		.join(' | ');
+}
+
+/**
+ * Parts whose two ends are the same piece of metal.
+ *
+ * Swapping their leads is not a different circuit: a resistor is a resistor the
+ * other way round, and so are the plates of a capacitor. Everything else — a
+ * diode, a transistor, a source, a polarised capacitor — has ends that mean
+ * something, and a swap there is a reconnection.
+ */
+export const SWAPPABLE = new Set(['resistor', 'capacitor', 'varcap', 'inductor', 'fuse', 'lamp']);
+
+/**
+ * Whether swapping this part's leads leaves the circuit as it was.
+ *
+ * Not for a capacitor or an inductor that starts with a state: the seed reads
+ * from pin a to pin b, so the swap would turn a charged capacitor round.
+ */
+export function swappable(instance: Pick<Instance, 'kind' | 'params'>): boolean {
+	if (!SWAPPABLE.has(instance.kind)) return false;
+	const seed =
+		instance.kind === 'capacitor'
+			? instance.params.initial_voltage
+			: instance.kind === 'inductor'
+				? instance.params.initial_current
+				: 0;
+	return !Number(seed);
 }
 
 /**

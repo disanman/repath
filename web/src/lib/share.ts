@@ -140,13 +140,23 @@ type TravellingInstance = [
 	number,
 	number,
 	Record<string, number | string>,
-	Instance['labels']?
+	(Instance['labels'] | null)?,
+	boolean?
 ];
 
 // Where a label was dragged to rides along only when one was: most parts have
-// their labels where they fall, and an empty slot on each would lengthen every link.
-const packInstance = (n: Instance): TravellingInstance =>
-	n.labels ? [n.kind, n.name, n.x, n.y, n.rotation, n.params, n.labels] : [n.kind, n.name, n.x, n.y, n.rotation, n.params];
+// their labels where they fall, and an empty slot on each would lengthen every
+// link. A flip is the same: absent for every part nobody flipped, and it has to
+// come after the labels so that a link written before flips existed still reads
+// its labels out of the slot they are in. `null` holds that place only when the
+// mirrored slot follows it, so a flipped part with no moved labels still carries
+// its flip and a part nobody touched carries nothing extra.
+const packInstance = (n: Instance): TravellingInstance => {
+	if (n.mirrored) return [n.kind, n.name, n.x, n.y, n.rotation, n.params, n.labels ?? null, true];
+	return n.labels
+		? [n.kind, n.name, n.x, n.y, n.rotation, n.params, n.labels]
+		: [n.kind, n.name, n.x, n.y, n.rotation, n.params];
+};
 const packWire = (w: Wire): number[] => w.points.flatMap((p) => [p.x, p.y]);
 
 function unpackWires(flat: number[][] | undefined, id: () => string): Wire[] {
@@ -200,7 +210,7 @@ function unpackBlock(packed: TravellingBlock, id: () => string): BlockDef {
 }
 
 function unpackInstance(
-	[kind, name, x, y, rotation, params, labels]: TravellingInstance,
+	[kind, name, x, y, rotation, params, labels, mirrored]: TravellingInstance,
 	id: string
 ): Instance {
 	// A link outlives the catalog it was written against, so what comes out of
@@ -213,7 +223,8 @@ function unpackInstance(
 		y,
 		rotation: rotation as 0 | 90 | 180 | 270,
 		params: params ?? {},
-		...(labels ? { labels } : {})
+		...(labels ? { labels } : {}),
+		...(mirrored ? { mirrored: true } : {})
 	});
 }
 
