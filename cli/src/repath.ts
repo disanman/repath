@@ -126,9 +126,8 @@ function table(answer: TransientAnswer | AcAnswer): string {
 try {
 	process.exitCode = await main(process.argv.slice(2));
 } catch (cause) {
+	const usage = cause instanceof UsageError || (cause as { code?: string }).code?.startsWith('ERR_PARSE_ARGS');
 	if (cause instanceof Refusal) for (const fault of cause.faults) console.error(`error: ${sentence(fault)}`);
-	else if (cause instanceof UsageError || (cause as { code?: string }).code?.startsWith('ERR_PARSE_ARGS')) {
-		console.error(`${(cause as Error).message}\n\n${USAGE}`);
-	} else console.error(`error: ${(cause as Error).message}`);
-	process.exitCode = cause instanceof Refusal || !(cause instanceof UsageError) ? EXIT.wrong : EXIT.usage;
+	else console.error(usage ? `${(cause as Error).message}\n\n${USAGE}` : `error: ${(cause as Error).message}`);
+	process.exitCode = usage ? EXIT.usage : EXIT.wrong;
 }

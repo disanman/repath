@@ -53,9 +53,8 @@ export function searchTypes(query: string, limit: number): { parts: PartSummary[
 /** The type meant by `text`: as listed, without the `ic:`, or in another case. */
 export function resolveType(text: string, at: string, faults: Fault[]): string | null {
 	const folded = text.trim().toLowerCase();
-	const symbol = SYMBOLS[folded];
-	if (symbol) {
-		faults.push({ code: 'not_a_part', at, message: symbol });
+	if (isSymbol(folded)) {
+		faults.push({ code: 'not_a_part', at, message: SYMBOLS[folded] });
 		return null;
 	}
 	const exact = PARTS.find(

@@ -166,11 +166,11 @@ export function describe(circuit: Circuit): Description {
 			...(Object.keys(pins).length > 0 ? { pins } : {})
 		};
 	}
-	const probes = probesOf(circuit).map(({ net }) => net);
 	return {
 		view: opened.breadboard ? 'breadboard' : 'schematic',
 		parts: described,
-		...(probes.length > 0 ? { probes } : {}),
+		// Said even when empty: left out, it means the named nets.
+		probes: probesOf(circuit).map(({ net }) => net),
 		run: describeRun(opened.stopTime, settings, document.settings)
 	};
 }
@@ -200,7 +200,7 @@ function describeRun(stopTime: number, settings: RunSettings, given: CircuitSett
 }
 
 /** What is watched: the nets, each once, and the pin each is watched at. */
-function probesOf({ opened, compiled, nets }: Circuit): Array<{ net: string; pin: string }> {
+export function probesOf({ opened, compiled, nets }: Circuit): Array<{ net: string; pin: string }> {
 	const { netOfPin, netOfPoint } = compiled.connectivity;
 	const placed = opened.schematic.instances.filter((i) => i.kind === 'probe').map((i) => probePin(i.id, 'p'));
 	const out: Array<{ net: string; pin: string }> = [];
@@ -388,9 +388,12 @@ function applyParams(part: PartIntent, given: Record<string, string | number | n
 		else read[key] = got;
 	}
 	const chosen = { ...part.params, ...read };
+	for (const key of reset) delete chosen[key];
 	const base = startingParams(part.kind, chosen);
-	// A choice that fills in others does so only when it is the one being made.
-	const preset = 'model' in read || 'part' in read ? presetOf(part.kind, chosen) : {};
+	// A choice that fills in others does so only when it is the one being made,
+	// going back to the default included.
+	const chooses = ['model', 'part'].some((key) => key in read || reset.includes(key));
+	const preset = chooses ? presetOf(part.kind, { ...base, ...chosen }) : {};
 	part.params = { ...part.params, ...preset, ...Object.fromEntries(reset.map((key) => [key, base[key]])), ...read };
 	for (const key of reset) if (part.params[key] === undefined) delete part.params[key];
 }

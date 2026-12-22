@@ -72,7 +72,7 @@ With the `tests/` mount there is also the suite, and CI runs it on every push:
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cd web && npm test          # the editor, the canvas, the netlist, and the engine through wasm
-cd cli && npm test          # the command line
+cd ../cli && npm test       # the command line
 ```
 
 And the browser checks, in `tests/e2e`: the built site served by `vite preview`
