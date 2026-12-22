@@ -17,7 +17,14 @@ import { MATRIX_KIND, MATRIX_LEGS } from './max7219';
 import { LCD_SUPPLY_CURRENT, MATRIX_SUPPLY_CURRENT, quiescentCurrent } from './supply';
 import { BUZZER_KIND, PIEZO_CAPACITANCE, buzzerDevice, piezoResistance } from './buzzer';
 import { SERVO_KIND, SERVO_LOAD_OHMS, servoDeviceName } from './servo';
-import { TEMPERATURE_BANDWIDTH, TEMPERATURE_KIND, sensorOf, sensorVoltage } from './temperature';
+import {
+	TEMPERATURE_BANDWIDTH,
+	TEMPERATURE_JUNCTION,
+	TEMPERATURE_KIND,
+	TEMPERATURE_SLEW,
+	sensorOf,
+	sensorVoltage
+} from './temperature';
 import {
 	analogTerminals,
 	mcuBlock,
@@ -2011,6 +2018,9 @@ function compileFresh(
 			// held exactly, and one too heavy pulls the reading down as it does on
 			// the bench. That element has the part's own name, so the current shown
 			// for the part is the one OUT gives.
+			//
+			// All of it is fed through a junction from VCC, which is the headroom,
+			// and which leaves OUT at 0 V rather than under it when VCC is off.
 			case TEMPERATURE_KIND: {
 				const unpowered = chipUnpowered(instance, schematic, connectivity);
 				if (unpowered) {
@@ -2025,6 +2035,7 @@ function compileFresh(
 				const out = wired ? analogOf(instance, 'OUT') : `${name}__out`;
 				const reading = `${name}__t`;
 				const drive = `${name}__drive`;
+				const rail = `${name}__rail`;
 				components.push(
 					{ type: 'supply_current', name, plus: drive, minus: out, current: sensor.limit },
 					{
@@ -2046,16 +2057,24 @@ function compileFresh(
 						v_max: 5,
 						v_min: 0,
 						gbw: TEMPERATURE_BANDWIDTH,
-						slew: 1e6,
+						slew: TEMPERATURE_SLEW,
 						r_out: 1,
 						v_os: 0,
 						i_bias: 0,
-						supply_plus: vcc,
+						supply_plus: rail,
 						supply_minus: gnd,
-						headroom_high: sensor.headroom,
-						headroom_low: sensor.low
+						headroom_high: 0,
+						// Clear of the readings: the limit bends, and what is asked for never goes below 0 V.
+						headroom_low: -0.05
 					},
-					{ type: 'supply_current', name: `${name}:icc`, plus: vcc, minus: gnd, current: sensor.quiescent }
+					{
+						type: 'diode',
+						name: `${name}:rail`,
+						anode: vcc,
+						cathode: rail,
+						model: { is: TEMPERATURE_JUNCTION, n: sensor.junctions, rs: 0, cj0: 0, tt: 0, bv: null, temp: 300.15 }
+					},
+					{ type: 'supply_current', name: `${name}:icc`, plus: rail, minus: gnd, current: sensor.quiescent }
 				);
 				break;
 			}

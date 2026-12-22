@@ -11,6 +11,18 @@ early entries point at those instead.
 
 ---
 
+## 22 December 2026 — A temperature sensor
+
+**The TMP36 and the LM35**, the three-legged sensors of a first Arduino kit, are
+in the palette, for the schematic and for the breadboard. Turn the temperature
+with a knob, on the part itself while it runs, from −40 to 125 °C, and OUT
+follows: 10 mV for each degree. It gives as little current as a real one, so an
+LED on its output does not light. *Uno thermometer on a breadboard*, in the
+examples, prints the temperature on serial.
+(PRLINK)
+
+---
+
 ## 22 December 2026 — A live circuit in your own page
 
 **A circuit can go in a web page, and run there.** Copy embed code, beside
