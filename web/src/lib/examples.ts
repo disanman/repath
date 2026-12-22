@@ -5,7 +5,7 @@
  * canvas asks you to already know how to use it.
  */
 
-import type { Instance, Point, Schematic } from './schematic/model';
+import type { Instance, Point, Rotation, Schematic } from './schematic/model';
 import { defaultParams, definitionOf } from './schematic/model';
 import { SEGMENTS } from './schematic/led';
 import { intelHex } from './schematic/firmware';
@@ -122,7 +122,8 @@ const UNDER_5V: Point[] = [
 function plugged(
 	schematic: Schematic,
 	legs: Record<string, Record<string, string>>,
-	jumpers: Array<[from: string, to: string, colour: JumperColour, bends?: Point[]]>
+	jumpers: Array<[from: string, to: string, colour: JumperColour, bends?: Point[]]>,
+	turned: Record<string, Rotation> = {}
 ): Breadboard {
 	const id = (name: string) => schematic.instances.find((i) => i.name === name)!.id;
 	const end = (at: string): LegEnd => {
@@ -134,7 +135,7 @@ function plugged(
 		placements: Object.entries(legs).map(([name, ends]) => ({
 			part: id(name),
 			legs: Object.fromEntries(Object.entries(ends).map(([leg, at]) => [leg, hole(at)])),
-			rotation: 0
+			rotation: turned[name] ?? 0
 		})),
 		jumpers: jumpers.map(([from, to, colour, bends]) => ({
 			id: nextId(),
@@ -2794,15 +2795,16 @@ export const EXAMPLES: Example[] = [
 			plugged(
 				schematic,
 				{
-					U2: { VCC: 'c7', OUT: 'c8', GND: 'c9' }
+					U2: { GND: 'c7', OUT: 'c8', VCC: 'c9' }
 				},
 				[
 					['U1.5V', 'bottom+8', 'red', UNDER_5V],
-					['U1.GND', 'bottom-7', 'black', UNDER_GND],
+					['U1.GND', 'bottom-6', 'black', UNDER_GND],
 					['U1.A0', 'a8', 'yellow', UNDER_A0],
-					['bottom+5', 'a7', 'red'],
-					['a9', 'bottom-6', 'black']
-				]
+					['bottom+6', 'a9', 'red'],
+					['a7', 'bottom-5', 'black']
+				],
+				{ U2: 180 }
 			)
 	}
 ];
