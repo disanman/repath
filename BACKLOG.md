@@ -89,6 +89,7 @@ Each one should either move into Must/Should below, or be documented in the UI.
 | Breadboard | The scope's traces are named after nets; no probe clips onto a hole | A board's signals are plotted by what they join (`U1.A0 · RV1.wiper`), not by a name chosen for them |
 | Breadboard | The Uno and a battery's body are laid out beside the board, not placed by hand; jumpers from the Uno's headers in the examples carry bends that assume that layout | Neither can be moved out of the way. A change to where the Uno is laid out moves its sockets out from under the examples' bends, which still connect but no longer run neatly round the board |
 | AI agents | The placer of `cli/` puts parts along the columns only, its jumpers run straight, over parts where they must, and it does not look for the shortest wiring | A crowded board is right but not pretty; the agent, or the person in the app, can name the holes |
+| AI agents | The first sketch builds the Arduino core too, which takes from some seconds to a minute or more on a busy machine | Some clients give up on a tool after a minute. The second sketch is quick |
 | AI agents | A document with more than one breadboard can be read, run and have its values changed there, and not its wiring | Such a board is changed in the app |
 | Router | Widening the search box is a fixed ladder (12 then 40 cells) | An obstacle wider than 40 cells is still routed through rather than around |
 | Blocks | A box that grows wider (a longer name, a longer port name) grows over whatever stands beside it | The wires follow the pins; a part under the box has to be moved out by hand. A longer name only grows the box downward, under the ports, for the same reason |
@@ -416,8 +417,9 @@ because each step is what makes the next one worth having:
       people who want the solver without the editor.
 - [ ] **Circuits by AI agents** — a local MCP server to describe a circuit by
       names, check it, run it, look at it and hand it over. Designed in
-      [docs/design/agents.md](docs/design/agents.md). Schematics, breadboards
-      and pictures work; loading a program on an Uno is next.
+      [docs/design/agents.md](docs/design/agents.md). Schematics, breadboards,
+      pictures and programs for the Uno work. Next: buttons and knobs worked
+      during a run, and a compiler that is ready before the first sketch.
 
 ---
 

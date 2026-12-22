@@ -249,6 +249,8 @@ Ten. A test of the list was whether two of them could be confused.
 Input schemas are strict: an unknown key is an error with the nearest known
 one, never ignored. Every tool has an output schema and returns the same as
 text. Tool annotations say what reads and what writes.
+The list of tools is under 20 000 characters, about 5 000 tokens, and a test
+holds it there: every agent reads it before it does anything.
 
 ### Measuring, not sampling
 
@@ -268,17 +270,18 @@ a limit. CSV to a file can come later if that is not enough.
 
 ### Programs
 
-The Arduino compiler is GCC built to WebAssembly, and it runs in Node as it is.
-Measured here: a first build of 34 s on a busy machine, since the Arduino core
-is compiled too, and 2.4 s after. The core can be built once, when the package
-is, so the first sketch does not pay for it. It adds 44 MB to the package,
-which is why it is a folder beside the program and not inside it. If it is not
-there, `program_chip` says so and takes a HEX file. Nothing is downloaded at
-run time.
+The Arduino compiler is GCC built to WebAssembly, and it runs in Node as it is,
+in a thread that is kept between sketches. Measured here: a first build of 34 s
+on a busy machine, since the Arduino core is compiled too, and 2.4 s after. The
+core can be built once, when the package is, so the first sketch does not pay for
+it; that is not done yet. The compiler is 44 MB, which is why it is a folder
+beside the program and not inside it. From a checkout it is the one the app
+serves, staged by `npm run avr`. If it is not there, `program_chip` says so and
+takes a HEX file. Nothing is downloaded at run time.
 
 The sketch and the HEX are kept in the document, as the app does, but
-`read_circuit` returns only their size: a 30 kB HEX in every answer would drown
-the circuit.
+`read_circuit` returns only their size, and the sketch if asked: a 30 kB HEX in
+every answer would drown the circuit.
 
 ## State, files and revisions
 
@@ -473,7 +476,7 @@ tools. It brings no web server; the old package brings Express and Hono.
    `describe_part`, `write_circuit`, `edit_circuit`, `read_circuit`, `simulate`,
    `share_link`. An RC filter from end to end.
 4. **Breadboards and pictures. Merged.** The placer, `render_circuit`.
-5. **Programs.** `program_chip`, serial output. A blinking LED from end to end.
+5. **Programs. Merged.** `program_chip`, serial output. A blinking LED from end to end.
 6. Timed actions, DC sweeps, holding a circuit to limits.
 7. The task set grown and tried with several models; tool text changed from what
    they get wrong.
