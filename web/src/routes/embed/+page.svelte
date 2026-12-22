@@ -14,6 +14,7 @@
 	import Schematic from '$lib/components/Schematic.svelte';
 	import Scope from '$lib/components/Scope.svelte';
 	import { embedOptions } from '$lib/embed';
+	import { ensureEngine } from '$lib/engine';
 	import { BUZZER_KIND } from '$lib/schematic/buzzer';
 	import { OPERABLE, knobOf } from '$lib/schematic/model';
 	import { decodeCircuit } from '$lib/share';
@@ -34,6 +35,10 @@
 	let visible = $state(false);
 	/** Waiting to be seen: a run that was going when it was scrolled away, or one asked for in the address. */
 	let waiting = $state(options.run);
+	/** Asked to run, and the engine is still loading. */
+	let loading = $state(false);
+	/** Counts the circuits this frame was pointed at. What was asked of an earlier one is dropped. */
+	let turn = 0;
 
 	const transient = $derived(app.analysis === 'transient');
 	const started = $derived(transient ? app.acquiring !== null : app.acResult !== null || app.dcResult !== null);
@@ -43,14 +48,20 @@
 	const plotted = $derived(scopeOpen || !transient);
 
 	async function open() {
+		const mine = ++turn;
 		fragment = location.hash;
 		opened = false;
 		refused = null;
+		// Its buttons are about to go, so the run goes with them.
+		app.reset();
 		try {
 			if (fragment.length < 3) throw new Error('The address has no circuit in it.');
-			app.loadShared(await decodeCircuit(fragment));
+			const circuit = await decodeCircuit(fragment);
+			if (mine !== turn) return;
+			app.loadShared(circuit);
 			opened = true;
 		} catch (cause) {
+			if (mine !== turn) return;
 			refused = cause instanceof Error ? cause.message : String(cause);
 		}
 	}
@@ -80,14 +91,23 @@
 		if (!visible && app.playing) {
 			untrack(() => app.stop());
 			waiting = true;
-		} else if (visible && waiting && opened && !app.running) {
+		} else if (visible && waiting && opened && !app.running && !loading) {
 			waiting = false;
-			untrack(() => play());
+			untrack(() => void play());
 		}
 	});
 
-	function play() {
-		if (transient) app.togglePlay();
+	async function play() {
+		if (app.playing) return app.stop();
+		const mine = turn;
+		loading = true;
+		// If it cannot load, the run says so.
+		await ensureEngine().catch(() => {});
+		loading = false;
+		// The page may have changed the circuit or scrolled it away meanwhile.
+		if (mine !== turn) return;
+		if (!visible) waiting = true;
+		else if (transient) app.togglePlay();
 		else void app.run();
 	}
 
@@ -107,16 +127,24 @@
 	 * What of the pointer reaches the drawing.
 	 *
 	 * The page around it scrolls, and an iframe that takes the wheel or the
-	 * finger stops it dead. So the wheel is the page's unless Ctrl is held, and
-	 * one finger is the page's unless it is on a control. Two fingers zoom.
+	 * finger stops it dead. So one finger is the page's unless it is on a
+	 * control, and two fingers zoom. The wheel is the page's unless Ctrl is
+	 * held, over the scope too.
 	 */
-	let stage = $state<HTMLElement | null>(null);
 	$effect(() => {
-		const element = stage;
+		const element = page;
 		if (!element) return;
 		const wheel = (event: WheelEvent) => {
 			if (!event.ctrlKey && !event.metaKey) event.stopPropagation();
 		};
+		element.addEventListener('wheel', wheel, { capture: true, passive: true });
+		return () => element.removeEventListener('wheel', wheel, true);
+	});
+
+	let stage = $state<HTMLElement | null>(null);
+	$effect(() => {
+		const element = stage;
+		if (!element) return;
 		const down = (event: PointerEvent) => {
 			if (event.pointerType === 'touch') fingers++;
 			// Emptied before the tool sees the press, so a part picked now was picked by it.
@@ -134,14 +162,12 @@
 		const touch = (event: TouchEvent) => {
 			if (event.touches.length > 1 || holding()) event.preventDefault();
 		};
-		element.addEventListener('wheel', wheel, { capture: true, passive: true });
 		element.addEventListener('pointerdown', down, true);
 		element.addEventListener('pointermove', move, true);
 		element.addEventListener('pointerup', up, true);
 		element.addEventListener('pointercancel', up, true);
 		element.addEventListener('touchstart', touch, { capture: true, passive: false });
 		return () => {
-			element.removeEventListener('wheel', wheel, true);
 			element.removeEventListener('pointerdown', down, true);
 			element.removeEventListener('pointermove', move, true);
 			element.removeEventListener('pointerup', up, true);
@@ -163,7 +189,7 @@
 		<div class="stage" bind:this={stage}>
 			{#if app.breadboard}<Breadboard />{:else}<Schematic />{/if}
 			{#if !started && !app.error}
-				<Pressable class="start" onclick={play} disabled={app.running} aria-label="Run the circuit">
+				<Pressable class="start" onclick={() => void play()} disabled={app.running || loading} aria-label="Run the circuit">
 					<Play class="size-7 fill-current" />
 				</Pressable>
 			{/if}
@@ -187,8 +213,8 @@
 				variant="primary"
 				active={app.playing}
 				class="bar"
-				pending={app.running}
-				onclick={play}
+				pending={app.running || loading}
+				onclick={() => void play()}
 				title={app.playing ? 'Pause (Space)' : 'Run (Space)'}
 				aria-label={app.playing ? 'Pause' : 'Run'}
 			>
