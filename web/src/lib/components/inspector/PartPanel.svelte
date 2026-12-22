@@ -1,5 +1,8 @@
 <script lang="ts">
 	import { ChevronRight, RotateCw, Trash2 } from '@lucide/svelte';
+	import { t, tn } from '$lib/i18n';
+	import Message from '$lib/i18n/Message.svelte';
+	import { partName } from '$lib/parts/library';
 	import { Button, Disclosure } from '$lib/ui';
 	import { mcuBlock } from '$lib/schematic/chips';
 	import { ledRating } from '$lib/schematic/led';
@@ -67,6 +70,7 @@
 	 */
 	const operated = $derived(app.operationCount(instance.id));
 	const lastOperations = $derived(app.operationsOf(instance.id).slice(-LAST_OPERATIONS));
+	const times = $derived(lastOperations.map((time) => formatWithUnit(time, 's', 3)).join(', '));
 
 	/** Whether every pin lands on the same net. */
 	const shorted = $derived.by(() => {
@@ -124,9 +128,9 @@
 				value={instance.name}
 				commit={(raw) => app.rename(instance.id, raw)}
 				disabled={app.locked}
-				aria-label="Reference designator"
+				aria-label={t('Reference designator')}
 			/>
-			<span class="truncate px-1 text-2xs text-muted">{def.label}</span>
+			<span class="truncate px-1 text-2xs text-muted">{partName(def)}</span>
 		</div>
 	</header>
 
@@ -157,11 +161,11 @@
 			>
 				{#snippet trigger()}
 					<ChevronRight class="size-3 transition-transform {more ? 'rotate-90' : ''}" />
-					More settings
+					{t('More settings')}
 					<span class="font-mono opacity-70">({advanced.length})</span>
 					{#if changed > 0 && !more}
 						<span class="ml-auto rounded bg-accent/15 px-1.5 text-3xs text-accent">
-							{changed} changed
+							{tn(changed, '{count} changed', '{count} changed')}
 						</span>
 					{/if}
 				{/snippet}
@@ -179,10 +183,19 @@
 	-->
 	{#if operated > 0}
 		<p class={hint}>
-			Operated {operated === 1 ? 'once' : `${operated} times`} in this run,
-			{operated > lastOperations.length ? 'last at' : 'at'}
-			{lastOperations.map((t: number) => formatWithUnit(t, 's', 3)).join(', ')}. The next run starts from
-			the position above.
+			{operated > lastOperations.length
+				? tn(
+						operated,
+						'Operated {count} time in this run, last at {times}. The next run starts from the position above.',
+						'Operated {count} times in this run, last at {times}. The next run starts from the position above.',
+						{ times }
+					)
+				: tn(
+						operated,
+						'Operated once in this run, at {times}. The next run starts from the position above.',
+						'Operated {count} times in this run, at {times}. The next run starts from the position above.',
+						{ times }
+					)}
 		</p>
 	{/if}
 
@@ -193,30 +206,44 @@
 	-->
 	{#if lit}
 		<p class="{hint} rounded-md border border-border bg-canvas px-2 py-1.5">
-			<strong class="text-fg">{formatWithUnit(lit.current, 'A')}</strong>, {lit.percent}% of the
-			{formatWithUnit(lit.rated, 'A')} rating.
+			<Message text={'{current}, {percent}% of the {rated} rating.'} percent={lit.percent} rated={formatWithUnit(lit.rated, 'A')}>
+				{#snippet current()}<strong class="text-fg">{formatWithUnit(lit.current, 'A')}</strong>{/snippet}
+			</Message>
 			{#if shorted}
-				No current: a wire crosses both pins. End the wire on each pin.
+				{t('No current: a wire crosses both pins. End the wire on each pin.')}
 			{:else if lit.percent < 5}
-				Too little current to light. Check the voltage across the series resistor.
+				{t('Too little current to light. Check the voltage across the series resistor.')}
 			{/if}
 		</p>
 	{/if}
 
 	{#if servo}
 		<p class="{hint} rounded-md border border-border bg-canvas px-2 py-1.5">
-			Horn at <strong class="text-fg">{servo.angle.toFixed(1)}°</strong>{#if Math.abs(servo.angle - servo.target) > 0.05},
-				moving to {servo.target.toFixed(1)}°{/if}.
-			{#if !servo.pulse}
-				No pulse on SIG. The Servo library sends one every 20 ms after <code>attach()</code>.
-			{:else if servo.pulse.taken}
-				Last pulse {formatWithUnit(servo.pulse.width, 's', 4)} at {formatWithUnit(servo.pulse.at, 's', 4)}.
+			{#snippet angle()}<strong class="text-fg">{servo.angle.toFixed(1)}°</strong>{/snippet}
+			{#if Math.abs(servo.angle - servo.target) > 0.05}
+				<Message text={'Horn at {angle}, moving to {target}.'} {angle} target="{servo.target.toFixed(1)}°" />
 			{:else}
-				Pulse {formatWithUnit(servo.pulse.width, 's', 4)} at {formatWithUnit(servo.pulse.at, 's', 4)}
-				ignored. Valid: {MIN_PULSE_US}–{MAX_PULSE_US} µs, at least 3 ms after the previous pulse.
+				<Message text={'Horn at {angle}.'} {angle} />
+			{/if}
+			{#if !servo.pulse}
+				<Message text={'No pulse on SIG. The Servo library sends one every 20 ms after {attach}.'}>
+					{#snippet attach()}<code>attach()</code>{/snippet}
+				</Message>
+			{:else if servo.pulse.taken}
+				{t('Last pulse {width} at {time}.', {
+					width: formatWithUnit(servo.pulse.width, 's', 4),
+					time: formatWithUnit(servo.pulse.at, 's', 4)
+				})}
+			{:else}
+				{t('Pulse {width} at {time} ignored. Valid: {shortest}–{longest} µs, at least 3 ms after the previous pulse.', {
+					width: formatWithUnit(servo.pulse.width, 's', 4),
+					time: formatWithUnit(servo.pulse.at, 's', 4),
+					shortest: MIN_PULSE_US,
+					longest: MAX_PULSE_US
+				})}
 			{/if}
 			{#if servo.current !== null}
-				{formatWithUnit(Math.max(servo.current, 0), 'A')} from VCC.
+				{t('{current} from VCC.', { current: formatWithUnit(Math.max(servo.current, 0), 'A') })}
 			{/if}
 		</p>
 	{/if}
@@ -250,12 +277,12 @@
 				class="flex-1"
 				disabled={app.locked || (app.onBoard && !footprintOf(instance.kind))}
 				onclick={() => app.rotateSelection()}
-				title={app.onBoard ? 'Turn a quarter turn, or swap the legs' : 'Rotate 90°; wires follow'}
+				title={app.onBoard ? t('Turn a quarter turn, or swap the legs') : t('Rotate 90°; wires follow')}
 			>
-				<RotateCw /> Rotate <kbd class="font-mono text-3xs text-muted">R</kbd>
+				<RotateCw /> {t('Rotate')} <kbd class="font-mono text-3xs text-muted">R</kbd>
 			</Button>
 			<Button class="flex-1 text-danger" disabled={app.locked} onclick={() => app.deleteSelection()}>
-				<Trash2 /> Delete <kbd class="font-mono text-3xs text-muted">Del</kbd>
+				<Trash2 /> {t('Delete')} <kbd class="font-mono text-3xs text-muted">{t('Del')}</kbd>
 			</Button>
 		</div>
 	{/if}
