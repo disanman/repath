@@ -11,7 +11,7 @@ early entries point at those instead.
 
 ---
 
-## 21 December 2026 — Symbols you can tell apart
+## 22 December 2026 — Symbols you can tell apart
 
 **Every chip in the palette shows what it does.** Seventy-nine of the eighty were
 the same empty box. Each now carries its gate, or a word such as CTR, MUX or
