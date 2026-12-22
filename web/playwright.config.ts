@@ -34,7 +34,7 @@ export default defineConfig({
 	expect: { timeout: 15_000 },
 	outputDir: 'test-results',
 	use: {
-		baseURL: `http://localhost:${PORT}`,
+		baseURL: `http://127.0.0.1:${PORT}`,
 		viewport: { width: 1440, height: 900 },
 		// The checks find things by their English names, whatever the machine speaks.
 		locale: 'en-US',
@@ -58,9 +58,9 @@ export default defineConfig({
 	],
 	webServer: {
 		// `vite preview` over `build/`, which is what `vite build` leaves and what
-		// is deployed. Bound to localhost only, which is vite's default.
+		// is deployed. Bound to 127.0.0.1 only, by the config it is given.
 		command: `npx vite preview --config e2e.vite.config.ts --port ${PORT} --strictPort`,
-		url: `http://localhost:${PORT}`,
+		url: `http://127.0.0.1:${PORT}`,
 		reuseExistingServer: !CI,
 		timeout: 60_000
 	}
