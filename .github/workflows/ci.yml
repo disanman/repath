@@ -349,8 +349,15 @@ jobs:
           echo "the alias never came to serve $entry" >&2
           exit 1
 
-  # Every pull request gets its own copy of the site, so a change can be looked
-  # at before it is merged rather than after it is live. Same prebuilt upload as
+  # A pull request with the `preview` label gets its own copy of the site, so a
+  # change can be looked at before it is merged rather than after it is live. Not
+  # every one: Vercel allows a hundred deployments a day, production included.
+  #
+  # The label is read at the next push, or on closing and reopening. Listening to
+  # `labeled` would run this workflow for any label, and a required check skipped
+  # in that run would count as passed.
+  #
+  # Same prebuilt upload as
   # production and the same artifact the tests ran against, but without
   # `--prod`: Vercel gives it a URL of its own and the production alias does not
   # move. Vercel cannot build a preview from the branch by itself, for the same
@@ -364,7 +371,8 @@ jobs:
     needs: [engine, web, browser]
     if: >-
       github.event_name == 'pull_request' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.labels.*.name, 'preview')
     runs-on: ubuntu-latest
     permissions:
       contents: read
