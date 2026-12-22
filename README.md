@@ -506,7 +506,9 @@ Claude Desktop, Cursor and most others take the same as JSON:
 ```
 
 Schematics and breadboards both work. On a breadboard the agent says what is
-joined, and repath chooses the holes and the jumpers.
+joined, and repath chooses the holes and the jumpers. An Uno runs a sketch the
+agent writes. To compile one, stage the app's compiler first: `npm run avr` in
+`web/`. Without it the agent can still load a HEX file.
 
 It reads and writes `.repath` files in that folder and nothing else. It talks to
 the program that started it, opens no port and sends nothing anywhere. How it is

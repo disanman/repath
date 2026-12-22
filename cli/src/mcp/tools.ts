@@ -7,13 +7,17 @@
  */
 
 import { z } from 'zod';
+import { LIBRARIES } from '$lib/arduino/messages';
+import { FLASH_BYTES } from '$lib/schematic/chips-mcu';
 import { LONG_LINK, shareUrl } from '$lib/share';
 import { describeType, readQuantity, resolveType, searchTypes } from '../core/catalog';
+import { chipToProgram, program, programsIn } from '../core/program';
 import { describe, editCircuit, readCircuit, writeCircuit, PART_LIMIT, type Check, type Circuit } from '../core/circuit';
 import { refuse, Refusal, type Fault } from '../core/faults';
 import { ON_BOARD } from '../core/holes';
 import { Description, Patch, Value } from '../core/language';
 import { SIGNAL_LIMIT, TIMES_LIMIT } from '../core/simulate';
+import { compile } from '../host/compiler';
 import { draw } from '../host/picture';
 import { run } from '../host/runner';
 import type { Workspace } from '../host/workspace';
@@ -218,15 +222,71 @@ All of it is applied, or none. A new value moves nothing. New wiring draws the s
 		name: 'read_circuit',
 		title: 'Read a circuit',
 		description: 'A circuit file as the description that would make it, with its checks and its revision.',
-		input: z.strictObject({ file: File }),
+		input: z.strictObject({
+			file: File,
+			sketches: z.boolean().default(false).describe('Include the text of the Arduino sketches')
+		}),
 		output: Saved.extend({
+			programs: z
+				.record(z.string(), z.object({ bytes: z.number(), sketch: z.string().optional() }))
+				.optional()
+				.describe('What each microcontroller runs'),
 			circuit: z.looseObject({}).describe('In the shape write_circuit takes. A net with no name is called by one of its pins')
 		}),
 		reads: true,
-		run: async ({ file }) => {
+		run: async ({ file, sketches }) => {
 			const { text, revision } = await files.read(file);
 			const circuit = readCircuit(text);
-			return { ...saved(file, revision, circuit), circuit: describe(circuit) };
+			const programs = Object.entries(programsIn(circuit)).map(
+				([name, { bytes, sketch }]) => [name, { bytes, ...(sketches && sketch ? { sketch } : {}) }] as const
+			);
+			return {
+				...saved(file, revision, circuit),
+				...(programs.length > 0 ? { programs: Object.fromEntries(programs) } : {}),
+				circuit: describe(circuit)
+			};
+		}
+	}),
+
+	tool({
+		name: 'program_chip',
+		title: 'Program an Arduino',
+		description: `Put a program in an Arduino Uno or an ATmega328P: an Arduino sketch, compiled here, or a compiled HEX file.
+Libraries: ${LIBRARIES.join(', ')}. The first sketch can take a minute. If it does not compile, nothing is written and the fault has the compiler's messages.`,
+		input: z.strictObject({
+			file: File,
+			revision: Revision,
+			part: z.string().max(100).optional().describe('The chip. Example: "U1". Needed only if there is more than one'),
+			sketch: z.string().max(200_000).optional().describe('Arduino C++, with setup() and loop()'),
+			hex: z.string().max(200_000).optional().describe('Intel HEX. Give this or sketch')
+		}),
+		output: Saved.extend({
+			part: z.string(),
+			bytes: z.number().describe(`Flash used, of ${FLASH_BYTES}`),
+			compiler: z.string().optional().describe('What the compiler warned of')
+		}),
+		repeats: true,
+		run: async ({ file, revision, part, sketch, hex }, signal) => {
+			if ((sketch === undefined) === (hex === undefined)) {
+				refuse({ code: 'one_of', at: 'sketch', message: 'Give a sketch or a hex, and not both.' });
+			}
+			const before = await files.read(file);
+			const chip = chipToProgram(readCircuit(before.text), part);
+			// The write below refuses a stale revision. No need to compile for that.
+			const stale = before.revision !== revision;
+			const compiled = sketch === undefined || stale ? null : await compile(sketch, chip.clock, signal);
+			let bytes = 0;
+			const stored = await files.write(file, revision, (text) => {
+				const made = program(readCircuit(text!), chip.name, { hex: compiled?.hex ?? hex ?? '', sketch });
+				bytes = made.bytes;
+				return made.text;
+			});
+			return {
+				...saved(file, stored.revision, readCircuit(stored.text)),
+				part: chip.name,
+				bytes,
+				...(compiled?.log.trim() ? { compiler: compiled.log.trim() } : {})
+			};
 		}
 	}),
 
@@ -234,7 +294,7 @@ All of it is applied, or none. A new value moves nothing. New wiring draws the s
 		name: 'simulate',
 		title: 'Simulate and measure',
 		description: `Run a circuit and measure it. The answer has numbers, not samples.
-transient: least, greatest, average, RMS, frequency and duty of each signal, LED currents, and parts that burned out.
+transient: least, greatest, average, RMS, frequency and duty of each signal, LED currents, what programs printed, and parts that burned out.
 ac: gain in dB and phase of each signal, its peak, and its -3 dB corners. One voltage source must have the param "ac": 1.`,
 		input: z.strictObject({
 			file: File,
@@ -283,6 +343,17 @@ ac: gain in dB and phase of each signal, its peak, and its -3 dB corners. One vo
 						average_a: z.number(),
 						on_fraction: z.number(),
 						frequency_hz: z.number().optional()
+					})
+				)
+				.optional(),
+			chips: z
+				.record(
+					z.string(),
+					z.object({
+						serial: z.string().optional().describe('What the program printed: the end of it, if long'),
+						serial_bytes: z.number().optional(),
+						notices: z.array(z.string()).optional().describe('What it used that is not simulated, or did not answer'),
+						stopped: z.object({ reason: z.string(), time_s: z.number() }).optional()
 					})
 				)
 				.optional(),
