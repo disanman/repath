@@ -7,7 +7,6 @@
 	import { Disclosure, SearchField, toasts } from '$lib/ui';
 	import { recentParts } from '$lib/parts/recent.svelte';
 	import { app } from '$lib/state.svelte';
-	import Symbol from '../Symbol.svelte';
 	import PartIcon from './PartIcon.svelte';
 	import PartTile from './PartTile.svelte';
 	import SubcircuitImport from './SubcircuitImport.svelte';
@@ -266,9 +265,7 @@
 								onclick={() => pick('port')}
 							>
 								{#snippet icon()}
-									<svg viewBox="-40 -40 80 80" class="h-[34px] w-[46px]" aria-hidden="true">
-										<Symbol kind="port" />
-									</svg>
+									<PartIcon kind="port" class="h-[34px] w-[46px]" />
 								{/snippet}
 							</PartTile>
 						{/if}
