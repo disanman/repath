@@ -16,7 +16,7 @@ early entries point at those instead.
 **A `.subckt` whose elements write a port in other capitals shows its current.**
 SPICE reads `in` and `IN` as one node, and the simulation did too, but the
 drawing matched the letters: that pin was drawn as carrying nothing.
-([#PR](https://github.com/repath-sim/repath/pull/PR))
+([#158](https://github.com/repath-sim/repath/pull/158))
 
 ---
 
