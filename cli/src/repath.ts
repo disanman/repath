@@ -8,6 +8,7 @@ import { Refusal, sentence, type Fault } from './core/faults';
 import { Description, readAs } from './core/language';
 import { simulateAc, simulateTransient, type AcAnswer, type TransientAnswer } from './core/simulate';
 import { loadEngine } from './host/engine';
+import { draw } from './host/picture';
 import { isRun, serveRun } from './host/runner';
 import { serve } from './mcp/server';
 
@@ -17,6 +18,7 @@ const USAGE = `repath <command>
   show <file>                  Print a circuit as its description
   build <description> <file>   Make a circuit from a description (- reads it from the input)
   run <file>                   Simulate a circuit and measure it
+  draw <file> <picture>        Draw a circuit as a PNG
   mcp --dir <folder>           Serve the circuits in a folder to an AI agent, over stdio
 
 Options for run
@@ -78,6 +80,12 @@ async function main(args: string[]): Promise<number> {
 			const { text, notes } = writeCircuit(readAs(Description, description));
 			writeFileSync(to, text);
 			report([...readCircuit(text).checks, ...notes]);
+			return EXIT.fine;
+		}
+		case 'draw': {
+			const picture = file(1, 'picture to write');
+			const { png } = await draw(readCircuit(readFileSync(file(0, 'file'), 'utf8')), { width: 1600, height: 1600 });
+			writeFileSync(picture, png);
 			return EXIT.fine;
 		}
 		case 'run': {
