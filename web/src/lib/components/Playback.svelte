@@ -32,7 +32,7 @@
 		if (Math.abs(rate - 1) < 1e-9) return t('real time');
 		return rate > 1
 			? t('{rate}× real time', { rate: formatValue(rate, 3) })
-			: t('1/{rate} real time', { rate: formatValue(1 / rate, 3) });
+			: t('{fraction} real time', { fraction: `1/${formatValue(1 / rate, 3)}` });
 	}
 
 	function describe(speed: number | 'real'): string {

@@ -11,17 +11,20 @@ early entries point at those instead.
 
 ---
 
-## 22 December 2026 — In Spanish
+## 22 December 2026 — In eight languages
 
-**repath speaks Spanish.** It starts in the language the browser asks for. The
+**repath speaks Spanish, Brazilian Portuguese, French, German, Japanese, Hindi and
+Arabic, besides English.** It starts in the language the browser asks for. The
 language menu in the toolbar changes it, and so does the command palette; this
 device remembers. The parts, the examples, the inspector, the scope and what the
-app says of a circuit are translated, and search finds a part by its Spanish name,
-by the names other countries give it (*condensador*, *resistencia*, *bobina*) and
-by its English one. A saved circuit, a link and a run are the same in any
-language. The Spanish has not been read by a native speaker yet: corrections are
-welcome, and CONTRIBUTING says how. What the engine and the Arduino compiler say
-is still in English.
+app says of a circuit are translated, and search finds a part by its name in the
+language, by the other names people give it (*condensador*, *resistencia*) and by
+its English one. In Arabic the page is mirrored; the drawing, the plots and the
+values are not. A saved circuit, a link and a run are the same in any language.
+
+No native speaker has read the translations yet, and the menu says so.
+Corrections are welcome, a single word too: CONTRIBUTING says how. What the
+engine and the Arduino compiler say is still in English.
 ([#PR](https://github.com/repath-sim/repath/pull/PR))
 
 ---

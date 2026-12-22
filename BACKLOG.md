@@ -391,8 +391,8 @@ because each step is what makes the next one worth having:
 
 - [ ] **Light theme**, and a high-contrast mode.
 - [x] **Spanish and other translations.** The audience for a free simulator is not
-      only English-speaking. Spanish is in; the way in for others is
-      `docs/design/i18n.md`.
+      only English-speaking. Eight languages are in, English
+      included; the way in for another is `docs/i18n/README.md`.
 - [ ] **Guided lessons** — a circuit plus a question, for people learning rather
       than designing.
 - [ ] **Circuit gallery** with shareable links, seeded with classic circuits.

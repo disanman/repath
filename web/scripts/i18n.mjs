@@ -215,6 +215,7 @@ for (const { tag, path, messages, search, ...rest } of catalogues) {
 		const wanted = holes(key.replace(/^[a-z ]+\|/, ''));
 		for (const words of said) {
 			if (!words.trim()) wrong(key, 'is empty');
+			if (key.includes('|') && words.includes('|')) wrong(key, 'has the context in it: only what follows the bar is shown');
 			const has = holes(words);
 			for (const hole of wanted) if (!has.has(hole) && !(hole === 'count' && typeof entry !== 'string')) wrong(key, `lost {${hole}}`);
 			for (const hole of has) if (!wanted.has(hole)) wrong(key, `has {${hole}}, which the English does not`);
