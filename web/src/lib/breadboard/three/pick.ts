@@ -23,7 +23,7 @@ import type { Breadboard, LegEnd } from '../lower';
 import { BOARD_BODY, holeAt, type Table } from '../table';
 import { unitAt, type Ray, type ViewSize } from './camera';
 import { headerRuns } from './models/holder';
-import { apexRise, jumperLift } from './models/jumper';
+import { bendPlaces, jumperLift } from './models/jumper';
 import type { Piece, Quat } from './pieces';
 import type { BoardScene } from './scene';
 import { BOARD_TOP, SOCKET_TOP, endScenePoint, type Vec3 } from './space';
@@ -199,6 +199,15 @@ export function hitPiece(ray: Ray, piece: Piece, reach = 0): number | null {
 			const lift = turn([0, dome ? half[1] : 0, 0], piece.at.quaternion);
 			return hitBox(ray, [at[0] + lift[0], at[1] + lift[1], at[2] + lift[2]], half, piece.at.quaternion);
 		}
+		case 'lathe': {
+			// The box round it, which is where it is within a corner's width.
+			const { profile } = piece.geometry;
+			const heights = profile.map((p) => p.y);
+			const [low, high] = [Math.min(...heights), Math.max(...heights)];
+			const radius = Math.max(...profile.map((p) => p.x));
+			const lift = turn([0, (low + high) / 2, 0], piece.at.quaternion);
+			return hitBox(ray, [at[0] + lift[0], at[1] + lift[1], at[2] + lift[2]], [radius, (high - low) / 2, radius], piece.at.quaternion);
+		}
 		case 'tube': {
 			const { path, radius } = piece.geometry;
 			let best: number | null = null;
@@ -213,7 +222,8 @@ export function hitPiece(ray: Ray, piece: Piece, reach = 0): number | null {
 			const xs = outline.map((p) => p.x);
 			const ys = outline.map((p) => p.y);
 			const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-			return hitBox(ray, [at[0] + (x0 + x1) / 2, at[1] + depth / 2, at[2] + (y0 + y1) / 2], [(x1 - x0) / 2, depth / 2, (y1 - y0) / 2], undefined);
+			const middle = turn([(x0 + x1) / 2, depth / 2, (y0 + y1) / 2], piece.at.quaternion);
+			return hitBox(ray, [at[0] + middle[0], at[1] + middle[1], at[2] + middle[2]], [(x1 - x0) / 2, depth / 2, (y1 - y0) / 2], piece.at.quaternion);
 		}
 		case 'quad':
 			// A print or a shadow: what it lies on is what is met.
@@ -230,12 +240,6 @@ export const PICK_PIXELS = 6;
  */
 export function reachAt(size: ViewSize, pixels = PICK_PIXELS): (distance: number) => number {
 	return (distance) => pixels * unitAt(size, distance);
-}
-
-/** Where a jumper's bend is in the scene: over its place on the table, at the top of the arch, as the wire is drawn. */
-function bendPoint(index: number, bend: Point, from: Vec3, to: Vec3): Vec3 {
-	const span = Math.hypot(to[0] - from[0], to[2] - from[2]);
-	return [bend.x, Math.max(from[1], to[1]) + apexRise(span) + jumperLift(index), bend.y];
 }
 
 /**
@@ -266,7 +270,8 @@ export function pickRay(ray: Ray, input: PickInput, reach: (distance: number) =>
 		handle(from, { kind: 'jumper-end', jumper: jumper.id, end: 'from' });
 		handle(to, { kind: 'jumper-end', jumper: jumper.id, end: 'to' });
 		if (!from || !to) return;
-		(jumper.bends ?? []).forEach((bend, i) => handle(bendPoint(index, bend, from, to), { kind: 'bend', jumper: jumper.id, index: i }));
+		// A bend is taken hold of on the wire, where it pulls it.
+		bendPlaces(from, to, jumper.bends ?? [], jumperLift(index)).forEach((point, i) => handle(point, { kind: 'bend', jumper: jumper.id, index: i }));
 	});
 
 	// Then bodies and wires together: the nearest along the ray, whichever kind it is.

@@ -15,12 +15,23 @@ import { BOARD_COLOURS } from './colours';
 /** How tall the print is, in world units. */
 const PRINT_SIZE = 7;
 
-/**
- * Paint a board's print. `maxSize` is the largest the text gets, in screen
- * pixels: on the screen it stops growing with the zoom, on a texture it does
- * not.
- */
-export function paintBoardPrint(painter: Painter, board: Pick<Board, 'x' | 'y'>, maxSize = Infinity): void {
+/** How a view has its print. Seen at an angle it has to be larger and bolder to be read. */
+export interface PrintLook {
+	/** The largest the text gets, in screen pixels: on the screen it stops growing with the zoom, on a texture it does not. */
+	maxSize?: number;
+	/** How tall it is, in world units. */
+	size?: number;
+	weight?: string;
+	/** Where the two lines of column numbers are, in pitches down from the top-left hole. */
+	numbers?: readonly [number, number];
+}
+
+/** Paint a board's print. */
+export function paintBoardPrint(
+	painter: Painter,
+	board: Pick<Board, 'x' | 'y'>,
+	{ maxSize = Infinity, size = PRINT_SIZE, weight = '400', numbers = [2.15, 14.9] }: PrintLook = {}
+): void {
 	const at = (x: number, y: number): Vec2 => ({ x: board.x + x * PITCH, y: board.y + y * PITCH });
 	const scale = painter.viewport.scale;
 
@@ -33,7 +44,7 @@ export function paintBoardPrint(painter: Painter, board: Pick<Board, 'x' | 'y'>,
 	];
 	for (const [y, colour] of rails) painter.line(at(1.5, y), at(COLUMNS - 2.5, y), { color: colour, width: 1.5 * scale });
 
-	const print = { size: Math.min(PRINT_SIZE * scale, maxSize), color: BOARD_COLOURS.print, baseline: 'middle' as const, minSize: 5 };
+	const print = { size: Math.min(size * scale, maxSize), color: BOARD_COLOURS.print, baseline: 'middle' as const, minSize: 5, weight };
 	for (const [line, row] of [
 		[0, '-'],
 		[1, '+'],
@@ -49,7 +60,6 @@ export function paintBoardPrint(painter: Painter, board: Pick<Board, 'x' | 'y'>,
 	}
 	for (let column = 1; column <= COLUMNS; column++) {
 		if (column !== 1 && column % 5 !== 0) continue;
-		painter.text(String(column), at(column - 1, 2.15), print);
-		painter.text(String(column), at(column - 1, 14.9), print);
+		for (const line of numbers) painter.text(String(column), at(column - 1, line), print);
 	}
 }
