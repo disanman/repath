@@ -85,6 +85,8 @@ export class Pointers {
 	private gesture: {
 		pointerId: number;
 		origin: Vec2;
+		/** Where the press was on screen: a drag is a move past a few pixels from it, however slow. */
+		pressScreen: Vec2;
 		last: Vec2;
 		lastScreen: Vec2;
 		dragging: boolean;
@@ -224,6 +226,7 @@ export class Pointers {
 		this.gesture = {
 			pointerId: event.pointerId,
 			origin: world,
+			pressScreen: screen,
 			last: world,
 			lastScreen: screen,
 			dragging: false,
@@ -279,7 +282,7 @@ export class Pointers {
 		}
 
 		if (gesture && !gesture.dragging) {
-			const moved = Math.hypot(screen.x - gesture.lastScreen.x, screen.y - gesture.lastScreen.y);
+			const moved = Math.hypot(screen.x - gesture.pressScreen.x, screen.y - gesture.pressScreen.y);
 			if (moved > DRAG_THRESHOLD) gesture.dragging = true;
 		}
 
