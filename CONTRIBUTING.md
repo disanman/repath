@@ -146,6 +146,10 @@ tn(count, '{count} net', '{count} nets')   // one that depends on a count
 tr(definition.label)                       // one that comes from a table
 ```
 
+A text made away from the screen, such as a warning about the circuit or a reason
+something was refused, is `later('…', values)`, and `say(text)` where it is shown:
+what a circuit comes out as may not depend on the language.
+
 One with markup in it is a `<Message text="…">`. The English is the key, so there
 is nothing else to fill in, and you are not asked to translate: until somebody
 does, your text is shown in English. `npm run i18n` in `web/` lists what each

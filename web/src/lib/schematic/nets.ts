@@ -7,6 +7,7 @@
  * the convention every schematic editor uses and the one every engineer expects.
  */
 
+import { later } from '../i18n';
 import { positiveSupply } from './chips';
 import {
 	SINGLE_CONTACTS,
@@ -555,7 +556,7 @@ export function unexpectedJoin(
 		}
 		for (const key of net.points) {
 			if (!stable.has(key)) continue;
-			const hit = meet(before.netOfPoint.get(key), `the wire at ${key.replace(',', ', ')}`);
+			const hit = meet(before.netOfPoint.get(key), later('the wire at {at}', { at: key.replace(',', ', ') }));
 			if (hit) return hit;
 		}
 	}
@@ -1151,8 +1152,8 @@ function short(pin: string): string {
  * and a probe are high impedances by definition. A switch is not on this list:
  * it is an open circuit when it is open and a piece of wire when it is closed,
  * which is a fact about the moment rather than about the drawing. The LCD
- * module, the matrix and the servo draw a current, but as a load across
- * their supply: none holds one leg at the other's level.
+ * module, the matrix, the servo and the temperature sensor draw a current, but
+ * as a load across their supply: none holds one leg at the other's level.
  */
 const NO_DC_PATH = new Set([
 	'capacitor',
@@ -1165,7 +1166,8 @@ const NO_DC_PATH = new Set([
 	'label',
 	'lcd1602',
 	'max7219',
-	'servo'
+	'servo',
+	'temperature'
 ]);
 
 /** One conductive route between two nets. `via` is a switch that has to be closed. */
