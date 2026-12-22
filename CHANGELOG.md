@@ -36,7 +36,7 @@ patches, and the IEC gates were boxes with a mark too small to read.
 
 No pin moved: every saved drawing connects as it did.
 
-[#146](https://github.com/repath-sim/repath/pull/146)
+[#149](https://github.com/repath-sim/repath/pull/149)
 
 ---
 
