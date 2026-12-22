@@ -19,6 +19,7 @@
 	import { socketPrint } from '$lib/breadboard/footprints';
 	import type { Hovered } from '$lib/breadboard/hover';
 	import { BoardRun } from '$lib/breadboard/liveboard.svelte';
+	import { drawnRatio, webglProbe } from '$lib/breadboard/probe';
 	import { layTable } from '$lib/breadboard/table';
 	import { OrbitRig, mixPose, planeHit, unitAt, type Pose, type Preset } from '$lib/breadboard/three/camera';
 	import { liveLook, liveTriangles } from '$lib/breadboard/three/live';
@@ -231,7 +232,7 @@
 			const { width, height } = entry.contentRect;
 			if (width <= 0 || height <= 0) return;
 			rig.size = { width, height };
-			created.resize(width, height, window.devicePixelRatio || 1);
+			created.resize(width, height, drawnRatio(webglProbe(), window.devicePixelRatio || 1));
 			if (!posed) {
 				posed = true;
 				const bounds = untrack(() => scene)?.bounds;
