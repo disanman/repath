@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>repath: a circuit simulator in the browser</title>
+		<meta
+			name="description"
+			content="repath simulates analog parts, logic and an Arduino Uno together, in the browser. This page is one of its circuits, and it is live. Free and open source."
+		/>
+		<meta name="theme-color" content="#0e1116" />
+		<link rel="canonical" href="https://repath-lake.vercel.app/about/" />
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="repath" />
+		<meta property="og:title" content="This page is a circuit" />
+		<meta
+			property="og:description"
+			content="repath simulates analog parts, logic and an Arduino Uno together, in the browser. Free and open source."
+		/>
+		<meta property="og:url" content="https://repath-lake.vercel.app/about/" />
+		<meta property="og:image" content="https://repath-lake.vercel.app/about/card.png" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta
+			property="og:image:alt"
+			content="A switch, a resistor, a coil and a capacitor, and the trace of the wire ringing after one press. The counter took three."
+		/>
+		<meta name="twitter:card" content="summary_large_image" />
+		<link rel="icon" href="/favicon.ico" sizes="32x32" />
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+		<link rel="preload" href="../web/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+		<link rel="stylesheet" href="/src/page.css" />
+	</head>
+	<body>
+		<a class="skip" href="#sheet">Skip to the page</a>
+		<header class="top">
+			<a class="logo" href="#sheet">
+				<svg viewBox="24 16 96 96" width="30" height="30" aria-hidden="true">
+					<defs>
+						<linearGradient id="signal" x1="40" x2="104" gradientUnits="userSpaceOnUse">
+							<stop offset=".25" stop-color="#4ea8ff" />
+							<stop offset="1" stop-color="#7fe3a0" />
+						</linearGradient>
+					</defs>
+					<path
+						d="M36 102V66c0-26 6-40 14-40s9 30 17 30 8-18 15-18 7 9 14 9 5-4 12-4"
+						fill="none"
+						stroke="url(#signal)"
+						stroke-width="8"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					/>
+				</svg>
+				repath
+			</a>
+			<nav aria-label="Main">
+				<a href="https://github.com/repath-sim/repath">Source</a>
+				<a class="button solid" href="/">Open the app</a>
+			</nav>
+		</header>
+
+		<main class="sheet" id="sheet" tabindex="-1">
+			<div class="drawing" id="drawing" aria-hidden="true"></div>
+
+			<section class="hero">
+				<h1>This page is&nbsp;a&nbsp;circuit.</h1>
+				<div class="lead">
+					<p>
+						repath simulates analog parts, logic and an Arduino Uno together, in the browser. All that is
+						drawn here is one running circuit. Follow the wire.
+					</p>
+					<p class="actions">
+						<a class="button solid" href="/">Open the app</a>
+						<a class="button" href="/" data-open="page">Open this circuit</a>
+					</p>
+				</div>
+				<canvas class="trace" id="trace" aria-hidden="true"></canvas>
+				<div class="rig" data-rig="ring" style="--w: 340; --h: 220">
+					<button class="hot" id="s1" type="button" tabindex="-1" aria-hidden="true"></button>
+				</div>
+				<p class="note" id="status">The voltage on C1 after each press, slowed 500 times.</p>
+			</section>
+
+			<section class="count" aria-labelledby="count-title">
+				<i class="lane" data-lane="count"></i>
+				<div class="rig" data-rig="count" style="--w: 340; --h: 270"></div>
+				<i class="lane round" data-lane="round"></i>
+				<div class="words">
+					<h2 id="count-title">One press. <span class="keep">The counter</span> <span class="keep">says <b data-say="last">3</b>.</span></h2>
+					<p>
+						S1 closes once, and L1 and C1 make the wire ring. U1 switches each time the ring passes 2.6&nbsp;V.
+						The counter takes every edge.
+					</p>
+					<p>
+						The analog ring and the logic that reads it are solved in one run. You draw a wire between them.
+						repath adds the converters.
+					</p>
+					<p>Turn R1 up to 5&nbsp;Ω. The ring dies sooner, and the counter says 1.</p>
+				</div>
+			</section>
+
+			<section class="uno" aria-labelledby="uno-title">
+				<i class="lane far" data-lane="uno"></i>
+				<div class="words">
+					<h2 id="uno-title">Or fix it in the sketch.</h2>
+					<p>
+						The same wire goes to pin 2 of an Arduino Uno. repath runs the compiled program, instruction by
+						instruction, against the same ring.
+					</p>
+					<div class="editor">
+						<div class="tabs" role="group" aria-label="Sketch">
+							<button type="button" data-sketch="edges" aria-pressed="true">Counts every edge</button>
+							<button type="button" data-sketch="quiet" aria-pressed="false">Waits for quiet</button>
+						</div>
+						<textarea id="sketch" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Arduino sketch"></textarea>
+						<div class="run">
+							<button class="button" id="compile" type="button">Compile and run</button>
+							<p id="compiler" role="status">Downloads the compiler once, about 14&nbsp;MB. It runs in this tab.</p>
+						</div>
+						<p class="serial"><span>Serial</span><output id="serial"></output></p>
+					</div>
+				</div>
+				<i class="lane near" data-lane="uno"></i>
+				<div class="rig" data-rig="uno" style="--w: 530; --h: 470"></div>
+			</section>
+
+			<section class="board" aria-labelledby="board-title">
+				<i class="lane" data-lane="down"></i>
+				<div class="words">
+					<h2 id="board-title">Plug it into a breadboard.</h2>
+					<p>
+						An 830-hole board, jumpers, and an Uno. The LED lights when the circuit puts current through it.
+					</p>
+				</div>
+				<div class="stage" id="stage">
+					<canvas id="board" hidden role="img" aria-label="Breadboard in 3D, with a push button, an LED and an Arduino Uno"></canvas>
+					<div class="poster" id="poster">
+						<picture>
+							<source media="(max-width: 799px)" srcset="/board-narrow.webp" />
+							<img src="/board-wide.webp" alt="" loading="lazy" decoding="async" />
+						</picture>
+						<button class="button solid" id="load-board" type="button">Run it in 3D</button>
+					</div>
+					<div class="camera" id="camera" hidden role="group" aria-label="Board">
+						<button class="press" id="board-press" type="button">Press</button>
+						<button type="button" data-camera="left" aria-label="Turn left">⟲</button>
+						<button type="button" data-camera="right" aria-label="Turn right">⟳</button>
+						<button type="button" data-camera="in" aria-label="Nearer">+</button>
+						<button type="button" data-camera="out" aria-label="Further">−</button>
+						<button type="button" data-camera="top">Top</button>
+						<button type="button" data-camera="angle">Angle</button>
+					</div>
+				</div>
+				<p class="note">
+					The 3D view is a preview: you can look and operate. You build in the flat view.
+					<a href="/" data-open="board">Open this board</a>
+				</p>
+			</section>
+
+			<section class="check" aria-labelledby="check-title">
+				<h2 id="check-title">Check the answer.</h2>
+				<div class="words">
+					<p>
+						This ring has a formula. The line is the formula. The points are the engine, on the same R1, L1
+						and C1 behind a source that steps.
+					</p>
+				</div>
+				<canvas id="chart" aria-hidden="true"></canvas>
+				<div class="verdict">
+					<p class="gap">
+						<b id="gap">0.782&nbsp;mV</b>
+						<span>is the largest gap, on a <span id="peak">9.44&nbsp;V</span> peak.</span>
+					</p>
+					<div>
+						<div class="steps" role="group" aria-label="Longest time step">
+							<button type="button" data-step="3e-6" aria-pressed="false">3&nbsp;µs</button>
+							<button type="button" data-step="1.5e-6" aria-pressed="false">1.5&nbsp;µs</button>
+							<button type="button" data-step="0.75e-6" aria-pressed="false">0.75&nbsp;µs</button>
+							<button type="button" data-step="0.3e-6" aria-pressed="true">0.3&nbsp;µs</button>
+						</div>
+						<p>
+							Halve the time step and the gap falls to about a quarter. <span id="solved"></span>
+						</p>
+						<p>
+							In the app the longest step is 1/200 of the window you look at. This check opens at 3&nbsp;µs.
+							<a href="/" data-open="check">Open it</a>
+						</p>
+					</div>
+				</div>
+			</section>
+
+			<section class="cost" aria-labelledby="cost-title">
+				<h2 id="cost-title">Nothing to install.</h2>
+				<dl>
+					<div><dt>The engine, compressed</dt><dd id="engine-size">309 kB</dd></div>
+					<div><dt>Points in time solved since you arrived</dt><dd id="solved-total">0</dd></div>
+					<div><dt>The Arduino compiler, only if you compile</dt><dd>14 MB</dd></div>
+					<div><dt>Account</dt><dd>None</dd></div>
+					<div><dt>Server that gets your circuit</dt><dd>None</dd></div>
+				</dl>
+				<p class="after">Turn off your network. The circuit still runs.</p>
+			</section>
+
+			<section class="link" aria-labelledby="link-title">
+				<h2 id="link-title">The link is the circuit.</h2>
+				<div class="words">
+					<p>
+						This is the circuit on this page: every part, wire and value, and the program in the Uno, in one
+						address<span id="link-size"></span>. No file, no account.
+					</p>
+					<p class="actions">
+						<button class="button solid" id="copy" type="button">Copy the link</button>
+						<a class="button" href="/" data-open="page">Open it</a>
+					</p>
+				</div>
+				<p class="address" id="address" aria-hidden="true"></p>
+			</section>
+
+			<section class="agents" aria-labelledby="agents-title">
+				<div class="words">
+					<h2 id="agents-title">An agent can wire it too.</h2>
+					<p>
+						repath is also a command line and an MCP server, for Claude, Cursor and others. The agent says
+						what each pin is on. repath draws the circuit, says what is wrong, and measures the run.
+					</p>
+					<p>
+						For now it runs from a checkout.
+						<a href="https://github.com/repath-sim/repath#with-an-ai-agent">Set it up</a>
+					</p>
+				</div>
+				<pre tabindex="0" role="region" aria-label="Terminal session"><b>$ repath build led.json led.repath</b>
+error: parts.D1.pins.a: D1 (led) has no pin “a”. Did you mean anode?
+
+<i># the pin is corrected in led.json</i>
+<b>$ repath build led.json led.repath</b>
+<b>$ repath run led.repath --signal "V(led)" --signal "I(D1)"</b>
+V(led)  unit=V  min=1.8557  max=1.85571  average=1.8557  …
+I(D1)  unit=A  min=0.0095282  max=0.00976108  …</pre>
+			</section>
+
+			<section class="open" aria-labelledby="open-title">
+				<h2 id="open-title">Open source, and open about its limits.</h2>
+				<div class="words">
+					<p>
+						MIT licence. A change to what the engine computes needs a test against something independent of
+						the code: a formula, a conservation law, a datasheet equation.
+					</p>
+					<p>What it does not do yet is written down. Some of it:</p>
+					<ul>
+						<li>MOSFETs are level 1: no body effect, no subthreshold conduction.</li>
+						<li>The solver is dense, and slow past a few hundred nodes.</li>
+						<li>Op-amps have one pole, ideal common-mode rejection and no output current limit.</li>
+						<li>Parts do not heat themselves.</li>
+					</ul>
+					<p class="actions">
+						<a class="button" href="https://github.com/repath-sim/repath">Source</a>
+						<a class="button" href="https://github.com/repath-sim/repath/blob/main/BACKLOG.md">Known limits</a>
+						<a class="button" href="https://github.com/repath-sim/repath/blob/main/CONTRIBUTING.md">Contribute</a>
+						<a class="button" href="https://github.com/repath-sim/repath/issues/new?template=wrong-answer.yml">Report a wrong answer</a>
+					</p>
+				</div>
+			</section>
+
+			<footer class="end">
+				<i class="lane" data-lane="lamp"></i>
+				<div class="rig" data-rig="lamp" style="--w: 60; --h: 210"></div>
+				<div class="words">
+					<h2>End of the wire.</h2>
+					<p>This LED is on pin A0 of the Uno. Press S1.</p>
+					<p class="actions"><a class="button solid" href="/">Open the app</a></p>
+				</div>
+				<p class="small">repath is MIT licensed. Not affiliated with Arduino. No cookies, no analytics.</p>
+			</footer>
+		</main>
+
+		<div class="bench" id="bench" role="group" aria-label="The circuit on this page" hidden>
+			<button class="press" id="press" type="button">Press S1</button>
+			<label class="turn">
+				<span>R1</span>
+				<input id="turn" type="range" min="0" max="100" step="1" />
+				<output id="ohms" for="turn">1.5&nbsp;Ω</output>
+			</label>
+			<p class="tally">
+				<span>pressed <b data-say="pressed">0</b></span>
+				<span>counted <b data-say="counted">0</b></span>
+			</p>
+		</div>
+		<noscript><p class="nojs">The circuit needs JavaScript. The text does not.</p></noscript>
+		<script type="module" src="/src/main.ts"></script>
+	</body>
+</html>

@@ -1,0 +1,22 @@
+{
+	"compilerOptions": {
+		"target": "es2024",
+		"module": "esnext",
+		"moduleResolution": "bundler",
+		"lib": ["es2024", "dom", "dom.iterable"],
+		"types": ["vite/client", "node"],
+		"typeRoots": ["../web/node_modules/@types", "../web/node_modules"],
+		"strict": true,
+		"noEmit": true,
+		"skipLibCheck": true,
+		"resolveJsonModule": true,
+		"allowImportingTsExtensions": true,
+		"paths": {
+			"$lib/*": ["../web/src/lib/*"],
+			"$site/*": ["./src/*"],
+			"$app/paths": ["./src/shims/paths.ts"],
+			"three": ["../web/node_modules/@types/three"]
+		}
+	},
+	"include": ["src", "../web/site.vite.config.ts"]
+}
