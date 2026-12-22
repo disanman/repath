@@ -11,6 +11,14 @@ early entries point at those instead.
 
 ---
 
+## 22 December 2026 — No frequency for a trace that has none
+
+A ring that starts again on every edge of a square wave was given one frequency:
+the mean of the ring and of the waits between, which belonged to neither. A
+3.4 kHz ring on a 100 Hz square read 709 Hz. Now the scope and `repath run` give
+a frequency only where the cycles are alike. Zoom in on the ring, or make the
+run shorter, to read it.
+
 ## 22 December 2026 — Take the drawing out as an SVG
 
 **File → Export as SVG** writes the schematic as a file that opens as a picture
