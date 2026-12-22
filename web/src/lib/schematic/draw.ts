@@ -45,6 +45,7 @@ import {
 } from './symbols';
 import { SERVO_KIND } from './servo';
 import { TEMPERATURE_KIND } from './temperature';
+import { FARTHEST_CM, ULTRASONIC_KIND } from './ultrasonic';
 import { CANVAS_PALETTE, CANVAS_TOKENS } from '$lib/theme';
 
 export interface Theme {
@@ -389,6 +390,10 @@ function valueLabel(instance: Instance): string | null {
 			return formatWithUnit(Number(p.inductance), 'H');
 		case 'potentiometer':
 			return formatWithUnit(Number(p.resistance), 'Ω');
+		case ULTRASONIC_KIND: {
+			const cm = Number(p.distance ?? 50);
+			return cm > FARTHEST_CM ? `> ${FARTHEST_CM} cm` : `${cm} cm`;
+		}
 		case TEMPERATURE_KIND:
 			return `${p.part} ${Math.round(Number(p.celsius) * 10) / 10} °C`;
 		case 'varcap':

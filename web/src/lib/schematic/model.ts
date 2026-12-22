@@ -40,6 +40,15 @@ import {
 	matrixLegY
 } from './max7219';
 import { COLDEST, HOTTEST, TEMPERATURE_KIND } from './temperature';
+import {
+	DISTANCE_MOST_CM,
+	NEAREST_CM,
+	ULTRASONIC_BOARD,
+	ULTRASONIC_KIND,
+	ULTRASONIC_LEG_Y,
+	ULTRASONIC_LEGS,
+	ultrasonicLegX
+} from './ultrasonic';
 import { SERVO_BODY, SERVO_KIND, SERVO_LEG_X, SERVO_LEGS, SERVO_SCALE, SERVO_SHAFT, servoLegY } from './servo';
 
 /** Snap resolution, in schematic units. All pins sit on multiples of this. */
@@ -2055,6 +2064,42 @@ export const CATALOG: ComponentDef[] = [
 				plain: true,
 				step: 1,
 				knob: true
+			}
+		]
+	},
+	{
+		/**
+		 * An HC-SR04: a pulse on TRIG sends a burst of sound, and ECHO is high
+		 * for as long as it took to come back. What is in front is set by hand.
+		 * The engine's `ultrasonic` times both; see `ultrasonic.ts`.
+		 */
+		kind: ULTRASONIC_KIND,
+		box: {
+			x: ULTRASONIC_BOARD.x,
+			y: ULTRASONIC_BOARD.y,
+			w: ULTRASONIC_BOARD.w,
+			h: ULTRASONIC_LEG_Y - ULTRASONIC_BOARD.y
+		},
+		body: ULTRASONIC_BOARD,
+		label: 'Distance sensor (HC-SR04)',
+		group: 'modules',
+		prefix: 'U',
+		pins: ULTRASONIC_LEGS.map((leg, i) => {
+			const make = leg === 'TRIG' ? digitalIn : leg === 'ECHO' ? digitalOut : analog;
+			return make(leg, ultrasonicLegX(i), ULTRASONIC_LEG_Y);
+		}),
+		params: [
+			{
+				key: 'distance',
+				label: 'Distance',
+				unit: 'cm',
+				default: 50,
+				min: NEAREST_CM,
+				max: DISTANCE_MOST_CM,
+				plain: true,
+				step: 1,
+				knob: true,
+				description: 'Beyond 400 cm there is no echo.'
 			}
 		]
 	},
