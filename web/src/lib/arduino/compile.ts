@@ -1,5 +1,6 @@
 // The page's side of the in-browser Arduino compiler (compile.worker.ts).
 
+import { later } from '../i18n';
 import { assets } from '$app/paths';
 import { explain } from './messages';
 import { prepareArduinoSketch, sketchIncludes } from './sketch';

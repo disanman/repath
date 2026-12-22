@@ -26,6 +26,27 @@ is still in English.
 
 ---
 
+## 22 December 2026 — A live circuit in your own page
+
+**A circuit can go in a web page, and run there.** Copy embed code, beside
+Share, makes an iframe to paste in a blog, a lesson or documentation. A reader
+runs the circuit, throws its switches, turns its knobs, sees its scope, and
+opens it in repath to change it. It pauses when it is scrolled away, does not
+take the wheel or the finger from your page, and stores nothing. How it works
+and what it can be told: [docs/embed.md](docs/embed.md).
+([#148](https://github.com/repath-sim/repath/pull/148))
+
+---
+
+## 22 December 2026 — Currents at the pins of a pasted subcircuit
+
+**A `.subckt` whose elements write a port in other capitals shows its current.**
+SPICE reads `in` and `IN` as one node, and the simulation did too, but the
+drawing matched the letters: that pin was drawn as carrying nothing.
+([#158](https://github.com/repath-sim/repath/pull/158))
+
+---
+
 ## 22 December 2026 — A model card keeps its temperature parameters
 
 **`EG`, `XTB` and `TNOM` on a `.model` card are used.** They were dropped without
