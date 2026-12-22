@@ -23,6 +23,28 @@ An embedded circuit no longer downloads the examples, which it never shows.
 
 ---
 
+## 22 December 2026 — An AI agent can work the circuit and hold it to a limit
+
+**Ask an AI agent if the button works, and it presses it.** While a circuit
+runs, the agent can now press buttons, throw switches, turn a potentiometer and
+change a supply, each at its time. It can sweep a source, for the threshold of a
+stage or the curve of a diode.
+
+**And it can say what the circuit has to do.** "D1 between 8 and 12 mA", "a
+corner from 0.9 to 1.1 kHz": the answer says which held and what each was. The
+same works without an agent: `repath run --question` ends with an error when a
+limit is not kept, so a script can test a circuit.
+
+The Arduino core is kept between sessions, so only the first sketch ever waits
+for all of it. How to connect Claude Code, Claude Desktop, Cursor and VS Code is
+in [cli/README.md](cli/README.md).
+
+Also, on a schematic, a net name on one pin alone is now kept, and a logic
+signal whose cycles are not alike is given no frequency.
+([#171](https://github.com/repath-sim/repath/pull/171))
+
+---
+
 ## 22 December 2026 — An ultrasonic distance sensor
 
 **The HC-SR04** is in the palette, for the schematic and beside the breadboard.

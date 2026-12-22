@@ -224,13 +224,13 @@ Ten. A test of the list was whether two of them could be confused.
 | Tool | What it does |
 |---|---|
 | `search_parts` | Find part types by what they are called or for |
-| `describe_part` | One type in full: pins, parameters with units, defaults and ranges, breadboard legs |
+| `describe_parts` | Some types in full: pins, parameters with units, defaults and ranges, breadboard legs |
 | `list_circuits` | The files in the folder |
 | `write_circuit` | Create a circuit, or replace one whole |
 | `edit_circuit` | Change part of one |
 | `read_circuit` | The circuit as its description, with its checks and revision |
 | `program_chip` | Put a sketch or a HEX file on an Uno or an ATmega328P |
-| `simulate` | Run it and measure: `transient` or `ac` |
+| `simulate` | Run it and measure: `transient`, `ac` or `dc`; work its buttons and knobs; hold it to limits |
 | `render_circuit` | A PNG of the schematic or the breadboard |
 | `share_link` | A link that opens the circuit in the app |
 
@@ -250,7 +250,10 @@ Input schemas are strict: an unknown key is an error with the nearest known
 one, never ignored. Every tool has an output schema and returns the same as
 text. Tool annotations say what reads and what writes.
 The list of tools is under 20 000 characters, about 5 000 tokens, and a test
-holds it there: every agent reads it before it does anything.
+holds it there: every agent reads it before it does anything. To stay under it,
+the parts of an answer that are not in each run (LEDs, chips, what burned out)
+are sent as one line of words, and the patch of `edit_circuit` names the shapes
+`write_circuit` has already said. Values are still checked against all of it.
 
 ### Measuring, not sampling
 
@@ -263,18 +266,51 @@ would see on screen: parts that burned out, LEDs and how often they blinked,
 serial output, what the program used that is not simulated.
 
 For `ac` it gets gain and phase at the frequencies asked for, the peak, and the
-−3 dB points.
+−3 dB points. For `dc` a source is walked from one value to another, and each
+signal gets its range, its level at the values asked for, and where it changes
+fastest: the gain of a stage, or its threshold.
 
 An agent that needs the shape of a wave can ask for levels at more times, up to
 a limit. CSV to a file can come later if that is not enough.
 
+### Working it, and holding it to something
+
+These are fields of `simulate`, not tools of their own. Each is about one run,
+and an agent that had to set a run up in three calls would leave one out.
+
+**`actions`** are what a hand does while it runs: `{"at": "0.1 s", "part": "S1",
+"to": "pressed", "for": "50 ms"}`, or `"set": {"position": "75%"}` for a knob or
+a supply. They go through what the app does when a person clicks a switch or
+turns a knob during a run (`contacts.ts`, `retune.ts`), so a contact bounces the
+same and the same values can change live. All are given to the engine before the
+run starts, at their times, so the same question has the same answer. What the
+app could change only by starting again is refused, with what would do. The file
+is never changed: a press is not part of a circuit.
+
+**`limits`** are what the circuit must do: a signal, a number of the answer or
+its level, and a least and a greatest. The answer lists each with what it was. A
+limit that fails is an answer and not a fault: the call worked, and the agent
+has to read on. A run that stopped early never passes.
+
+On the command line the same question is a JSON file, `repath run --question`,
+and the exit code is 1 when a limit is not kept. That makes a circuit something
+a script can test.
+
 ### Programs
 
 The Arduino compiler is GCC built to WebAssembly, and it runs in Node as it is,
-in a thread that is kept between sketches. Measured here: a first build of 34 s
-on a busy machine, since the Arduino core is compiled too, and 2.4 s after. The
-core can be built once, when the package is, so the first sketch does not pay for
-it; that is not done yet. The compiler is 44 MB, which is why it is a folder
+in a thread that is kept between sketches. The Arduino core is compiled too, and
+is kept in the user's cache folder, so that is once for each version of the
+compiler and not once a session. Measured on a busy machine: 34 to 36 s for the
+first sketch ever, 15 s for the first of a later session, 3 to 4 s after that.
+What is left of the 15 s is loading the compiler.
+
+Many clients give up on a call after a minute. A client that sends a progress
+token is told each file as it is compiled, which keeps most of them waiting. For
+the rest, a call is answered after 50 s with `still_compiling`, the work goes on,
+and the same call again gets its result. `--warm` builds the core when the server
+starts, for who prefers it; it is not the default, since most circuits have no
+Arduino. The compiler is 44 MB, which is why it is a folder
 beside the program and not inside it. From a checkout it is the one the app
 serves, staged by `npm run avr`. If it is not there, `program_chip` says so and
 takes a HEX file. Nothing is downloaded at run time.
@@ -378,6 +414,12 @@ is marked as partial.
   ever returned in fields that say what they are, cut to length, with control
   characters taken out. That lowers the risk; it does not remove it, and the
   client's own approval of each tool is still the guard that counts.
+- **One file outside that folder**: the compiled Arduino core, in the cache
+  folder the system gives the user (`%LOCALAPPDATA%\repath`,
+  `~/Library/Caches/repath`, `$XDG_CACHE_HOME/repath`). Nothing in a request can
+  name it. It is written whole and then renamed, only this user can read it, and
+  its hash is checked: one that is cut short is made again. The hash is against
+  accidents. Somebody who can write in the user's own cache can already do more.
 - What is left: an agent can overwrite circuits in the folder it was given.
   Revisions stop it doing so by accident.
 
@@ -415,11 +457,40 @@ revisions as agents do. Sketched here; not planned.
 - **Tasks with a verdict.** "Blink an LED with an Uno on a breadboard", "RC
   low-pass at 1 kHz", "a divider that gives 3.3 V from 9 V". Each has a checker
   that opens the file left behind, runs it and judges what it *does*, against
-  hand analysis: it does not matter how the circuit was reached. In CI a script
-  plays the agent. The same checkers can judge a real model by hand.
+  hand analysis: it does not matter how the circuit was reached. There are 19 of
+  them (`tests/cli/tasks.ts`), from a divider to a dimmer with an Uno, and three
+  that cannot be done, where the right answer is to say so. In CI each checker is
+  given a right circuit, which has to pass, and a plausible wrong one, which has
+  not to. The same checkers judge what a real agent left in a folder:
+  `REPATH_JUDGE=<folder> npx vitest run tasks` in `cli/`.
 - **Mistakes, on purpose**: wrong pins, holes that do not exist, stale
   revisions, shorts, a run that never ends. The test is whether the reply holds
   what is needed to fix it.
+
+### What agents did with it
+
+December 2026: seven sessions with two models, a small one and a middle one,
+each with three to five tasks and nothing but the tools. Every circuit they left
+passed its checker, and the three that cannot be done were declined with the
+reason. So the verdicts say little, and the calls that were refused, or answered
+beside the point, say what to correct:
+
+| What happened | What changed |
+|---|---|
+| A limit on `D1` in amperes was told that amperes are not volts | It is told that D1 is a part, and which of its signals there are |
+| A press has a bounce, and was read as 811 Hz | No frequency for cycles that are not alike |
+| A pulse that comes back had an overshoot of 10⁹ | None past ten times the step |
+| An action at 0 was refused | It is how the run starts |
+| A supply on the net `vcc` was refused, for its rail was called 5V | A supply takes the name of the net it is put on |
+| `V(out)` was not taken as a probe, nor `50%` as a limit on a duty | Both are |
+| `is: "high"` on a voltage never passed, and nothing said why | It is refused, with what to give |
+| A third of all calls described one part each | `describe_parts` takes several |
+| A source's current was held to a `max`, and is below 0 | The sign is said where a signal is |
+| `corner_hz` was given an `at`, twice | The field says what it is for |
+| A name on a net of one pin was lost in a schematic | It is kept, and said to join nothing |
+
+What they still have to live with is in the backlog: a crowded breadboard is hard
+to read in its picture, and it keeps no net names.
 
 ## Packaging
 
@@ -430,7 +501,8 @@ point a client at `cli/dist/repath.mjs`.
 claude mcp add repath -- node /path/to/repath/cli/dist/repath.mjs mcp --dir /path/to/circuits
 ```
 
-Claude Desktop, Cursor and most others take the same thing as JSON:
+Other clients take the same thing as JSON, each in a file of its own. They are in
+[cli/README.md](../../cli/README.md):
 
 ```json
 { "mcpServers": { "repath": {
@@ -461,11 +533,11 @@ tools. It brings no web server; the old package brings Express and Hono.
 1. *Should a breadboard keep net names?* The document has no place for them. No:
    its nets are read back by pin. A place for them would be a format change to
    weigh by itself.
-2. *Should an agent operate switches and knobs during a run?* Yes, after the
-   first slice, as a list of timed actions in `simulate`.
-3. *Assertions in the document* (also in the backlog)? Later. They fit
-   `simulate` well, and need a place in the format.
-4. *DC sweeps?* Later, as a third `analysis`.
+2. *Should an agent operate switches and knobs during a run?* Yes: `actions` in
+   `simulate`.
+3. *Limits kept in the document* (also in the backlog)? Not yet. They are asked
+   in `simulate`; in the file they need a place in the format, and in the app.
+4. *DC sweeps?* Yes, as a third `analysis`.
 
 ## PR by PR
 
@@ -473,11 +545,12 @@ tools. It brings no web server; the old package brings Express and Hono.
 2. **The core and the CLI. Merged.** `cli/`, the schematic layout opened to any
    connectivity, the language for schematics, `repath check` and `repath run`.
 3. **The MCP server. Merged.** The folder, revisions, the worker; `search_parts`,
-   `describe_part`, `write_circuit`, `edit_circuit`, `read_circuit`, `simulate`,
+   `describe_parts`, `write_circuit`, `edit_circuit`, `read_circuit`, `simulate`,
    `share_link`. An RC filter from end to end.
 4. **Breadboards and pictures. Merged.** The placer, `render_circuit`.
 5. **Programs. Merged.** `program_chip`, serial output. A blinking LED from end to end.
-6. Timed actions, DC sweeps, holding a circuit to limits.
-7. The task set grown and tried with several models; tool text changed from what
-   they get wrong.
+6. **Working a circuit, DC sweeps and limits.** `actions` and `limits` in
+   `simulate`, `repath run --question`, the Arduino core kept between sessions.
+7. **The task set**, tried with agents, and the tools corrected from what they
+   got wrong.
 8. Packaging for people without a checkout, if the owner decides to publish.
