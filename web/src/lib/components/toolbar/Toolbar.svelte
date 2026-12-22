@@ -14,6 +14,7 @@
 	} from '@lucide/svelte';
 	import { Button, Menu, MenuGroup, MenuItem, MenuSeparator, ToolbarSeparator } from '$lib/ui';
 	import { overflowHint } from '$lib/ui/overflow';
+	import { LANGUAGES } from '$lib/i18n/languages';
 	import { SYMBOL_STANDARDS } from '$lib/schematic/symbols';
 	import {
 		clearAndReport,
@@ -27,6 +28,7 @@
 	import { app } from '$lib/state.svelte';
 	import AnalysisControls from './AnalysisControls.svelte';
 	import DocumentControls from './DocumentControls.svelte';
+	import LanguageItems from './LanguageItems.svelte';
 
 	type Props = {
 		share: () => Promise<string>;
@@ -134,6 +136,10 @@
 					</MenuItem>
 				{/each}
 			</MenuGroup>
+			{#if LANGUAGES.length > 1}
+				<MenuSeparator />
+				<LanguageItems />
+			{/if}
 		</Menu>
 	</div>
 </header>
