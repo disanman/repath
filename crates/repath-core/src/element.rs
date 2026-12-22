@@ -122,6 +122,29 @@ impl AcceptCtx<'_> {
     }
 }
 
+/// How closely a device's own currents have to agree with the solution.
+#[derive(Debug, Clone, Copy)]
+pub struct Tolerance {
+    pub reltol: f64,
+    /// Smallest current worth agreeing about, amps.
+    pub abstol: f64,
+}
+
+/// How far apart two nodes can read when they are at the same voltage, as a
+/// share of that voltage: a linear solve is no better than its rounding, and a
+/// large conductance turns that into current no iteration can remove.
+const SOLVE_ROUNDING: f64 = 1e-9;
+
+impl Tolerance {
+    /// Whether a device linearized at current `at` still carries it once the
+    /// solution has moved it by `change`. `g` is the conductance the change came
+    /// through and `v` the largest voltage at the device's terminals.
+    pub fn holds(&self, at: f64, change: f64, g: f64, v: f64) -> bool {
+        let size = at.abs().max((at + change).abs());
+        change.abs() <= self.reltol * size + self.abstol + g.abs() * v.abs() * SOLVE_ROUNDING
+    }
+}
+
 /// What an element reports back after stamping.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct StampReport {
@@ -294,6 +317,17 @@ pub trait Element: std::fmt::Debug + Send + AsAny {
 
     /// Add this element's contribution to the linearized system.
     fn stamp(&mut self, sys: &mut LinearSystem, ctx: &StampCtx) -> StampReport;
+
+    /// Whether the solution `x` leaves this device carrying the current its last
+    /// stamp was linearized at.
+    ///
+    /// Node voltages that have stopped moving do not say so. Their tolerance is
+    /// a share of the voltage, a third of a volt at mains level, and a third of
+    /// a volt is six orders of magnitude of current through a junction.
+    fn settled(&self, x: &[f64], tol: &Tolerance) -> bool {
+        let _ = (x, tol);
+        true
+    }
 
     /// Add this element's small-signal contribution at one frequency.
     ///

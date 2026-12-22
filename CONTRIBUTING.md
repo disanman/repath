@@ -92,6 +92,11 @@ change of look does not break them. Where there is nothing accessible to go by,
 add a `data-testid` rather than reaching for a class. A failure leaves a trace
 in `web/test-results`; `npx playwright show-trace` on it replays the run.
 
+A pull request from a branch of this repository gets a preview site when it has
+the `preview` label. The label is read at the next push, or when you close and
+reopen the pull request. Ask for one only to look at a change: the deployments
+of a day are limited, and production uses the same ones.
+
 Clippy is `-D warnings` on purpose: a warning nobody is required to fix is a
 warning everybody stops reading.
 
