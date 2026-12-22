@@ -8,6 +8,7 @@
  */
 
 import { z } from 'zod';
+import type { JumperColour } from '$lib/breadboard/lower';
 import { choices, Refusal, type Fault } from './faults';
 
 /** A quantity: `"4k7"`, `"5 ms"`, or a number in the base unit. */
@@ -22,8 +23,23 @@ const Part = z.strictObject({
 	pins: z
 		.record(z.string(), z.string().nullable())
 		.optional()
-		.describe('What each pin is on: a net name ("out", "GND") or another pin ("U1.D13"). null leaves it open')
+		.describe('What each pin is on: a net name ("out", "GND") or another pin ("U1.D13"). null leaves it open'),
+	holes: z
+		.record(z.string(), z.string())
+		.optional()
+		.describe('Breadboard only. Hole of each leg. Example: {"anode": "c16"}. The rest are chosen')
 });
+
+/** The colours the app has for a jumper. */
+const COLOURS = ['red', 'black', 'blue', 'green', 'yellow', 'orange', 'white'] as const satisfies readonly JumperColour[];
+
+const JumperShape = z.strictObject({
+	from: z.string().describe('A hole, "c12" or "top-3", or a socket of an Uno, "U1.D13"'),
+	to: z.string(),
+	colour: z.enum(COLOURS).optional()
+});
+
+const Jumpers = z.array(JumperShape).max(400);
 
 const Run = z.strictObject({
 	stop: Value.optional().describe('How long to simulate. Example: "5 ms"'),
@@ -38,6 +54,9 @@ const Run = z.strictObject({
 export const Description = z.strictObject({
 	view: z.enum(['schematic', 'breadboard']).optional().describe('schematic unless said'),
 	parts: z.record(z.string(), Part).describe('The parts, by name. Example: R1, C1, U1'),
+	jumpers: Jumpers.optional().describe(
+		'Breadboard only. Leave out to have them chosen. If given, the board has exactly these, and every leg needs its hole'
+	),
 	probes: z.array(z.string()).max(8).optional().describe('Nets or pins the app plots. The named nets unless said'),
 	run: Run.optional()
 });
@@ -53,12 +72,14 @@ export const Patch = z.strictObject({
 				.strictObject({
 					type: z.string().optional(),
 					params: nullable(z.record(z.string(), Value.nullable())),
-					pins: nullable(z.record(z.string(), z.string().nullable()))
+					pins: nullable(z.record(z.string(), z.string().nullable())),
+					holes: nullable(z.record(z.string(), z.string().nullable()))
 				})
 				.nullable()
 		)
 		.optional()
-		.describe('Parts to add or change, by name. null removes one. A pin at null is left open'),
+		.describe('Parts to add or change, by name. null removes one. A pin at null is left open. Holes at null are chosen again'),
+	jumpers: nullable(Jumpers).describe('All of them, or null to have them chosen again'),
 	probes: z.array(z.string()).max(8).nullable().optional(),
 	run: nullable(
 		z.strictObject({
@@ -77,6 +98,7 @@ export type Description = z.infer<typeof Description>;
 export type Patch = z.infer<typeof Patch>;
 export type RunSpec = z.infer<typeof Run>;
 export type PartSpec = z.infer<typeof Part>;
+export type JumperSpec = z.infer<typeof JumperShape>;
 
 /** Check `value` against a schema, turning everything wrong with it into faults. */
 export function readAs<T extends z.ZodType>(schema: T, value: unknown): z.infer<T> {

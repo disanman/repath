@@ -11,7 +11,7 @@ import { readAs } from '../core/language';
 import { Workspace } from '../host/workspace';
 import { version } from '../../package.json';
 import { GUIDE, INSTRUCTIONS } from './guide';
-import { toolsOf, type Tool } from './tools';
+import { Shown, toolsOf, type Tool } from './tools';
 
 export function serve(folder: string): void {
 	// Standard output is the protocol's: one stray line on it and the client gives up.
@@ -49,8 +49,11 @@ function register(server: McpServer, tool: Tool): void {
 		async (args: unknown, ctx) => {
 			const { signal } = ctx.mcpReq;
 			try {
-				const answer = clean(await tool.run(readAs(tool.input, args ?? {}), signal)) as Record<string, unknown>;
-				return { content: [{ type: 'text' as const, text: JSON.stringify(answer) }], structuredContent: answer };
+				const given = await tool.run(readAs(tool.input, args ?? {}), signal);
+				const answer = clean(given instanceof Shown ? given.answer : given) as Record<string, unknown>;
+				const picture =
+					given instanceof Shown ? [{ type: 'image' as const, data: given.png.toString('base64'), mimeType: 'image/png' }] : [];
+				return { content: [{ type: 'text' as const, text: JSON.stringify(answer) }, ...picture], structuredContent: answer };
 			} catch (cause) {
 				if (signal.aborted) throw cause;
 				return { content: [{ type: 'text' as const, text: JSON.stringify({ faults: clean(faultsIn(cause)) }) }], isError: true };
