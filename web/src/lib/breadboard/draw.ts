@@ -170,7 +170,7 @@ function drawBoard(painter: Painter, view: BreadboardView, board: Board): void {
 	const channel = at(-0.5, 8.15);
 	painter.rect({ x: channel.x, y: channel.y, w: COLUMNS * PITCH, h: 0.7 * PITCH }, { color: BOARD_COLOURS.channel });
 
-	paintBoardPrint(painter, board, 12);
+	paintBoardPrint(painter, board, { maxSize: 12 });
 
 	// A marked strip is outlined whole: what is connected to this, or what is wrong.
 	const colours = new Map<string, string>();

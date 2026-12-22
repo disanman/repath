@@ -65,6 +65,18 @@ export function webglProbe(): Probe {
 	return known;
 }
 
+/** How many of its pixels a processor draws the board with, across and down. */
+const SOFTWARE_RATIO = 0.7;
+
+/**
+ * The pixels the 3D board is drawn with for each CSS pixel. With no GPU the
+ * cost of a frame is all in its pixels, so there it has half as many: softer,
+ * and twice as quick to turn. It is the same picture, not a plainer one.
+ */
+export function drawnRatio(probe: Probe, devicePixelRatio: number): number {
+	return probe === 'software' ? Math.min(devicePixelRatio, 1) * SOFTWARE_RATIO : devicePixelRatio;
+}
+
 /** Why 3D is not offered, or what to know before choosing it; null with nothing to say. */
 export function probeNote(probe: Probe): string | null {
 	if (probe === 'none') return '3D needs WebGL2. This browser has none.';
