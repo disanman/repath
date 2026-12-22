@@ -2,7 +2,7 @@
 	import { CornerDownLeft, Search } from '@lucide/svelte';
 	import PartIcon from '$lib/components/palette/PartIcon.svelte';
 	import { allParts, pickPart } from '$lib/parts/drawing';
-	import { sectionLabel, type PartEntry } from '$lib/parts/library';
+	import { partName, sectionLabel, type PartEntry } from '$lib/parts/library';
 	import { recentParts } from '$lib/parts/recent.svelte';
 	import { t, tr } from '$lib/i18n';
 	import { fold, search } from '$lib/search';
@@ -201,7 +201,7 @@
 				{#if row.type === 'part'}
 					<PartIcon kind={row.part.kind} class="h-[22px] w-[30px]" />
 					<div class="flex min-w-0 flex-1 flex-col">
-						<span class="truncate text-ui">{t('Place {part}', { part: tr(row.part.label) })}</span>
+						<span class="truncate text-ui">{t('Place {part}', { part: partName(row.part) })}</span>
 						<span class="truncate text-3xs text-muted">
 							{tr(sectionLabel(row.part.section))}{row.part.description ? ` · ${tr(row.part.description)}` : ''}
 						</span>
