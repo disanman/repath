@@ -8,6 +8,7 @@
  * current worth plotting.
  */
 
+import { later } from './i18n';
 import { unfoldBlocks } from './schematic/blocks';
 import type { Instance, Schematic } from './schematic/model';
 import { buildConnectivity, pinKey } from './schematic/nets';
@@ -43,13 +44,13 @@ export function dcSweepValues(
 	step: number
 ): { values: number[] } | { error: string } {
 	if (![start, stop, step].every(Number.isFinite)) {
-		return { error: 'Start, stop and step must be numbers.' };
+		return { error: later('Start, stop and step must be numbers.') };
 	}
 	if (start === stop) return { values: [start] };
-	if (step === 0) return { error: 'The step cannot be zero.' };
+	if (step === 0) return { error: later('The step cannot be zero.') };
 	if (Math.sign(step) !== Math.sign(stop - start)) {
 		return {
-			error: `A step of ${step} moves away from ${stop}. Give the step the sign of stop − start.`
+			error: later('A step of {step} moves away from {stop}. Give the step the sign of stop − start.', { step, stop })
 		};
 	}
 	// The slack is for a span that is a whole number of steps in decimal and a
@@ -58,7 +59,7 @@ export function dcSweepValues(
 	const count = steps + 1;
 	if (count > MAX_DC_POINTS) {
 		return {
-			error: `${count} points: the maximum is ${MAX_DC_POINTS}. Use a larger step.`
+			error: later('{count} points: the maximum is {most}. Use a larger step.', { count, most: MAX_DC_POINTS })
 		};
 	}
 	const values = new Array<number>(count);

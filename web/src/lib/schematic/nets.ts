@@ -7,6 +7,7 @@
  * the convention every schematic editor uses and the one every engineer expects.
  */
 
+import { later } from '../i18n';
 import { positiveSupply } from './chips';
 import {
 	SINGLE_CONTACTS,
@@ -555,7 +556,7 @@ export function unexpectedJoin(
 		}
 		for (const key of net.points) {
 			if (!stable.has(key)) continue;
-			const hit = meet(before.netOfPoint.get(key), `the wire at ${key.replace(',', ', ')}`);
+			const hit = meet(before.netOfPoint.get(key), later('the wire at {at}', { at: key.replace(',', ', ') }));
 			if (hit) return hit;
 		}
 	}

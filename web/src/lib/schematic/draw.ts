@@ -10,6 +10,7 @@
  * two places.
  */
 
+import { t } from '../i18n';
 import { rectExpand, type Painter, type Rect, type Vec2 } from '$lib/canvas';
 import { formatWithUnit } from '$lib/units';
 import { ledInk, ledRating } from './led';
@@ -438,9 +439,10 @@ function valueLabel(instance: Instance): string | null {
 			// What it is going to do, not what it is made of. A switch nobody
 			// scheduled says nothing at all: the blade is drawn open or closed and
 			// repeating that in words underneath is noise.
-			if (p.action === 'momentary') return `pressed ${formatWithUnit(Number(p.at), 's')}`;
+			if (p.action === 'momentary') return t('pressed {time}', { time: formatWithUnit(Number(p.at), 's') });
 			if (p.action === 'toggle') {
-				return `${p.start === 'closed' ? 'opens' : 'closes'} ${formatWithUnit(Number(p.at), 's')}`;
+				const time = formatWithUnit(Number(p.at), 's');
+				return p.start === 'closed' ? t('opens {time}', { time }) : t('closes {time}', { time });
 			}
 			return null;
 		}
