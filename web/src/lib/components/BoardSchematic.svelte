@@ -13,6 +13,7 @@
 	 * reuses. The layout is `$lib/breadboard/schematic`, the tool
 	 * `$lib/breadboard/drawn`.
 	 */
+	import { say, t } from '$lib/i18n';
 	import { untrack } from 'svelte';
 	import { CanvasEditor, type Painter } from '$lib/canvas';
 	import { createAnimationState, forget } from '$lib/schematic/animate';
@@ -319,22 +320,22 @@
 <svelte:window onkeydown={onKeyDown} />
 
 <div class="stage">
-	<div class="host" bind:this={host} role="application" aria-label="Schematic of the board"></div>
+	<div class="host" bind:this={host} role="application" aria-label={t('Schematic of the board')}></div>
 	<div class="actions">
 		<Button
 			size="sm"
 			class="h-6.5"
 			disabled={app.locked || app.running || refused !== null}
 			onclick={() => openAsSchematicAndReport(app)}
-			title="Replace the board with this schematic. Ctrl+Z restores the board."
+			title={t('Replace the board with this schematic. Ctrl+Z restores the board.')}
 		>
-			Open as schematic
+			{t('Open as schematic')}
 		</Button>
 	</div>
 	{#if refused}
-		<p class="note" role="status">{CANNOT_DRAW}</p>
+		<p class="note" role="status">{say(CANNOT_DRAW)}</p>
 	{:else}
-		<p class="note" role="status">Read only. Edit on the board.</p>
+		<p class="note" role="status">{t('Read only. Edit on the board.')}</p>
 	{/if}
 </div>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { say } from '$lib/i18n';
 	import { TextInput } from '$lib/ui';
 	import { fieldBox, fieldInput, fieldLabel, problem as problemClass } from './styles';
 
@@ -52,5 +53,5 @@
 			}}
 		/>
 	</span>
-	{#if refusal}<span class={problemClass} role="alert">{refusal}</span>{/if}
+	{#if refusal}<span class={problemClass} role="alert">{say(refusal)}</span>{/if}
 </label>

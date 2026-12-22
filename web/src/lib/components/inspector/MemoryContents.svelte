@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { t } from '$lib/i18n';
+	import { say, t } from '$lib/i18n';
 	import Message from '$lib/i18n/Message.svelte';
 	import type { ChipDef } from '$lib/schematic/chips';
 	import { parseContents } from '$lib/schematic/memory';
@@ -63,6 +63,6 @@
 		class="w-full resize-y rounded-control border border-border bg-canvas px-2 py-1.5 font-mono text-3xs leading-normal text-fg outline-none field"
 	/>
 	{#each parsed.problems.slice(0, 3) as message (message)}
-		<p class={problem} role="alert">{message}</p>
+		<p class={problem} role="alert">{say(message)}</p>
 	{/each}
 </section>

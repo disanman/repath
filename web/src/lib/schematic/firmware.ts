@@ -8,6 +8,8 @@
  * (`avr::hex`), so the two say the same thing about the same file.
  */
 
+import { later } from '../i18n';
+
 export interface FirmwareSummary {
 	/** Bytes of program the file carries. */
 	bytes: number;
@@ -26,31 +28,31 @@ export function readFirmware(text: string, capacity: number): FirmwareSummary {
 	if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
 	const fail = (line: number, reason: string): FirmwareSummary => ({
 		bytes,
-		problem: `line ${line}: ${reason}`
+		problem: later('line {line}: {reason}', { line, reason })
 	});
 	for (const [index, raw] of lines.entries()) {
 		const line = index + 1;
 		const record = raw.trim();
 		if (record === '') continue;
-		if (!record.startsWith(':')) return fail(line, "a record must start with ':'");
+		if (!record.startsWith(':')) return fail(line, later("a record must start with ':'"));
 		const digits = record.slice(1);
 		if (!/^[0-9A-Fa-f]*$/.test(digits)) {
-			return fail(line, "a record must be hex digits after the ':'");
+			return fail(line, later("a record must be hex digits after the ':'"));
 		}
 		if (digits.length % 2 !== 0 || digits.length < 10) {
-			return fail(line, 'the record is too short or has an odd number of digits');
+			return fail(line, later('the record is too short or has an odd number of digits'));
 		}
 		const data: number[] = [];
 		for (let i = 0; i < digits.length; i += 2) data.push(parseInt(digits.slice(i, i + 2), 16));
 		const count = data[0];
 		if (data.length !== count + 5) {
-			return fail(line, `the record declares ${count} bytes but has ${data.length - 5}`);
+			return fail(line, later('the record declares {count} bytes but has {actual}', { count, actual: data.length - 5 }));
 		}
 		const sum = data.reduce((a, b) => (a + b) & 0xff, 0);
 		if (sum !== 0) {
 			const given = data[data.length - 1];
 			const expected = (given - sum) & 0xff;
-			return fail(line, `checksum ${hex2(given)}, expected ${hex2(expected)}`);
+			return fail(line, later('checksum {given}, expected {expected}', { given: hex2(given), expected: hex2(expected) }));
 		}
 		const address = (data[1] << 8) | data[2];
 		switch (data[3]) {
@@ -60,7 +62,11 @@ export function readFirmware(text: string, capacity: number): FirmwareSummary {
 				if (end > capacity) {
 					return fail(
 						line,
-						`bytes 0x${start.toString(16).toUpperCase()} to 0x${(end - 1).toString(16).toUpperCase()} do not fit in ${capacity} bytes`
+						later('bytes 0x{start} to 0x{end} do not fit in {capacity} bytes', {
+							start: start.toString(16).toUpperCase(),
+							end: (end - 1).toString(16).toUpperCase(),
+							capacity
+						})
 					);
 				}
 				bytes += count;
@@ -70,7 +76,7 @@ export function readFirmware(text: string, capacity: number): FirmwareSummary {
 				return { bytes, problem: null };
 			case 0x02:
 			case 0x04: {
-				if (count !== 2) return fail(line, 'an extended address record must have two bytes');
+				if (count !== 2) return fail(line, later('an extended address record must have two bytes'));
 				const value = (data[4] << 8) | data[5];
 				base = data[3] === 0x02 ? value << 4 : value * 0x10000;
 				break;
@@ -79,12 +85,12 @@ export function readFirmware(text: string, capacity: number): FirmwareSummary {
 			case 0x05:
 				break;
 			default:
-				return fail(line, `record type ${hex2(data[3])} is not valid Intel HEX`);
+				return fail(line, later('record type {type} is not valid Intel HEX', { type: hex2(data[3]) }));
 		}
 	}
 	return {
 		bytes,
-		problem: `line ${Math.max(lines.length, 1)}: no end-of-file record; the file may be truncated`
+		problem: later('line {line}: no end-of-file record; the file may be truncated', { line: Math.max(lines.length, 1) })
 	};
 }
 

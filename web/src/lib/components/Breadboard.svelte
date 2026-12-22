@@ -8,6 +8,7 @@
 	 * test and the tools live in `$lib/breadboard`, where they are tested
 	 * without a browser.
 	 */
+	import { say as inLanguage, t } from '$lib/i18n';
 	import { untrack } from 'svelte';
 	import { CanvasEditor, type Painter, type Rect, type SceneItem, type SnapPoint, type Tool } from '$lib/canvas';
 	import { drawBreadboard, drawLive, drawTable, partBody, type BreadboardView, type LiveBoard } from '$lib/breadboard/draw';
@@ -125,7 +126,7 @@
 		const name = holder ? `${holder.name} ${socketPrint(holder, hovered.hole)}` : hovered.hole;
 		const strip = holder ? null : stripOf(hovered.hole);
 		const net = hovered.net === null ? null : compiled.compiled.connectivity.nets[hovered.net];
-		const label = net && net.pins.length > 0 ? netLabel(net, '') : 'Nothing connected';
+		const label = net && net.pins.length > 0 ? netLabel(net, '') : t('Nothing connected');
 		return { title: strip ? `${name} · ${strip}` : name, net: label, x: hovered.screen.x, y: hovered.screen.y };
 	});
 
@@ -431,11 +432,11 @@
 <svelte:window onkeydown={onKeyDown} />
 
 <div class="stage">
-	<div class="host" bind:this={host} role="application" aria-label="Breadboard"></div>
+	<div class="host" bind:this={host} role="application" aria-label={t('Breadboard')}></div>
 	{#if app.locked}
-		<p class="note" role="status" data-nudged={nudged ? '' : undefined}>Running. Stop to edit.</p>
+		<p class="note" role="status" data-nudged={nudged ? '' : undefined}>{t('Running. Stop to edit.')}</p>
 	{:else if note}
-		<p class="note" role="status" data-testid="board-note">{note}</p>
+		<p class="note" role="status" data-testid="board-note">{inLanguage(note)}</p>
 	{/if}
 	{#if readout}
 		<div class="readout" data-testid="hole-readout" style="left: {readout.x + 14}px; top: {readout.y + 14}px">

@@ -16,6 +16,8 @@
  * A `0x` in front of a word is allowed, since people paste them.
  */
 
+import { later } from '../i18n';
+
 export interface ParsedContents {
 	/** One entry per word from address zero; `undefined` where nothing was written. */
 	words: Array<number | undefined>;
@@ -36,7 +38,7 @@ export function parseContents(text: string, count: number, width: number): Parse
 			const digits = (jump ? token.slice(1) : token).replace(/^0x/i, '');
 			const value = /^[0-9a-f]+$/i.test(digits) ? parseInt(digits, 16) : NaN;
 			if (!Number.isFinite(value)) {
-				problems.push(`Line ${row + 1}: "${token}" is not a hex number.`);
+				problems.push(later('Line {line}: "{token}" is not a hex number.', { line: row + 1, token }));
 				continue;
 			}
 			if (jump) {
@@ -44,12 +46,12 @@ export function parseContents(text: string, count: number, width: number): Parse
 				continue;
 			}
 			if (at >= count) {
-				if (!overflowed) problems.push(`Line ${row + 1}: past the last address, ${hex(count - 1)}.`);
+				if (!overflowed) problems.push(later('Line {line}: past the last address, {address}.', { line: row + 1, address: hex(count - 1) }));
 				overflowed = true;
 				continue;
 			}
 			if (value >= limit) {
-				problems.push(`Line ${row + 1}: ${token} does not fit in ${width} bits.`);
+				problems.push(later('Line {line}: {token} does not fit in {bits} bits.', { line: row + 1, token, bits: width }));
 			} else {
 				words[at] = value;
 			}

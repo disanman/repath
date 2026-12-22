@@ -1,5 +1,6 @@
 // The page's side of the in-browser Arduino compiler (compile.worker.ts).
 
+import { later } from '../i18n';
 import { assets } from '$app/paths';
 import { prepareArduinoSketch, sketchIncludes } from './sketch';
 
@@ -97,7 +98,7 @@ export function compileSketch(
 		() =>
 			new Promise<{ hex: string; diagnostics: string }>((resolve, reject) => {
 				if (signal?.aborted) {
-					reject(new Error('Compile cancelled.'));
+					reject(new Error(later('Compile cancelled.')));
 					return;
 				}
 				const id = nextId++;
@@ -111,7 +112,7 @@ export function compileSketch(
 						reject(new Error(message));
 					}, ms);
 				};
-				limit(COMPILE_TIMEOUT, 'Compiling took longer than two minutes and was stopped.');
+				limit(COMPILE_TIMEOUT, later('Compiling took longer than two minutes and was stopped.'));
 				const finish = () => {
 					clearTimeout(timer);
 					current.removeEventListener('message', listen);
@@ -121,10 +122,10 @@ export function compileSketch(
 					if (data.id !== id) return;
 					if ('stage' in data) {
 						if (data.stage === 'download') {
-							limit(DOWNLOAD_TIMEOUT, 'Downloading the compiler took longer than ten minutes and was stopped.');
+							limit(DOWNLOAD_TIMEOUT, later('Downloading the compiler took longer than ten minutes and was stopped.'));
 						} else {
 							loaded = true;
-							limit(COMPILE_TIMEOUT, 'Compiling took longer than two minutes and was stopped.');
+							limit(COMPILE_TIMEOUT, later('Compiling took longer than two minutes and was stopped.'));
 						}
 						onStage?.(data.stage);
 						return;
@@ -142,7 +143,11 @@ export function compileSketch(
 				const fail = (event: ErrorEvent) => {
 					finish();
 					stop();
-					reject(new Error(`The compiler could not start${event.message ? `: ${event.message}` : '.'}`));
+					reject(new Error(
+						event.message
+							? later('The compiler could not start: {reason}', { reason: event.message })
+							: later('The compiler could not start.')
+					));
 				};
 				current.addEventListener('message', listen);
 				current.addEventListener('error', fail);
@@ -158,7 +163,9 @@ function explain(error: string, includes: string[]): string {
 	const missing = error.match(/fatal error: ([^:\n]+): No such file or directory/)?.[1];
 	if (!missing || !includes.includes(missing)) return error;
 	return (
-		`Library not found: ${missing}. The libraries that can be used here are ${LIBRARIES.join(', ')}, ` +
-		`and the Arduino core.\n\n${error}`
+		later(
+			'Library not found: {library}. The libraries that can be used here are {libraries}, and the Arduino core.\n\n{details}',
+			{ library: missing, libraries: LIBRARIES.join(', '), details: error }
+		)
 	);
 }

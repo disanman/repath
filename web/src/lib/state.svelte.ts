@@ -6,6 +6,7 @@
  * simulator quietly runs the circuit you drew a minute ago.
  */
 
+import { later, sentences } from './i18n';
 import { TRACE_COLOURS } from '$lib/theme';
 import {
 	EngineError,
@@ -185,13 +186,13 @@ const runTool = (tool: Tool): boolean =>
 	tool.mode === 'select' || (tool.mode === 'place' && tool.kind === 'probe');
 
 /** What a refused edit says while a run is going. */
-export const LOCKED_NOTE = 'Stop to edit.';
+export const LOCKED_NOTE = later('Stop to edit.');
 
 /** What an edit to a board says with none shown. */
-const NO_BOARD = 'There is no breadboard here.';
-const MID_DRAG = 'Finish the drag first.';
+const NO_BOARD = later('There is no breadboard here.');
+const MID_DRAG = later('Finish the drag first.');
 /** Said for a board whose schematic is not drawn: it does not stand for the board. */
-export const CANNOT_DRAW = 'This board cannot be drawn as a schematic.';
+export const CANNOT_DRAW = later('This board cannot be drawn as a schematic.');
 
 export interface ProbeInfo {
 	/** Stable handle: a grid point the net passes through. */
@@ -365,7 +366,7 @@ function entryBytes(entry: HistoryEntry): number {
 const PASTE_TRIES = 8;
 
 /** What to do about a port whose pin would land on something outside its block. */
-const CLEAR_OUTSIDE = 'Clear that place outside the block first.';
+const CLEAR_OUTSIDE = later('Clear that place outside the block first.');
 
 /**
  * How long a run lasts before anybody has said otherwise.
@@ -385,7 +386,7 @@ const NO_OPERATIONS: readonly number[] = Object.freeze([]);
 
 const STANDARD_KEY = 'repath.symbols';
 /** Why a port name that would not fit inside the box's edge is refused. */
-const PORT_TOO_LONG = `A port name is at most ${BLOCK_PORT_WIDTH} characters.`;
+const PORT_TOO_LONG = later('A port name is at most {count} characters.', { count: BLOCK_PORT_WIDTH });
 
 /** The standard chosen last time, if the browser kept it. */
 function rememberedStandard(): SymbolStandard {
@@ -1610,7 +1611,7 @@ class AppState {
 		// way of asking — a replayed step, a part still in the hand from before.
 		const block = blockOf(this.whole, kind);
 		if (block && this.wouldContainItself(block.id)) {
-			this.notice = `Cannot put ${block.name} here: it would be inside itself.`;
+			this.notice = later('Cannot put {block} here: it would be inside itself.', { block: block.name });
 			return null;
 		}
 		// Only a port can join anything outside, and only inside a block. A pin
@@ -1641,7 +1642,7 @@ class AppState {
 			this.schematic = adopt(JSON.parse(was.document) as Schematic);
 			this.selection = this.stillPresent(was.selection);
 			this.withdrawCheckpoint(was);
-			this.notice = `Not placed: ${landed.pin} would be on the same net as ${landed.on}. ${CLEAR_OUTSIDE}`;
+			this.notice = sentences([later('Not placed: {first} would be on the same net as {second}.', { first: landed.pin, second: landed.on }), CLEAR_OUTSIDE]);
 			return null;
 		}
 		// Written down once placed: a replay stops at a step that is refused.
@@ -1886,7 +1887,7 @@ class AppState {
 		// A part on a breadboard sits in a hole: it is turned with R, and there is
 		// no flip for it to have. Said on the board, where the person is looking.
 		if (this.onBoard) {
-			this.sayOnBoard('A part in a board is turned with R. Flipping is for the schematic.');
+			this.sayOnBoard(later('A part in a board is turned with R. Flipping is for the schematic.'));
 			return;
 		}
 		const chosen = new Set(this.selection);
@@ -1903,8 +1904,8 @@ class AppState {
 			const names = readOff.map((i) => i.name).join(', ');
 			this.notice =
 				readOff.length === 1
-					? `${names} is read: flipping it would draw it backwards.`
-					: `${names} are read: flipping them would draw them backwards.`;
+					? later('{names} is read: flipping it would draw it backwards.', { names })
+					: later('{names} are read: flipping them would draw them backwards.', { names });
 			return;
 		}
 
@@ -2020,7 +2021,7 @@ class AppState {
 		const nowJoined = buildConnectivity(this.schematic);
 		const joined = unexpectedJoin(wasJoined, nowJoined, new Set(), stable);
 		const names = flipping.map((i) => i.name).join(', ');
-		if (this.refuseJoin(joined, was, `Flipping ${names}`)) return;
+		if (this.refuseJoin(joined, was, later('Flipping {names}', { names }))) return;
 		const ends = (pin: string) => {
 			const [id, name] = pin.split(':');
 			const part = this.schematic.instances.find((i) => i.id === id);
@@ -2031,7 +2032,7 @@ class AppState {
 		if (pinPartition(wasJoined, ends) !== pinPartition(nowJoined, ends)) {
 			this.schematic = adopt(JSON.parse(was.document) as Schematic);
 			this.withdrawCheckpoint(was);
-			this.notice = `Flipping ${names} would change the connections. Move it clear first.`;
+			this.notice = later('Flipping {names} would change the connections. Move it clear first.', { names });
 			return;
 		}
 
@@ -2179,8 +2180,8 @@ class AppState {
 			this.withdrawCheckpoint(was);
 			const names = rotating.map((i) => i.name).join(', ');
 			this.notice = joined
-				? `Rotating ${names} would put ${joined[0]} on the same net as ${joined[1]}. Move it clear first.`
-				: `Rotating ${names} would change the connections. Move it clear first.`;
+				? later('Rotating {names} would put {first} on the same net as {second}. Move it clear first.', { names, first: joined[0], second: joined[1] })
+				: later('Rotating {names} would change the connections. Move it clear first.', { names });
 			return;
 		}
 
@@ -2576,7 +2577,7 @@ class AppState {
 			);
 			if (joined) {
 				this.cancelMove();
-				this.notice = `Not moved: ${joined[0]} would be on the same net as ${joined[1]}. Drop it in a clear area.`;
+				this.notice = later('Not moved: {first} would be on the same net as {second}. Drop it in a clear area.', { first: joined[0], second: joined[1] });
 				return;
 			}
 		}
@@ -2825,15 +2826,15 @@ class AppState {
 		const trimmed = name.trim();
 		const instance = this.schematic.instances.find((i) => i.id === id);
 		if (!instance) return null;
-		if (!trimmed) return 'A part needs a name.';
+		if (!trimmed) return later('A part needs a name.');
 		// A port's name is a pin name on the box, and pin names are one word
 		// that fits inside its edge.
-		if (instance.kind === 'port' && /\s/.test(trimmed)) return 'A port name cannot have spaces in it.';
+		if (instance.kind === 'port' && /\s/.test(trimmed)) return later('A port name cannot have spaces in it.');
 		if (instance.kind === 'port' && trimmed.length > BLOCK_PORT_WIDTH) return PORT_TOO_LONG;
 		const unfit = nameRefusal(trimmed);
 		if (unfit) return unfit;
 		if (this.schematic.instances.some((i) => i.id !== id && i.name === trimmed)) {
-			return `${trimmed} is already taken.`;
+			return later('{name} is already taken.', { name: trimmed });
 		}
 		this.trace.record({ op: 'rename', part: instance.name, to: trimmed });
 		if (instance.name === trimmed) return null;
@@ -2872,19 +2873,19 @@ class AppState {
 	/** Why a part's legs cannot go where `placement` says on this board, or null when they can. */
 	private legsRefusal(part: Instance, placement: Placement, breadboard: Breadboard): string | null {
 		const footprint = footprintOf(part.kind);
-		if (!footprint) return `${part.name} cannot go on a breadboard.`;
+		if (!footprint) return later('{part} cannot go on a breadboard.', { part: part.name });
 		const legs = new Set(footprint.legs.map((leg) => leg.name));
 		// What a deleted part left behind is not in the way, as it is not in a saved file.
 		const kept = keptBreadboard(this.schematic, breadboard);
 		const others = { ...kept, placements: kept.placements.filter((p) => p.part !== part.id) };
 		const used = new Set<string>();
 		for (const [leg, end] of Object.entries(placement.legs)) {
-			if (!legs.has(leg)) return `${part.name} has no leg ${leg}.`;
+			if (!legs.has(leg)) return later('{part} has no leg {leg}.', { part: part.name, leg });
 			if (!('on' in end)) continue;
 			const refused = plugRefusal(this.schematic, others, end);
 			if (refused) return refused;
 			const key = holeKey(end.on, end.hole);
-			if (used.has(key)) return `Two of ${part.name}'s legs are in ${end.hole}.`;
+			if (used.has(key)) return later("Two of {part}'s legs are in {hole}.", { part: part.name, hole: end.hole });
 			used.add(key);
 		}
 		return null;
@@ -2900,7 +2901,7 @@ class AppState {
 		if (this.dragging) return MID_DRAG;
 		const breadboard = this.breadboard;
 		if (!breadboard || this.depth > 0) return NO_BOARD;
-		if (!onBoard(kind)) return 'That part cannot go on a breadboard.';
+		if (!onBoard(kind)) return later('That part cannot go on a breadboard.');
 		const instance: Instance = {
 			id: freshId(),
 			kind,
@@ -2927,7 +2928,7 @@ class AppState {
 	private jumperRefusal(breadboard: Breadboard, ends: readonly LegEnd[], except: string | null): string | null {
 		const kept = keptBreadboard(this.schematic, breadboard);
 		const others = { ...kept, jumpers: kept.jumpers.filter((jumper) => jumper.id !== except) };
-		if (sameEnd(ends[0], ends[1])) return 'A jumper goes from one hole to another.';
+		if (sameEnd(ends[0], ends[1])) return later('A jumper goes from one hole to another.');
 		for (const end of ends) {
 			if (!('on' in end)) continue;
 			const refused = plugRefusal(this.schematic, others, end);
@@ -3032,7 +3033,7 @@ class AppState {
 		if (this.refuse() || this.running) return LOCKED_NOTE;
 		const breadboard = this.breadboard;
 		const board = this.compiledBreadboard;
-		if (!breadboard || !board || this.depth > 0) return 'Open a board first.';
+		if (!breadboard || !board || this.depth > 0) return later('Open a board first.');
 		const drawing = drawBoard(this.schematic, breadboard, board.compiled.connectivity);
 		if ('refused' in drawing) return CANNOT_DRAW;
 		this.trace.record({ op: 'schematic' });
@@ -3231,7 +3232,7 @@ class AppState {
 		const trimmed = name.trim();
 		const group = (this.schematic.groups ?? []).find((g) => g.id === id);
 		if (!group) return null;
-		if (!trimmed) return 'A group needs a name.';
+		if (!trimmed) return later('A group needs a name.');
 		const member = this.schematic.instances.find((i) => i.id === group.members[0]);
 		if (member) this.trace.record({ op: 'regroup', part: member.name, name: trimmed });
 		if (group.name === trimmed) return null;
@@ -3471,8 +3472,8 @@ class AppState {
 		const prefix = `${placed.id}/`;
 		const sameAs = (id: string) => (id === placed.id ? null : id.startsWith(prefix) ? id.slice(prefix.length) : id);
 		const joined = joinedByBoxing(wasJoined, this.schematic, sameAs);
-		if (this.refuseJoin(joined, was, 'Boxing these up')) return null;
-		if (this.refuseSplit(splitByBoxing(wasJoined, this.schematic, sameAs), was, 'Boxing these up')) return null;
+		if (this.refuseJoin(joined, was, later('Boxing these up'))) return null;
+		if (this.refuseSplit(splitByBoxing(wasJoined, this.schematic, sameAs), was, later('Boxing these up'))) return null;
 		this.tidyWires();
 		this.selection = [placed.id];
 		return block;
@@ -3488,7 +3489,7 @@ class AppState {
 		this.schematic = adopt(JSON.parse(was.document) as Schematic);
 		registerBlocks(this.schematic);
 		this.withdrawCheckpoint(was);
-		this.notice = `${what} would put ${joined[0]} on the same net as ${joined[1]}. Move them clear first.`;
+		this.notice = later('{edit} would put {first} on the same net as {second}. Move them clear first.', { edit: what, first: joined[0], second: joined[1] });
 		return true;
 	}
 
@@ -3501,7 +3502,7 @@ class AppState {
 		this.schematic = adopt(JSON.parse(was.document) as Schematic);
 		registerBlocks(this.schematic);
 		this.withdrawCheckpoint(was);
-		this.notice = `${what} would part ${split[0]} from ${split[1]}: a label's name does not reach into a block. Wire them first.`;
+		this.notice = later("{edit} would part {first} from {second}: a label's name does not reach into a block. Wire them first.", { edit: what, first: split[0], second: split[1] });
 		return true;
 	}
 
@@ -3586,7 +3587,7 @@ class AppState {
 			return id;
 		};
 		const joined = joinedByBoxing(wasJoined, this.schematic, sameAs);
-		const what = boxes.length === 1 ? 'Opening the box up' : 'Opening the boxes up';
+		const what = boxes.length === 1 ? later('Opening the box up') : later('Opening the boxes up');
 		if (this.refuseJoin(joined, was, what)) return;
 		if (this.refuseSplit(splitByBoxing(wasJoined, this.schematic, sameAs), was, what)) return;
 		this.tidyWires();
@@ -3775,7 +3776,7 @@ class AppState {
 		// Leaving is never refused: what landed is said instead.
 		const landed = this.newPinLandings()[0];
 		this.ascend();
-		if (landed) this.notice = `${landed.pin} landed on ${landed.on} and is on its net now. Check the wiring there.`;
+		if (landed) this.notice = later('{first} landed on {second} and is on its net now. Check the wiring there.', { first: landed.pin, second: landed.on });
 	}
 
 	/** Write the open level back into the one under it and go there: `leaveBlock` without the bookkeeping of a step taken. */
@@ -3839,10 +3840,10 @@ class AppState {
 		const trimmed = name.trim();
 		const block = (this.schematic.blocks ?? []).find((b) => b.id === id);
 		if (!block) return null;
-		if (!trimmed) return 'A block needs a name.';
+		if (!trimmed) return later('A block needs a name.');
 		if (block.name === trimmed) return null;
 		if ((this.schematic.blocks ?? []).some((b) => b.id !== id && b.name === trimmed)) {
-			return `A block called ${trimmed} already exists.`;
+			return later('A block called {name} already exists.', { name: trimmed });
 		}
 		this.trace.record({ op: 'reblock', from: block.name, to: trimmed });
 		this.checkpoint();
@@ -4008,12 +4009,12 @@ class AppState {
 		const block = (this.schematic.blocks ?? []).find((b) => b.id === id);
 		const entry = block?.instances.find((i) => i.kind === 'port' && i.name === port);
 		if (!block || !entry) return null;
-		if (!trimmed) return 'A port needs a name.';
-		if (/\s/.test(trimmed)) return 'A port name cannot have spaces in it.';
+		if (!trimmed) return later('A port needs a name.');
+		if (/\s/.test(trimmed)) return later('A port name cannot have spaces in it.');
 		if (trimmed.length > BLOCK_PORT_WIDTH) return PORT_TOO_LONG;
 		if (entry.name === trimmed) return null;
 		if (block.instances.some((i) => i.name === trimmed)) {
-			return `${block.name} already has a port or part called ${trimmed}.`;
+			return later('{block} already has a port or part called {name}.', { block: block.name, name: trimmed });
 		}
 		this.trace.record({ op: 'port', block: block.name, from: port, to: trimmed });
 		this.checkpoint();
@@ -4109,15 +4110,15 @@ class AppState {
 		// them still places left a box that nothing could build — a link that
 		// would not open and a file that would not load.
 		if (this.openBlocks.includes(id)) {
-			this.notice = `Cannot delete ${block.name}: it is open for editing.`;
+			this.notice = later('Cannot delete {block}: it is open for editing.', { block: block.name });
 			return false;
 		}
 		if (this.usesElsewhere(kind) > 0) {
 			const why =
 				this.outside.length > 0 && this.whole.instances.some((i) => i.kind === kind)
-					? 'it is in the circuit outside this block'
-					: 'another block uses it';
-			this.notice = `Cannot delete ${block.name}: ${why}.`;
+					? later('it is in the circuit outside this block')
+					: later('another block uses it');
+			this.notice = later('Cannot delete {block}: {reason}.', { block: block.name, reason: why });
 			return false;
 		}
 		this.trace.record({ op: 'unblock', name: block.name });
@@ -4195,7 +4196,7 @@ class AppState {
 	importSubcircuits(source: string): { added: string[]; ids: string[]; error?: string } {
 		const found = parseSubcircuits(source);
 		if (found.length === 0) {
-			return { added: [], ids: [], error: 'No .subckt definition found.' };
+			return { added: [], ids: [], error: later('No .subckt definition found.') };
 		}
 
 		const existing = this.schematic.subcircuits ?? [];
@@ -4207,7 +4208,7 @@ class AppState {
 			// and the circuit would be quietly wrong rather than refused.
 			const seen = new Set(sub.ports);
 			if (seen.size !== sub.ports.length) {
-				return { added: [], ids: [], error: `${sub.name} names the same terminal twice.` };
+				return { added: [], ids: [], error: later('{part} names the same terminal twice.', { part: sub.name }) };
 			}
 			// Re-importing under the same name replaces the definition rather than
 			// adding a second part with an identical label, so a corrected file can
@@ -4220,7 +4221,7 @@ class AppState {
 			added.push({ id, name: sub.name, ports: sub.ports, source });
 		}
 		if (added.length === 0) {
-			return { added: [], ids: [], error: 'That definition has no terminals.' };
+			return { added: [], ids: [], error: later('That definition has no terminals.') };
 		}
 
 		this.checkpoint();
@@ -4260,9 +4261,9 @@ class AppState {
 		if (this.usesElsewhere(kind) > 0) {
 			const why =
 				this.outside.length > 0 && this.whole.instances.some((i) => i.kind === kind)
-					? 'it is in the circuit outside this block'
-					: 'a block uses it';
-			this.notice = `Cannot delete ${sub.name}: ${why}.`;
+					? later('it is in the circuit outside this block')
+					: later('a block uses it');
+			this.notice = later('Cannot delete {part}: {reason}.', { part: sub.name, reason: why });
 			return false;
 		}
 		this.trace.record({ op: 'unimport', name: sub.name });
@@ -4344,8 +4345,8 @@ class AppState {
 		// contain itself.
 		for (const id of reached.blocks) {
 			if (!this.wouldContainItself(id, clipboard.blocks ?? [])) continue;
-			const name = lookup.blocks?.find((b) => b.id === id)?.name ?? 'a block in it';
-			this.notice = `Cannot paste here: ${name} would be inside itself.`;
+			const name = lookup.blocks?.find((b) => b.id === id)?.name ?? later('a block in it');
+			this.notice = later('Cannot paste here: {name} would be inside itself.', { name });
 			return;
 		}
 
@@ -4398,9 +4399,9 @@ class AppState {
 		this.selection = this.stillPresent(was.selection);
 		this.withdrawCheckpoint(was);
 		if (joined) {
-			this.notice = `Not pasted: ${joined[0]} would be on the same net as ${joined[1]}. Paste in a clear area.`;
+			this.notice = later('Not pasted: {first} would be on the same net as {second}. Paste in a clear area.', { first: joined[0], second: joined[1] });
 		} else if (landed) {
-			this.notice = `Not pasted: ${landed.pin} would be on the same net as ${landed.on}. ${CLEAR_OUTSIDE}`;
+			this.notice = sentences([later('Not pasted: {first} would be on the same net as {second}.', { first: landed.pin, second: landed.on }), CLEAR_OUTSIDE]);
 		}
 	}
 
@@ -5038,7 +5039,7 @@ class AppState {
 	private mustHoldTogether(): void {
 		const whole = this.toDocument().schematic;
 		const looped = selfContained(whole);
-		if (looped) throw new Error(`${looped} is placed inside itself.`);
+		if (looped) throw new Error(later('{looped} is placed inside itself.', { looped }));
 		if (this.breadboard) {
 			const refused = breadboardRefusal(whole, this.breadboard);
 			if (refused) throw new Error(refused);
@@ -5534,11 +5535,11 @@ class AppState {
 		// the inside alone — which has no ground — and failing for it.
 		if (this.depth > 0) {
 			this.discardRun();
-			this.notice = 'Leave the block to run the circuit. A block inside has no voltages: all copies share it.';
+			this.notice = later('Leave the block to run the circuit. A block inside has no voltages: all copies share it.');
 			return;
 		}
 		if (!this.compiled.netlist) {
-			this.error = this.compiled.errors.join(' ');
+			this.error = sentences(this.compiled.errors);
 			this.discardRun();
 			return;
 		}
@@ -5551,7 +5552,7 @@ class AppState {
 			// otherwise be left out of the run that follows it.
 			await ensureEngine();
 			const compiled = this.compiled;
-			if (!compiled.netlist) throw new Error(compiled.errors.join(' '));
+			if (!compiled.netlist) throw new Error(sentences(compiled.errors));
 			if (this.analysis === 'frequency') {
 				// Whatever transient sweep is left over is no longer what is on
 				// screen: it is thrown away, not just cut off from edits, or it
@@ -5560,7 +5561,7 @@ class AppState {
 				this.discardRun();
 				if (!this.hasAcDrive) {
 					throw new Error(
-						'No source drives the sweep. Set the AC drive of a voltage source to 1.'
+						later('No source drives the sweep. Set the AC drive of a voltage source to 1.')
 					);
 				}
 				// A sweep and an AC bias point are not the start of a transient: `.ic` does
@@ -5578,7 +5579,7 @@ class AppState {
 				const source = this.dcSwept;
 				if (!source) {
 					throw new Error(
-						'There is no source to sweep. Add a voltage source, current source, battery or supply.'
+						later('There is no source to sweep. Add a voltage source, current source, battery or supply.')
 					);
 				}
 				const plan = this.dcPlan;
