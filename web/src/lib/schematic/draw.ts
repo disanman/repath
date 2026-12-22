@@ -26,6 +26,7 @@ import {
 	wireStart,
 	type ComponentDef,
 	type Instance,
+	transformPoint,
 	type LabelSlot,
 	type Rotation,
 	type Schematic,
@@ -157,13 +158,13 @@ const pathCache = new Map<string, SymbolPaths>();
 /** Far more variants than any drawing uses at once. */
 const SYMBOL_CACHE_LIMIT = 2000;
 
-function appendShape(target: Path2D, shape: Shape, rotation: Rotation): void {
+function appendShape(target: Path2D, shape: Shape, rotation: Rotation, mirrored: boolean): void {
 	switch (shape.kind) {
 		case 'path':
 			target.addPath(new Path2D(shape.d));
 			break;
 		case 'sign':
-			target.addPath(new Path2D(shapeToPathData(shape, rotation)));
+			target.addPath(new Path2D(shapeToPathData(shape, rotation, mirrored)));
 			break;
 		case 'rect':
 			target.rect(shape.x, shape.y, shape.w, shape.h);
@@ -179,15 +180,21 @@ function appendShape(target: Path2D, shape: Shape, rotation: Rotation): void {
  * `Path2D` for a symbol variant, built once and reused for every instance —
  * once per turn for the few symbols with polarity marks, which are drawn the
  * same way up whichever way their part faces.
+ *
+ * The canvas does the turn and the flip of the whole symbol, and the marks that
+ * must stay level are built against both, so a flipped part has variants of its
+ * own.
  */
 export function symbolPaths(
 	kind: string,
 	params: Record<string, unknown>,
-	rotation: Rotation = 0
+	rotation: Rotation = 0,
+	mirrored = false
 ): SymbolPaths {
 	const geometry = symbolGeometry(kind, params);
-	const turn = turnsApart(geometry) ? rotation : 0;
-	const key = `${symbolVariant(kind, params)}@${turn}`;
+	const apart = turnsApart(geometry);
+	const turn = apart ? rotation : 0;
+	const key = `${symbolVariant(kind, params)}@${turn}${apart && mirrored ? 'm' : ''}`;
 	const cached = pathCache.get(key);
 	if (cached) return cached;
 
@@ -196,10 +203,10 @@ export function symbolPaths(
 	let hasFill = false;
 	for (const shape of geometry.shapes) {
 		if (shape.fill) {
-			appendShape(fill, shape, turn);
+			appendShape(fill, shape, turn, mirrored);
 			hasFill = true;
 		} else {
-			appendShape(stroke, shape, turn);
+			appendShape(stroke, shape, turn, mirrored);
 		}
 	}
 
@@ -719,10 +726,11 @@ function drawGroups(painter: Painter, view: SchematicView, region: Rect): void {
  */
 export function labelPlacement(
 	anchor: SymbolLabel['anchor'],
-	rotation: Rotation
+	rotation: Rotation,
+	mirrored = false
 ): { align: 'left' | 'right' | 'center'; baseline: 'top' | 'bottom' | 'middle' } {
 	const runs = anchor === 'start' ? 1 : anchor === 'end' ? -1 : 0;
-	const along = rotatePoint(runs, 0, rotation);
+	const along = transformPoint(runs, 0, rotation, mirrored);
 	return {
 		align: along.x > 0.5 ? 'left' : along.x < -0.5 ? 'right' : 'center',
 		baseline: along.y > 0.5 ? 'top' : along.y < -0.5 ? 'bottom' : 'middle'
@@ -735,10 +743,24 @@ export function labelPlacement(
  * turned a quarter, the place the label keeps for that (`onSide`), for the
  * one whose drawn place only makes sense along the top or bottom edge.
  */
-export function labelPosition(label: SymbolLabel, rotation: Rotation): Vec2 {
+export function labelPosition(label: SymbolLabel, rotation: Rotation, mirrored = false): Vec2 {
 	const onSide = rotation === 90 || rotation === 270;
 	const place = onSide && label.onSide ? label.onSide : label;
-	return rotatePoint(place.x, place.y, rotation);
+	return transformPoint(place.x, place.y, rotation, mirrored);
+}
+
+/** Where a net label's name is written: the middle of its tag, however it is placed. */
+export function labelTagCentre(instance: Instance): Vec2 {
+	const { box } = labelAcross(instance) ? LABEL_TAG.across : LABEL_TAG.along;
+	const centre = transformPoint(box.x + box.w / 2, 0, instance.rotation, instance.mirrored);
+	return { x: instance.x + centre.x, y: instance.y + centre.y };
+}
+
+/** Where a port's name is written: inside its flag, on the side its arrow does not point to. */
+export function portNameCentre(instance: Instance): Vec2 {
+	const inward = portFlow(instance) === 'out' ? 20 : -20;
+	const centre = transformPoint(inward, 0, instance.rotation, instance.mirrored);
+	return { x: instance.x + centre.x, y: instance.y + centre.y };
 }
 
 /** Past the ring on top of a probe's stalk, which reaches 26 from its point. */
@@ -817,25 +839,31 @@ export function drawSchematic(painter: Painter, view: SchematicView, visible: Re
 					: instance.kind === SERVO_KIND
 						? { ...instance.params, horn: 'live' }
 						: { ...instance.params, start: live ? 'closed' : 'open' },
-			instance.rotation
+			instance.rotation,
+			instance.mirrored
 		);
 
-		painter.transformed({ x: instance.x, y: instance.y }, instance.rotation, () => {
-			painter.strokePath(paths.stroke, { color: colour, width: 1.5 });
-			if (paths.hasFill) painter.fillPath(paths.fill, { color: colour });
-		});
+		painter.transformed(
+			{ x: instance.x, y: instance.y },
+			instance.rotation,
+			() => {
+				painter.strokePath(paths.stroke, { color: colour, width: 1.5 });
+				if (paths.hasFill) painter.fillPath(paths.fill, { color: colour });
+			},
+			instance.mirrored
+		);
 
 		// Symbol text is positioned by the rotation but drawn upright, which stays
 		// legible on a component turned on its side.
 		for (const label of symbolGeometry(instance.kind, instance.params).labels) {
-			const at = labelPosition(label, instance.rotation);
+			const at = labelPosition(label, instance.rotation, instance.mirrored);
 			painter.text(
 				label.text,
 				{ x: instance.x + at.x, y: instance.y + at.y },
 				{
 					size: Math.min((label.size ?? 11) * scale, 15),
 					color: colour,
-					...labelPlacement(label.anchor, instance.rotation),
+					...labelPlacement(label.anchor, instance.rotation, instance.mirrored),
 					minSize: 7
 				}
 			);
@@ -873,11 +901,9 @@ export function drawSchematic(painter: Painter, view: SchematicView, visible: Re
 		// A label wears its name in its tag; one with no name, its designator, dim.
 		if (showLabels && instance.kind === 'label') {
 			const name = netNameOf(instance);
-			const { box } = labelAcross(instance) ? LABEL_TAG.across : LABEL_TAG.along;
-			const centre = rotatePoint(box.x + box.w / 2, 0, instance.rotation);
 			painter.text(
 				clippedName(name ?? instance.name, LABEL_TAG.chars),
-				{ x: instance.x + centre.x, y: instance.y + centre.y },
+				labelTagCentre(instance),
 				{
 					size: Math.min(8 * scale, 12),
 					color: name === null ? theme.labelDim : theme.labelStrong,
@@ -891,11 +917,9 @@ export function drawSchematic(painter: Painter, view: SchematicView, visible: Re
 
 		// A port wears its name inside the flag: the name is the terminal.
 		if (showLabels && instance.kind === 'port') {
-			const inward = portFlow(instance) === 'out' ? 20 : -20;
-			const centre = rotatePoint(inward, 0, instance.rotation);
 			painter.text(
 				instance.name,
-				{ x: instance.x + centre.x, y: instance.y + centre.y },
+				portNameCentre(instance),
 				{
 					size: Math.min(8 * scale, 12),
 					color: theme.labelStrong,
