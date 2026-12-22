@@ -466,7 +466,9 @@ export function createBoardTool(source: BoardSource = {}): BoardTool {
 					// Both ends in one hole is refused on release too.
 					if (sameEnd(tip, moved[gesture.end === 'from' ? 'to' : 'from'])) refused.add(tip);
 					preview = {
-						jumper: path ? { path, colour: jumper.colour } : undefined,
+						jumper: path
+							? { path, colour: jumper.colour, replaces: jumper.id, held: gesture.end === 'from' ? 'start' : 'end' }
+							: undefined,
 						ends: previewEnds([tip], refused)
 					};
 					end = endPoint(table, tip);
@@ -479,7 +481,7 @@ export function createBoardTool(source: BoardSource = {}): BoardTool {
 					const bends = [...(jumper.bends ?? [])];
 					bends[gesture.index] = gesture.at;
 					const path = jumperPath(table, { ...jumper, bends });
-					preview = { jumper: path ? { path, colour: jumper.colour } : undefined, ends: [] };
+					preview = { jumper: path ? { path, colour: jumper.colour, replaces: jumper.id } : undefined, ends: [] };
 					break;
 				}
 				case 'jumper': {
@@ -489,7 +491,7 @@ export function createBoardTool(source: BoardSource = {}): BoardTool {
 					const tip = (to && endPoint(table, to)) ?? gesture.to;
 					const ends: LegEnd[] = to ? [gesture.from, to] : [gesture.from];
 					preview = {
-						jumper: { path: [from, tip], colour: app.jumperColour },
+						jumper: { path: [from, tip], colour: app.jumperColour, held: 'end' },
 						ends: previewEnds(ends, refusedEnds(breadboard, ends, null, null))
 					};
 					end = tip;
