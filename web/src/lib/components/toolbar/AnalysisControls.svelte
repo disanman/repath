@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	import { Button, Select, UnitField } from '$lib/ui';
 	import { definitionFor } from '$lib/schematic/model';
 	import { LOGIC_FAMILIES } from '$lib/schematic/logic';
@@ -34,7 +35,7 @@
 	items={ANALYSES}
 	value={app.analysis}
 	onChange={(value) => app.setAnalysis(value as Analysis)}
-	aria-label="Analysis"
+	aria-label={t('Analysis')}
 />
 
 {#if app.analysis === 'frequency'}
@@ -46,7 +47,7 @@
 			const parsed = positive(text);
 			if (parsed !== null) app.acStart = parsed;
 		}}
-		aria-label="Sweep start frequency"
+		aria-label={t('Sweep start frequency')}
 	/>
 	<UnitField
 		prefix="to"
@@ -56,7 +57,7 @@
 			const parsed = positive(text);
 			if (parsed !== null) app.acStop = parsed;
 		}}
-		aria-label="Sweep stop frequency"
+		aria-label={t('Sweep stop frequency')}
 	/>
 {:else if app.analysis === 'dc'}
 	<!--
@@ -68,11 +69,11 @@
 			items={sourceItems}
 			value={app.dcSwept?.name ?? ''}
 			onChange={(value) => (app.dcSource = value)}
-			aria-label="Source to sweep"
+			aria-label={t('Source to sweep')}
 		/>
 	{:else}
-		<span class="shrink-0 font-mono text-2xs text-muted" title="Swept source">
-			{app.dcSwept?.name ?? 'no source'}
+		<span class="shrink-0 font-mono text-2xs text-muted" title={t('Swept source')}>
+			{app.dcSwept?.name ?? t('no source')}
 		</span>
 	{/if}
 	<UnitField
@@ -84,7 +85,7 @@
 			const parsed = parseValue(text);
 			if (parsed !== null) app.dcStart = parsed;
 		}}
-		aria-label="Sweep start value"
+		aria-label={t('Sweep start value')}
 	/>
 	<UnitField
 		prefix="to"
@@ -95,7 +96,7 @@
 			const parsed = parseValue(text);
 			if (parsed !== null) app.dcStop = parsed;
 		}}
-		aria-label="Sweep stop value"
+		aria-label={t('Sweep stop value')}
 	/>
 	<UnitField
 		prefix="step"
@@ -106,15 +107,15 @@
 			const parsed = parseValue(text);
 			if (parsed !== null) app.dcStep = parsed;
 		}}
-		aria-label="Sweep step"
+		aria-label={t('Sweep step')}
 	/>
 	<!-- How many points that is, or what is wrong with it, before Run is pressed. -->
 	{#if 'error' in app.dcPlan}
 		<span class="shrink-0 text-2xs text-danger" title={app.dcPlan.error} role="status">
-			invalid
+			{t('invalid')}
 		</span>
 	{:else}
-		<span class="shrink-0 font-mono text-2xs text-muted" title="Points in the sweep">
+		<span class="shrink-0 font-mono text-2xs text-muted" title={t('Points in the sweep')}>
 			{app.dcPlan.values.length} pts
 		</span>
 	{/if}
@@ -127,13 +128,13 @@
 	<UnitField
 		prefix="window"
 		unit="s"
-		title="Simulated time across the screen"
+		title={t('Simulated time across the screen')}
 		value={formatValue(app.stopTime, 3)}
 		commit={(text) => {
 			const parsed = positive(text);
 			if (parsed !== null) app.setStopTime(parsed);
 		}}
-		aria-label="Timebase"
+		aria-label={t('Timebase')}
 	/>
 {/if}
 
@@ -152,7 +153,7 @@
 		const parsed = Number(text);
 		if (text.trim() !== '' && Number.isFinite(parsed)) app.setTemperature(parsed);
 	}}
-	aria-label="Circuit temperature"
+	aria-label={t('Circuit temperature')}
 />
 
 <!--
@@ -165,8 +166,8 @@
 		items={LOGIC_FAMILIES}
 		value={app.logicFamily}
 		onChange={(value) => app.setLogicFamily(value)}
-		aria-label="Logic family"
-		title="Logic voltage levels"
+		aria-label={t('Logic family')}
+		title={t('Logic voltage levels')}
 	/>
 {/if}
 
@@ -185,9 +186,9 @@
 	}}
 	title={app.sample > 0
 		? `Sample #${app.sample}. Click: new sample. Right-click: nominal values.`
-		: 'Use random part values within each tolerance'}
+		: t('Use random part values within each tolerance')}
 >
-	{app.sample > 0 ? `sample #${app.sample}` : 'nominal'}
+	{app.sample > 0 ? `sample #${app.sample}` : t('nominal')}
 </Button>
 
 <!--
@@ -201,7 +202,7 @@
 	onclick={() => app.setSweep(app.sweepCount > 0 ? 0 : 25)}
 	title={app.sweepCount > 0
 		? `${app.sweepCount} samples. The band shows their spread.`
-		: 'Run 25 samples and shade their spread'}
+		: t('Run 25 samples and shade their spread')}
 >
-	{app.sweepCount > 0 ? `×${app.sweepCount}` : 'sweep'}
+	{app.sweepCount > 0 ? `×${app.sweepCount}` : t('sweep')}
 </Button>

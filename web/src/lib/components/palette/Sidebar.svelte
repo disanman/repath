@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Examples from './Examples.svelte';
 	import Palette from './Palette.svelte';
+	import { t } from '$lib/i18n';
 	import { findsPart } from '$lib/shortcuts';
 	import { Tabs } from '$lib/ui';
 
@@ -57,7 +58,7 @@
 
 <svelte:window onkeydown={onWindowKey} />
 
-<Tabs items={TABS} value={tab} onChange={choose} aria-label="Sidebar" class="h-full w-full">
+<Tabs items={TABS} value={tab} onChange={choose} aria-label={t('Sidebar')} class="h-full w-full">
 	{#snippet panel(id)}
 		{#if id === 'parts'}
 			<Palette focusSearch={searching} />

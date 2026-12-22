@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { ChevronRight, Plus } from '@lucide/svelte';
+	import { t } from '$lib/i18n';
 	import { SECTIONS, searchParts, sectionLabel, type PartEntry, type SectionId } from '$lib/parts/library';
 	import { SUBCIRCUIT_PREFIX } from '$lib/schematic/model';
 	import { allParts, isArmed, pickPart, removeDrawingPart } from '$lib/parts/drawing';
@@ -176,8 +177,8 @@
 			bind:element={searchInput}
 			bind:value={query}
 			onkeydown={onSearchKey}
-			placeholder="Find a part…"
-			aria-label="Find a part"
+			placeholder={t('Find a part…')}
+			aria-label={t('Find a part')}
 			aria-controls="part-results"
 			aria-activedescendant={results.length ? `part-result-${active}` : undefined}
 		>
@@ -193,7 +194,7 @@
 				A list rather than tiles: a result has to say what it is, and a name
 				under a 46-pixel icon cannot tell a 7400 from a 7402.
 			-->
-			<div id="part-results" role="listbox" aria-label="Parts found" class="flex flex-col gap-0.5">
+			<div id="part-results" role="listbox" aria-label={t('Parts found')} class="flex flex-col gap-0.5">
 				{#each results as part, i (part.kind)}
 					<!-- svelte-ignore a11y_click_events_have_key_events -->
 					<div
@@ -232,8 +233,8 @@
 							until a jumper is in the hand.
 						-->
 						<PartTile
-							label={app.onBoard ? 'Jumper' : 'Wire'}
-							title={app.onBoard ? 'Draw a jumper from a hole to a hole (W)' : 'Draw a wire, or branch off a wire (W)'}
+							label={app.onBoard ? t('Jumper') : t('Wire')}
+							title={app.onBoard ? t('Draw a jumper from a hole to a hole (W)') : t('Draw a wire, or branch off a wire (W)')}
 							active={app.tool.mode === 'wire'}
 							disabled={app.locked || app.viewOnly}
 							onclick={wire}
@@ -259,8 +260,8 @@
 						-->
 						{#if app.inside}
 							<PartTile
-								label="Port"
-								title="Block terminal: each port is a pin on the box"
+								label={t('Port')}
+								title={t('Block terminal: each port is a pin on the box')}
 								active={isArmed(app, 'port')}
 								onclick={() => pick('port')}
 							>
@@ -277,7 +278,7 @@
 				{#if recent.length > 0}
 					<section>
 						<h3 class="m-0 px-0.5 py-1 eyebrow">
-							Recent
+							{t('Recent')}
 						</h3>
 						<div class="grid grid-cols-[repeat(auto-fill,minmax(58px,1fr))] gap-1">
 							{#each recent as part (part.kind)}
@@ -315,8 +316,8 @@
 								{/each}
 								{#if section.id === 'imported'}
 									<PartTile
-										label="Import"
-										title="Paste a SPICE .subckt"
+										label={t('Import')}
+										title={t('Paste a SPICE .subckt')}
 										active={importing}
 										dim
 										onclick={() => (importing = !importing)}

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { EXAMPLES, exampleDomain, type Example, type ExampleDomain } from '$lib/examples';
+	import { t } from '$lib/i18n';
 	import { search } from '$lib/search';
 	import { app } from '$lib/state.svelte';
 	import { Pressable, SearchField } from '$lib/ui';
@@ -56,8 +57,8 @@
 				// An Escape that found the box already empty lets go of it.
 				else if (event.key === 'Escape' && !event.defaultPrevented) searchInput?.blur();
 			}}
-			placeholder="Find an example…"
-			aria-label="Find an example"
+			placeholder={t('Find an example…')}
+			aria-label={t('Find an example')}
 		/>
 	</div>
 
@@ -78,7 +79,7 @@
 							<Pressable
 								type="button"
 								onclick={() => open(example)}
-								title="Replaces the circuit. Ctrl+Z to undo."
+								title={t('Replaces the circuit. Ctrl+Z to undo.')}
 								class="flex w-full cursor-pointer flex-col gap-0.5 rounded-md border-0 bg-transparent px-1.5 py-1.5 text-left hover:bg-hover"
 							>
 								<span class="flex items-center gap-1.5 text-ui text-fg">
@@ -86,7 +87,7 @@
 									{#if example.analysis === 'frequency' || example.analysis === 'dc'}
 										<span
 											class="ml-auto shrink-0 rounded bg-control px-1 font-mono text-3xs leading-4 text-muted"
-											>{example.analysis === 'dc' ? 'DC' : 'AC'}</span
+											>{example.analysis === 'dc' ? t('DC') : t('AC')}</span
 										>
 									{/if}
 								</span>

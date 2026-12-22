@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	/**
 	 * The edge of a panel, dragged to resize it.
 	 *
@@ -77,7 +78,7 @@
 	aria-valuenow={size}
 	aria-valuemin={min}
 	aria-valuemax={max}
-	title="Drag to resize; double-click to reset"
+	title={t('Drag to resize; double-click to reset')}
 	{onpointerdown}
 	{onpointermove}
 	{onpointerup}

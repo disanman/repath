@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	import { Button } from '$lib/ui';
 	import { app } from '$lib/state.svelte';
 
@@ -22,10 +23,10 @@
 	pending={app.running}
 	onclick={() => (stopping ? app.stop() : app.run())}
 	title={app.playing
-		? 'Stop and hold the screen (Space)'
+		? t('Stop and hold the screen (Space)')
 		: app.depth > 0
-			? 'Leave the block to run the circuit'
-			: 'Run from the start (Space)'}
+			? t('Leave the block to run the circuit')
+			: t('Run from the start (Space)')}
 >
 	<svg viewBox="0 0 12 12" aria-hidden="true" class="fill-current">
 		{#if app.running}
@@ -45,5 +46,5 @@
 			<path d="M3.5 2l6 4-6 4z" />
 		{/if}
 	</svg>
-	{app.running ? 'Starting…' : app.playing ? 'Stop' : 'Run'}
+	{app.running ? t('Starting…') : app.playing ? t('Stop') : t('Run')}
 </Button>
