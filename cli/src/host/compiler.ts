@@ -2,21 +2,29 @@
  * The app's Arduino compiler, in a thread of its own.
  *
  * It is GCC as WebAssembly, and its tools start each other without letting go
- * of the thread. The thread is kept between sketches: starting the compiler and
- * building the Arduino core is most of the first one's time.
+ * of the thread. The thread is kept between sketches, and the Arduino core it
+ * builds is kept between sessions: those two are most of a first sketch's time.
  */
 
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parentPort, Worker, workerData } from 'node:worker_threads';
 import { explain, tooBig } from '$lib/arduino/messages';
 import { prepareArduinoSketch, sketchIncludes } from '$lib/arduino/sketch';
-import { refuse } from '../core/faults';
+import { refuse, Refusal } from '../core/faults';
+import { Kept } from './cache';
 
 const JOB = 'repath-compiler';
 /** One that takes longer is stuck, or the machine is. */
 const SECONDS = 180;
+/**
+ * How long a caller is kept waiting. Many clients give up on a tool after a
+ * minute, and then nobody learns that asking again would do.
+ */
+const PATIENCE = 50;
+/** The least there is to compile: what is left is the core. */
+const BLANK = 'void setup() {}\nvoid loop() {}\n';
 
 /** The command that failed, after what was wrong. It is long, and is not the sketch's to change. */
 const COMMAND = /^avr-\S+ .*: exit status \d+$/gm;
@@ -29,6 +37,7 @@ interface Request {
 	clock: number;
 }
 
+type Said = Reply | { step: string };
 type Reply = { ok: true; hex: string; log: string } | { ok: false; log: string } | { error: string };
 
 export interface Compiled {
@@ -40,9 +49,19 @@ export interface Compiled {
 let worker: Worker | undefined;
 /** One sketch at a time, a cancelled one included: it is left to finish, and costs less than starting again. */
 let queue: Promise<unknown> = Promise.resolve();
+/** Everybody who waits for the compiler: one that asks again hears of the work the first call began. */
+const waiting = new Set<Progress>();
+/** What was compiled last: for whoever was told to ask again. */
+let latest: { request: Request; reply: Reply } | undefined;
+
+/** Told what the compiler is at, as it goes. */
+export type Progress = (step: string) => void;
+
+/** Build the Arduino core before anybody waits for it. What goes wrong is told to the first sketch. */
+export const warm = (clock: number): void => void compile(BLANK, clock).catch(() => {});
 
 /** Compile a sketch for an ATmega328P at `clock` hertz. Refuses with the compiler's own messages. */
-export async function compile(sketch: string, clock: number, signal?: AbortSignal): Promise<Compiled> {
+export async function compile(sketch: string, clock: number, signal?: AbortSignal, progress?: Progress): Promise<Compiled> {
 	const folder = FOLDERS.find((at) => existsSync(join(at, 'manifest.json')));
 	if (!folder) {
 		return refuse({
@@ -51,12 +70,17 @@ export async function compile(sketch: string, clock: number, signal?: AbortSigna
 			message: 'The Arduino compiler is not installed here. Give the compiled program as hex. In a checkout, `npm run avr` in web/ installs it.'
 		});
 	}
-	const mine = queue.then(() => {
+	const mine = queue.then(async () => {
 		signal?.throwIfAborted();
-		return ask(folder, { source: prepareArduinoSketch(sketch), clock });
+		const request = { source: prepareArduinoSketch(sketch), clock };
+		if (latest?.request.source === request.source && latest.request.clock === clock) return latest.reply;
+		const reply = await ask(folder, request);
+		latest = 'error' in reply ? undefined : { request, reply };
+		return reply;
 	});
 	queue = mine.catch(() => {});
-	const reply = await Promise.race([mine, aborted(signal)]);
+	if (progress) waiting.add(progress);
+	const reply = await Promise.race([mine, aborted(signal), impatient()]).finally(() => progress && waiting.delete(progress));
 	if ('error' in reply) throw new Error(reply.error);
 	if (reply.ok) return reply;
 	const log = reply.log.replace(COMMAND, '').trim();
@@ -70,6 +94,16 @@ export async function compile(sketch: string, clock: number, signal?: AbortSigna
 const aborted = (signal?: AbortSignal) =>
 	new Promise<never>((_, reject) => signal?.addEventListener('abort', () => reject(signal.reason), { once: true }));
 
+/** The work goes on after this, and its result is kept for the same question asked again. */
+const impatient = () =>
+	new Promise<never>((_, reject) => {
+		const fault = {
+			code: 'still_compiling',
+			message: 'The compiler is still at work: the first sketch takes longest. Nothing is wrong with it. Make the same call again.'
+		};
+		setTimeout(() => reject(new Refusal([fault])), PATIENCE * 1000).unref();
+	});
+
 function ask(folder: string, request: Request): Promise<Reply> {
 	const current = (worker ??= start(folder));
 	return new Promise((resolve, reject) => {
@@ -77,9 +111,10 @@ function ask(folder: string, request: Request): Promise<Reply> {
 			clearTimeout(timer);
 			current.off('message', answered).off('error', broken).off('exit', ended);
 		};
-		const answered = (reply: Reply) => {
+		const answered = (said: Said) => {
+			if ('step' in said) return waiting.forEach((tell) => tell(said.step));
 			done();
-			resolve(reply);
+			resolve(said);
 		};
 		const broken = (cause: Error) => {
 			done();
@@ -87,7 +122,7 @@ function ask(folder: string, request: Request): Promise<Reply> {
 		};
 		const ended = () => broken(new Error('The compiler ended without an answer.'));
 		const timer = setTimeout(() => {
-			answered({ ok: false, log: `Compiling took more than ${SECONDS} s and was stopped.` });
+			broken(new Refusal([{ code: 'timed_out', at: 'sketch', message: `Compiling took more than ${SECONDS} s and was stopped.` }]));
 			worker = undefined;
 			void current.terminate();
 		}, SECONDS * 1000);
@@ -112,15 +147,19 @@ function start(folder: string): Worker {
 
 type Files = Map<string, Uint8Array>;
 
+interface Toolchain {
+	run(argv: string[], options: object): unknown;
+}
+
 interface Modules {
-	toolchain: { TOOLS: string[]; PREFIX: string; createToolchain(options: { tools: object; install: Files }): unknown };
+	toolchain: { TOOLS: string[]; PREFIX: string; createToolchain(options: { tools: object; install: Files }): Toolchain };
 	tar: { readTar(bytes: Uint8Array, prefix: string): Files };
 	arduino: {
 		ARDUINO_ROOT: string;
 		LIBRARIES_ROOT: string;
 		UNO: { fCpu: string };
 		buildSketch(
-			toolchain: unknown,
+			toolchain: Toolchain,
 			options: { sketch: string; arduino: Files; libraries: Files; board: object; cache: Files }
 		): { ok: boolean; hex?: string; log: string };
 	};
@@ -169,9 +208,17 @@ async function load(folder: string): Promise<(request: Request) => Reply> {
 	});
 	const core = tar.readTar(bytes('arduino.tar'), arduino.ARDUINO_ROOT);
 	const own: Files = new Map(libraries.map((path) => [`${arduino.LIBRARIES_ROOT}/${path}`, bytes(`libraries/${path}`)]));
-	const cache: Files = new Map();
+	const cache = new Kept('core', version);
+	const watched = {
+		...chain,
+		run: (argv: string[], options: object) => {
+			const source = argv.find((arg) => /\.(c|cpp|S)$/.test(arg));
+			parentPort!.postMessage({ step: source ? basename(source) : argv[0] } satisfies Said);
+			return chain.run(argv, options);
+		}
+	};
 	return ({ source, clock }) => {
-		const { ok, hex, log } = arduino.buildSketch(chain, {
+		const { ok, hex, log } = arduino.buildSketch(watched, {
 			sketch: source,
 			arduino: core,
 			libraries: own,

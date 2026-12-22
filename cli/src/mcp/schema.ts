@@ -4,6 +4,7 @@
  */
 
 import { z } from 'zod';
+import { BRIEF } from '../core/language';
 
 type Json = Record<string, unknown>;
 
@@ -22,6 +23,8 @@ function shorter(schema: Json, io: 'input' | 'output'): Json {
 		// Every name in JSON is a string, and every whole number sent is a safe one.
 		if (key === 'propertyNames' && isPlain(value as Json, 'string')) continue;
 		if (key === 'maximum' && value === Number.MAX_SAFE_INTEGER) continue;
+		// A guard against a text of megabytes. Nobody writes a value to a length.
+		if (key === 'maxLength') continue;
 		// That an answer has nothing else in it is of no use to who reads it.
 		if (key === 'additionalProperties' && value === false && io === 'output') continue;
 		if (key === 'properties') {
@@ -34,7 +37,8 @@ function shorter(schema: Json, io: 'input' | 'output'): Json {
 	}
 	const { anyOf, ...rest } = made;
 	const one = anyOf ? merged(anyOf as Json[]) : null;
-	return one ? { ...one, ...rest } : made;
+	const whole = one ? { ...one, ...rest } : made;
+	return whole[BRIEF] ? { type: whole.type, description: whole.description } : whole;
 }
 
 const isPlain = (schema: Json, type: string) => Object.keys(schema).length === 1 && schema.type === type;
