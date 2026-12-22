@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { Volume2, VolumeX } from '@lucide/svelte';
+	import { t } from '$lib/i18n';
+	import Message from '$lib/i18n/Message.svelte';
 	import { Button } from '$lib/ui';
 	import { audible, noteName, toneAt } from '$lib/schematic/buzzer';
 	import type { Instance } from '$lib/schematic/model';
@@ -33,16 +35,16 @@
 </script>
 
 <section class="flex flex-col gap-1.5">
-	<h3 class={sectionTitle}>Sound</h3>
+	<h3 class={sectionTitle}>{t('Sound')}</h3>
 	<p class="{hint} rounded-md border border-border bg-canvas px-2 py-1.5">
 		{#if !ran}
-			Sounds on <code>tone()</code>, a toggled pin or PWM.
+			<Message text={'Sounds on {tone}, a toggled pin or PWM.'}>{#snippet tone()}<code>tone()</code>{/snippet}</Message>
 		{:else if tone}
 			<strong class="text-fg">{formatWithUnit(tone.frequency, 'Hz', 4)}</strong
 			>{#if note}, {note}{/if}.
-			{#if !audible(tone.frequency)}Inaudible: not played.{/if}
+			{#if !audible(tone.frequency)}{t('Inaudible: not played.')}{/if}
 		{:else}
-			Silent.
+			{t('Silent.')}
 		{/if}
 	</p>
 	<Button
@@ -50,17 +52,17 @@
 		active={app.soundOn}
 		aria-pressed={app.soundOn}
 		onclick={toggle}
-		title={app.soundOn ? 'Mute buzzers' : 'Play buzzers'}
+		title={app.soundOn ? t('Mute buzzers') : t('Play buzzers')}
 	>
-		{#if app.soundOn}<Volume2 /> Sound on{:else}<VolumeX /> Sound off{/if}
+		{#if app.soundOn}<Volume2 /> {t('Sound on')}{:else}<VolumeX /> {t('Sound off')}{/if}
 	</Button>
 	{#if unavailable}
-		<p class={hint}>This browser cannot play sound.</p>
+		<p class={hint}>{t('This browser cannot play sound.')}</p>
 	{:else if app.soundOn && stretch !== null}
 		<p class={hint}>
-			At this speed each note lasts {stretch > 1
-				? `${formatValue(stretch, 3)}×`
-				: `1/${formatValue(1 / stretch, 3)}`} as long, at the same pitch. Set 1:1 for the real tempo.
+			{t('At this speed each note lasts {times} as long, at the same pitch. Set 1:1 for the real tempo.', {
+				times: stretch > 1 ? `${formatValue(stretch, 3)}×` : `1/${formatValue(1 / stretch, 3)}`
+			})}
 		</p>
 	{/if}
 </section>
