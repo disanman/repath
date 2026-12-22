@@ -18,7 +18,7 @@ Pulse TRIG for 10 µs and ECHO is high for 58 µs for each centimetre. Turn the
 distance on the part itself while it runs, from 2 cm to past the end of its
 range, where no echo comes back. *Uno distance sensor on a breadboard*, in the
 examples, prints it on serial, and `pulseIn()` reads it in your own sketch.
-([#SONAR](https://github.com/repath-sim/repath/pull/SONAR))
+([#170](https://github.com/repath-sim/repath/pull/170))
 
 ---
 
