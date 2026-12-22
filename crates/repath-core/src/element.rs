@@ -368,7 +368,8 @@ pub trait Element: std::fmt::Debug + Send + AsAny {
 
     /// A corner — an edge of a source, a logic level arriving — has reached this
     /// element at its newest accepted timepoint. Its error history from before
-    /// that point describes a different curve, and is to be forgotten.
+    /// that point describes a different curve, and is to be forgotten: all but
+    /// the rate at which what it stores was changing there.
     fn corner(&mut self) {}
 
     /// The same estimate as [`Element::max_timestep`], but taken with the

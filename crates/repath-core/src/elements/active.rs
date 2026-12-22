@@ -441,7 +441,7 @@ impl Element for OpAmp {
     }
 
     fn corner(&mut self) {
-        self.charge.restart();
+        self.charge.restart(self.i_prev);
     }
 
     fn is_ringing(&self) -> bool {
