@@ -8,6 +8,7 @@
 import { LCD_BEZEL, LCD_GLASS, LCD_KIND } from '../../../schematic/lcd';
 import { MATRIX_FACE, MATRIX_KIND } from '../../../schematic/max7219';
 import { SERVO_BODY, SERVO_BOSS, SERVO_KIND, SERVO_SHAFT } from '../../../schematic/servo';
+import { ULTRASONIC_KIND } from '../../../schematic/ultrasonic';
 import { BOARD_COLOURS } from '../../colours';
 import { moduleOf, onFace } from '../../modules';
 import { slab, type Piece, type PieceMaterial } from '../pieces';
@@ -27,9 +28,9 @@ function block(name: string, r: Rectangle, from: number, to: number, colour: str
 	};
 }
 
-const lcdFace = moduleOf(LCD_KIND)!.face;
-const matrixFace = moduleOf(MATRIX_KIND)!.face;
-const servoFace = moduleOf(SERVO_KIND)!.face;
+const lcdFace = moduleOf(LCD_KIND)!.face!;
+const matrixFace = moduleOf(MATRIX_KIND)!.face!;
+const servoFace = moduleOf(SERVO_KIND)!.face!;
 
 const servoCase = onFace(servoFace, SERVO_BODY);
 const shaft = { x: servoFace.x + SERVO_SHAFT.x * servoFace.scale, y: servoFace.y };
@@ -57,6 +58,25 @@ function servo(): Standing[] {
 	];
 }
 
+/** One of an HC-SR04's transducers: a steel can 16 mm across and 12 mm high, a dark mesh in its mouth. */
+function can(name: string, x: number): Standing {
+	const [y, radius, height] = [-12, 63, 12 * MM];
+	const round = (r: number, from: number, to: number, colour: string, material: PieceMaterial): Piece => ({
+		shape: 'cylinder',
+		geometry: { radius: r, height: to - from, sides: 32 },
+		at: { position: [x, (from + to) / 2, y] },
+		material,
+		colour
+	});
+	return {
+		name,
+		box: [x - radius, y - radius, x + radius, y + radius],
+		from: 0,
+		to: height,
+		pieces: [round(radius, 0, height, BOARD_COLOURS.shell, 'metal'), round(radius - 10, height, height + 0.1 * MM, BOARD_COLOURS.chip, 'plastic')]
+	};
+}
+
 /** What stands on each kind of module. */
 export const MODULE_STANDING: Readonly<Record<string, readonly Standing[]>> = {
 	[LCD_KIND]: [
@@ -67,5 +87,6 @@ export const MODULE_STANDING: Readonly<Record<string, readonly Standing[]>> = {
 		block('matrix', onFace(matrixFace, MATRIX_FACE), 0, 12 * MM, BOARD_COLOURS.chip, 'gloss'),
 		block('driver', { x: -116, y: 104, w: 232, h: 44 }, 0, 4 * MM, BOARD_COLOURS.chip)
 	],
-	[SERVO_KIND]: servo()
+	[SERVO_KIND]: servo(),
+	[ULTRASONIC_KIND]: [can('T', -102), can('R', 102)]
 };
