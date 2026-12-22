@@ -147,6 +147,10 @@ export const PART_INFO: Readonly<Record<string, PartInfo>> = {
 		description: 'Hobby servo (SG90): 544–2400 µs pulses on SIG set 0–180°',
 		keywords: ['servo', 'sg90', 'mg90', 'motor', 'rc servo', 'hobby servo', 'pwm', 'angle', 'horn', 'actuator']
 	},
+	temperature: {
+		description: 'Analog temperature sensor: TMP36 or LM35, 10 mV for each °C on OUT',
+		keywords: ['tmp36', 'tmp35', 'lm35', 'thermometer', 'temperature', 'sensor', 'celsius', 'heat', 'to-92']
+	},
 	nmos: {
 		description: 'N-channel MOSFET, Shichman-Hodges',
 		keywords: ['mosfet', 'fet', 'transistor', 'n-channel', 'switch', '2n7000']

@@ -4,6 +4,7 @@
 	import { controllerChoices, NO_CONTROLLER, type ParamDef } from '$lib/schematic/model';
 	import { app, LOCKED_NOTE } from '$lib/state.svelte';
 	import { onLeave, readEntry } from '$lib/entry';
+	import { rangeOf } from '$lib/ui/knob/knob';
 	import {
 		formatWithUnit,
 		joinValue,
@@ -230,7 +231,15 @@
 	<span class={fieldLabel}>{name}</span>
 
 	{#if param.knob && typeof value === 'number'}
-		<Knob value={value} label={name} detail={knobDetail} disabled={!editable} onturn={turned} />
+		<Knob
+			{value}
+			label={name}
+			detail={knobDetail}
+			range={rangeOf(param.min, param.max)}
+			unit={param.unit}
+			disabled={!editable}
+			onturn={turned}
+		/>
 	{:else if param.pick}
 		<Select
 			items={picks}
