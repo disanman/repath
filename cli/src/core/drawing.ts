@@ -58,8 +58,8 @@ export function pictureOf(circuit: Circuit, size: { width: number; height: numbe
 					theme: CANVAS_PALETTE,
 					holeNet: circuit.board.holeNet,
 					hoverNet: null,
-					faultNets: new Set(),
-					faultParts: new Set(),
+					faultNets: new Set<number>(),
+					faultParts: new Set<string>(),
 					mistakes: circuit.board.mistakes
 				};
 				drawBreadboard(painter, board);
