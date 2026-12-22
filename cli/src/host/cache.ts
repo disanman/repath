@@ -60,7 +60,11 @@ export class Kept extends Map<string, Uint8Array> {
 				if (name.startsWith(`${this.kind}-`) && !name.startsWith(`${this.kind}-${this.version}-`)) rmSync(join(at, name));
 			}
 		} catch {
-			rmSync(draft, { force: true });
+			try {
+				rmSync(draft, { force: true });
+			} catch {
+				// Where the folder cannot be, there is no draft in it either.
+			}
 		}
 		return this;
 	}
