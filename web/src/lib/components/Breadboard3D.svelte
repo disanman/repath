@@ -338,7 +338,7 @@
 		const restored = () => {
 			clearTimeout(waiting);
 			const now = untrack(() => drawn);
-			if (now) created.setScene(now);
+			if (now) created.setScene(now, true);
 			// The new scene has no run on it: the run effect puts it back.
 			restores += 1;
 			show();
