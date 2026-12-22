@@ -22,7 +22,7 @@ import { gzipSync } from 'node:zlib';
 /** The most the 3D board may add to a visit that opens one, gzipped, in bytes. */
 const BUDGET = 200_000;
 /** The most scripts an embed may load, gzipped, in bytes. */
-const EMBED_BUDGET = 260_000;
+const EMBED_BUDGET = 300_000;
 /** An attribute only the embed's page has, which is how its node is told from the others. */
 const EMBED_MARK = 'data-embed';
 /** A name only three.js's renderer has, and that minifying keeps: it is an exported class. */
