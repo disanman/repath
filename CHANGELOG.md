@@ -23,6 +23,22 @@ An embedded circuit no longer downloads the examples, which it never shows.
 
 ---
 
+## 22 December 2026 — What follows an edge is drawn right
+
+**A circuit that answers an edge in a few steps no longer reads low.** The
+first steps after an edge were as long as the run allows, whatever the circuit
+did in them. A 1.5 Ω, 1 mH and 2.2 µF ring that peaks at 9.48 V after a 5 V
+step read 7.33 V in a 5 ms run and 5.04 V in a 100 ms one, and an RC with a
+time constant near the step was up to a fifth of the edge off. Those steps are
+now as short as the answer needs: the ring peaks at 9.48 V in all of them, and
+the RC is within a hundredth. The time a run takes hardly changes, except in
+circuits that are all edges: the Uno's LED matrix takes about 1.6 times as long.
+A pin that becomes an output also starts from the voltage it is at, and no longer
+gives a pulse of half the supply first.
+([#174](https://github.com/repath-sim/repath/pull/174))
+
+---
+
 ## 22 December 2026 — Build on the 3D board by finger
 
 **One finger builds, two move the view.** A finger on a part, a leg or a jumper edits,

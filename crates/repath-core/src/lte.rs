@@ -37,13 +37,16 @@ impl Default for Tolerances {
 pub struct Trace {
     t: [f64; 4],
     v: [f64; 4],
+    /// Rate of change at the last corner. The corner's sample is in the window
+    /// twice, and this stands for the difference between the two.
+    slope: f64,
     filled: usize,
     tol: Tolerances,
 }
 
 impl Default for Trace {
     fn default() -> Self {
-        Self { t: [0.0; 4], v: [0.0; 4], filled: 0, tol: Tolerances::default() }
+        Self { t: [0.0; 4], v: [0.0; 4], slope: 0.0, filled: 0, tol: Tolerances::default() }
     }
 }
 
@@ -63,12 +66,15 @@ impl Trace {
 
     /// Newton divided difference of order `k` over the `k + 1` most recent
     /// samples, with the bound rounding puts on it: `None` while fewer samples
-    /// than that have been accepted, or when two of them share an instant.
+    /// than that have been accepted.
     ///
-    /// The bound is the exact one. A divided difference is a weighted sum of
-    /// the samples, weight `1/∏(tᵢ − tⱼ)` on each, so an error of a few units
-    /// in the last place on every sample moves it by that much times the sum
-    /// of the weights' sizes. Judging that by the shortest spacing cubed, as
+    /// A corner's sample is a double one: the first difference across it is the
+    /// slope there, which is what a divided difference tends to as two samples
+    /// close up on each other.
+    ///
+    /// The bound is the exact one. An error of a few units in the last place on
+    /// every sample is carried through the same table as the samples, where at
+    /// worst the errors add. Judging that by the shortest spacing cubed, as
     /// this once did, called genuine curvature noise whenever one short step
     /// sat in a window of long ones, and the trace then had no opinion for
     /// three steps.
@@ -76,23 +82,23 @@ impl Trace {
         if self.filled < k + 1 {
             return None;
         }
-        let mut value = 0.0;
-        let mut weights = 0.0;
-        for i in 0..=k {
-            let mut den = 1.0;
-            for j in 0..=k {
-                if j != i {
-                    den *= self.t[i] - self.t[j];
+        const ROUNDING: f64 = 8.0 * f64::EPSILON;
+        let scale = self.v[..=k].iter().fold(0.0f64, |a, v| a.max(v.abs()));
+        let mut value = self.v;
+        let mut noise = [ROUNDING * scale.max(self.tol.chgtol); 4];
+        for order in 1..=k {
+            for i in 0..=k - order {
+                let span = self.t[i] - self.t[i + order];
+                if span == 0.0 {
+                    value[i] = self.slope;
+                    noise[i] = ROUNDING * self.slope.abs();
+                } else {
+                    value[i] = (value[i] - value[i + 1]) / span;
+                    noise[i] = (noise[i] + noise[i + 1]) / span.abs();
                 }
             }
-            if den.abs() < f64::MIN_POSITIVE || !den.is_finite() {
-                return None;
-            }
-            value += self.v[i] / den;
-            weights += 1.0 / den.abs();
         }
-        let scale = self.v[..=k].iter().fold(0.0f64, |a, v| a.max(v.abs()));
-        Some((value, 8.0 * f64::EPSILON * scale.max(self.tol.chgtol) * weights))
+        (value[0].is_finite() && noise[0].is_finite()).then_some((value[0], noise[0]))
     }
 
     /// Third Newton divided difference over the stored window, or `None` while
@@ -141,13 +147,25 @@ impl Trace {
         if order == 3 { step.cbrt() } else { step.sqrt() }
     }
 
-    /// Forget everything before the newest sample.
+    /// Forget everything before the newest sample, where the signal changes at
+    /// `slope` a second: a capacitor's current, an inductor's voltage.
     ///
     /// For a corner: what is on the far side of a kink is not the same smooth
     /// curve as what follows it, and a divided difference taken across one
     /// measures the kink, not the curvature the next step has to follow.
-    pub fn restart(&mut self) {
-        self.filled = self.filled.min(1);
+    ///
+    /// The slope is what lets the first step after the corner be judged. From
+    /// the samples alone nothing can be said until the third, and the steps
+    /// before it went out at the ceiling whatever the circuit did: a ring of
+    /// 0.3 ms in a 5 ms run lost a quarter of its first peak to them.
+    pub fn restart(&mut self, slope: f64) {
+        if self.filled == 0 {
+            return;
+        }
+        self.t[1] = self.t[0];
+        self.v[1] = self.v[0];
+        self.slope = slope;
+        self.filled = 2;
     }
 
     /// Largest next step under `integration` were `(time, value)` the newest
@@ -201,11 +219,30 @@ mod tests {
             tr.push(t, (t / 1e-6).powi(3) * 1e-9);
         }
         assert!(tr.suggested_step().is_finite());
-        tr.restart();
+        tr.restart(3e-3);
         assert_eq!(tr.last(), Some((3e-6, 27e-9)));
         tr.push(4e-6, 30e-9);
         tr.push(5e-6, 33e-9);
         assert!(tr.suggested_step().is_infinite(), "the samples before the corner were still read");
+    }
+
+    /// A decay that begins at a corner, `q₀·e^(-t/τ)` with slope `-q₀/τ` there.
+    /// One step on, the second derivative is `q₀/τ²` to within that step, and
+    /// backward Euler, whose error over a step is h²·q''/2, is allowed
+    /// √(2·tol/q'') — known from the first step, where samples alone need two.
+    #[test]
+    fn the_first_step_after_a_corner_is_judged_by_the_slope_there() {
+        let (q0, tau) = (1e-6, 1e-3);
+        let mut tr = Trace::default();
+        tr.push(0.0, 0.3e-6);
+        tr.push(1.0, q0);
+        assert!(tr.suggested_step_for(Integration::BackwardEuler).is_infinite());
+        tr.restart(-q0 / tau);
+        let h = tau / 1000.0;
+        let step =
+            tr.suggested_step_after(1.0 + h, q0 * (-h / tau).exp(), Integration::BackwardEuler);
+        let expected = tau * (2.0 * Tolerances::default().reltol).sqrt();
+        assert!((step / expected - 1.0).abs() < 1e-2, "{step} s, not {expected} s");
     }
 
     #[test]
