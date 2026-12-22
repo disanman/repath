@@ -25,7 +25,7 @@ values are not. A saved circuit, a link and a run are the same in any language.
 No native speaker has read the translations yet, and the menu says so.
 Corrections are welcome, a single word too: CONTRIBUTING says how. What the
 engine and the Arduino compiler say is still in English.
-([#PR](https://github.com/repath-sim/repath/pull/PR))
+([#168](https://github.com/repath-sim/repath/pull/168))
 
 ---
 
