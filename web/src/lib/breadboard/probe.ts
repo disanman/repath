@@ -6,6 +6,8 @@
  * the renderer is not.
  */
 
+import { t } from '../i18n';
+
 /**
  * - `none`: no WebGL2 context is given.
  * - `software`: one is given, drawn by the processor and not by a GPU.
@@ -79,7 +81,7 @@ export function drawnRatio(probe: Probe, devicePixelRatio: number): number {
 
 /** Why 3D is not offered, or what to know before choosing it; null with nothing to say. */
 export function probeNote(probe: Probe): string | null {
-	if (probe === 'none') return '3D needs WebGL2. This browser has none.';
-	if (probe === 'software') return '3D is slow on this device.';
+	if (probe === 'none') return t('3D needs WebGL2. This browser has none.');
+	if (probe === 'software') return t('3D is slow on this device.');
 	return null;
 }

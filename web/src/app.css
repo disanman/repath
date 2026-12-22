@@ -332,11 +332,25 @@
 	}
 }
 
+/*
+	In a right-to-left language the page is mirrored, and three things are not:
+	code, a drawing, and a value with its unit. The last goes by what it holds, as
+	some are inside a sentence. Not `direction`: it would turn the margins too.
+*/
+[dir='rtl'] :is(canvas, code, kbd, pre, input[inputmode='decimal'], .brand) {
+	direction: ltr;
+	unicode-bidi: isolate;
+}
+
+[dir='rtl'] :is(.font-mono, .unit, .readout, .readout span, footer span) {
+	unicode-bidi: plaintext;
+}
+
 /* For keyboard users: straight to the drawing, past a hundred palette buttons. */
 .skip-link {
 	position: fixed;
 	top: 0.5rem;
-	left: 0.5rem;
+	inset-inline-start: 0.5rem;
 	z-index: 100;
 	padding: 0.4rem 0.75rem;
 	border-radius: var(--radius-control);

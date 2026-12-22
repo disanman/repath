@@ -171,7 +171,8 @@ function readComponent(code, path) {
 
 for (const path of files) {
 	const code = readFileSync(path, 'utf8');
-	if (path.includes(join('lib', 'i18n'))) continue;
+	// The layer itself says only what joins a list.
+	if (path.includes(join('lib', 'i18n')) && !path.endsWith('index.ts')) continue;
 	if (path.endsWith('.svelte')) readComponent(code, path);
 	else readScript(code, path, 1);
 }
@@ -214,6 +215,7 @@ for (const { tag, path, messages, search, ...rest } of catalogues) {
 		const wanted = holes(key.replace(/^[a-z ]+\|/, ''));
 		for (const words of said) {
 			if (!words.trim()) wrong(key, 'is empty');
+			if (key.includes('|') && words.includes('|')) wrong(key, 'has the context in it: only what follows the bar is shown');
 			const has = holes(words);
 			for (const hole of wanted) if (!has.has(hole) && !(hole === 'count' && typeof entry !== 'string')) wrong(key, `lost {${hole}}`);
 			for (const hole of has) if (!wanted.has(hole)) wrong(key, `has {${hole}}, which the English does not`);
