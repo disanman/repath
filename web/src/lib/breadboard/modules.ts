@@ -1,6 +1,6 @@
 /**
  * The modules that lie beside a breadboard and join it by jumpers: a servo,
- * an LCD, an LED matrix.
+ * an LCD, a motor, a relay.
  *
  * Each has the shape a circuit board has (`BoardShape`), so both views draw
  * it and plug jumpers into it as they do an Uno. Sizes are the real ones, in
@@ -15,6 +15,7 @@ import type { BoardShape } from '../schematic/chips';
 import { chipOf } from '../schematic/model';
 import { LCD_BEZEL, LCD_GLASS, LCD_KIND, LCD_LEGS } from '../schematic/lcd';
 import { MATRIX_FACE, MATRIX_KIND, MATRIX_LEGS } from '../schematic/max7219';
+import { MOTOR_KIND } from '../schematic/motor';
 import { SERVO_BODY, SERVO_BOSS, SERVO_KIND, SERVO_LEGS, SERVO_SHAFT } from '../schematic/servo';
 import { ULTRASONIC_KIND, ULTRASONIC_LEGS } from '../schematic/ultrasonic';
 import { PITCH } from './board';
@@ -139,7 +140,43 @@ const ULTRASONIC: Module = {
 	}
 };
 
+/** A 130 motor, 27.5 mm by 20 mm lying down, its 2 mm shaft out to the left and its two leads in a plug. */
+const MOTOR_CASE = { x: -108, y: -79, w: 216, h: 158 };
+const MOTOR: Module = {
+	pins: row(['plus', 'minus'], 66),
+	lead: 0,
+	silkscreen: { plus: '+', minus: '−' },
+	body: { ...MOTOR_CASE, x: MOTOR_CASE.x - 63, w: MOTOR_CASE.w + 63 },
+	lights: [],
+	// Its speed is written on its case.
+	face: { x: 0, y: -20, scale: 1.6 },
+	colour: '#8d949e',
+	art: {
+		strokes: [boxOf(MOTOR_CASE), box(MOTOR_CASE.x - 63, -8, 63, 16)],
+		fills: [],
+		print: []
+	}
+};
+
+/**
+ * A bare relay, 19 mm by 15.5 mm, with its five pins in a row: the real ones
+ * are on no lattice a breadboard has, so it is wired up from beside it. The
+ * coil's two are A1 and A2, as IEC 60947 names them.
+ */
+const RELAY: Module = {
+	// The coil over the rails and a transistor, the contact that closes over what it feeds.
+	pins: row(['no', 'nc', 'com', 'a', 'b'], 48),
+	lead: 0,
+	silkscreen: { a: 'A1', b: 'A2', com: 'COM', no: 'NO', nc: 'NC' },
+	body: { x: -75, y: -61, w: 150, h: 122 },
+	lights: [],
+	colour: '#2459a8',
+	art: { strokes: [box(-75, -61, 150, 122)], fills: [], print: [{ x: 0, y: -22, text: 'RELAY', size: 11 }] }
+};
+
 const MODULES: Readonly<Record<string, Module>> = {
+	[MOTOR_KIND]: MOTOR,
+	relay: RELAY,
 	[ULTRASONIC_KIND]: ULTRASONIC,
 	[LCD_KIND]: LCD,
 	[MATRIX_KIND]: MATRIX,

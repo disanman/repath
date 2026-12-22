@@ -275,6 +275,7 @@ export type Retune =
 	| { resistance: number }
 	| { capacitance: number }
 	| { inductance: number }
+	| { current: number }
 	| { waveform: unknown };
 
 /** One piece of a live run: the timepoints solved since the last call. */

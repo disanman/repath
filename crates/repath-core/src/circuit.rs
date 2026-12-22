@@ -6,7 +6,9 @@ use crate::bridge::{AdcBridge, DacBridge, LogicFamily};
 use crate::complex::{C64, ComplexSystem};
 use crate::digital::{DigitalDevice, DigitalDomain, Logic, NetId};
 use crate::element::{AcCtx, Element, Integration, NodeId, StampCtx, Tolerance};
-use crate::elements::{Capacitor, CurrentSource, Inductor, Resistor, VoltageSource, Waveform};
+use crate::elements::{
+    Capacitor, CurrentSource, Inductor, Resistor, SupplyCurrent, VoltageSource, Waveform,
+};
 use crate::linalg::LinearSystem;
 use serde::{Deserialize, Serialize};
 
@@ -25,6 +27,8 @@ pub enum Retune {
     /// A voltage or current source's whole waveform. Its time is the run's,
     /// so a sine handed a new amplitude carries on at the phase it was at.
     Waveform(Waveform),
+    /// What a supply current draws. Zero is a value: a motor with no load.
+    Current(f64),
 }
 
 /// A retune waiting for the run to reach its instant.
@@ -414,7 +418,8 @@ impl Circuit {
     /// rises, as it does on the bench.
     ///
     /// Returns false, and schedules nothing, when there is no element by that
-    /// name, the change does not fit it, or the value is not a positive number.
+    /// name, the change does not fit it, or the value is not a positive number (a
+    /// supply current may be zero).
     pub fn retune(&mut self, name: &str, change: Retune, at: f64) -> bool {
         let Some(element) = self.elements.iter().position(|e| e.name() == name) else {
             return false;
@@ -425,12 +430,14 @@ impl Circuit {
             Retune::Capacitance(_) => any.is::<Capacitor>(),
             Retune::Inductance(_) => any.is::<Inductor>(),
             Retune::Waveform(_) => any.is::<VoltageSource>() || any.is::<CurrentSource>(),
+            Retune::Current(_) => any.is::<SupplyCurrent>(),
         };
         let valid = match &change {
             Retune::Resistance(v) | Retune::Capacitance(v) | Retune::Inductance(v) => {
                 v.is_finite() && *v > 0.0
             }
             Retune::Waveform(_) => true,
+            Retune::Current(i) => i.is_finite() && *i >= 0.0,
         };
         if !fits || !valid || !at.is_finite() {
             return false;
@@ -481,6 +488,11 @@ impl Circuit {
                         source.waveform = waveform;
                     }
                 }
+                Retune::Current(i) => {
+                    if let Some(draw) = any.downcast_mut::<SupplyCurrent>() {
+                        draw.current = i;
+                    }
+                }
             }
         }
         changed
@@ -504,6 +516,21 @@ impl Circuit {
 mod tests {
     use super::*;
     use crate::elements::{Resistor, VoltageSource};
+
+    #[test]
+    fn a_supply_current_is_retuned_to_zero_and_not_below() {
+        let mut c = Circuit::new();
+        let n = c.node("n");
+        c.add(Box::new(SupplyCurrent::new("draw", n, 0, 1e-3)));
+        c.add(Box::new(Resistor::new("R1", n, 0, 1e3)));
+        assert!(c.retune("draw", Retune::Current(0.0), 1.0));
+        assert!(!c.retune("draw", Retune::Current(-1e-3), 1.0));
+        assert!(!c.retune("draw", Retune::Current(f64::NAN), 1.0));
+        assert!(!c.retune("R1", Retune::Current(1e-3), 1.0));
+        assert_eq!(c.apply_retunes(1.0), vec![0]);
+        let draw = (*c.elements[0]).as_any().downcast_ref::<SupplyCurrent>().unwrap();
+        assert_eq!(draw.current, 0.0);
+    }
 
     #[test]
     fn ground_is_node_zero_and_is_reused() {

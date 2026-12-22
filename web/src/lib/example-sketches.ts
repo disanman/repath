@@ -157,6 +157,22 @@ void loop() {
   delay(100);
 }`;
 
+export const MOTOR_SKETCH = `// Fade, on a motor: pin 9 drives its transistor, and the speed goes up and down.
+const int MOTOR = 9;
+int duty = 0;     // 0 to 255
+int change = 5;
+
+void setup() {
+  pinMode(MOTOR, OUTPUT);
+}
+
+void loop() {
+  analogWrite(MOTOR, duty);
+  duty += change;
+  if (duty == 0 || duty == 255) change = -change;
+  delay(30);
+}`;
+
 export const DISTANCE_SKETCH = `// Distance: an HC-SR04 with TRIG on pin 9 and ECHO on pin 10. Sound takes 58 us for each cm, there and back.
 const int TRIG = 9;
 const int ECHO = 10;

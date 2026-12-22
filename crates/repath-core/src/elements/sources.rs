@@ -375,6 +375,10 @@ impl Element for SupplyCurrent {
     fn name(&self) -> &str {
         &self.name
     }
+    /// The knee bends, and may be all in the circuit that does: a motor's friction.
+    fn is_nonlinear(&self) -> bool {
+        true
+    }
 
     fn stamp(&mut self, sys: &mut LinearSystem, ctx: &StampCtx) -> StampReport {
         let v = ctx.voltage(self.p) - ctx.voltage(self.m);

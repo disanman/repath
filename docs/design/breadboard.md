@@ -438,7 +438,7 @@ needed to show the Uno lesson.
 
 ## Modules beside the board
 
-A servo, an LCD and an LED matrix do not plug into a board: they lie by it and
+A servo, an LCD, a motor and a relay do not plug into a board: they lie by it and
 are joined to it by jumpers, as the Uno is. So they are drawn and joined as the
 Uno is, with no new idea in the document: a module on the table is an instance
 with no placement, and a jumper's end can be in one of its sockets.

@@ -34,6 +34,7 @@ import {
 import { DEFAULT_FAMILY, logicFamily, type LogicFamily } from './logic';
 import { BARS, DIGITS, SEGMENTS } from './led';
 import { CURRENT_FLOOR } from './animate';
+import { MOTOR_KIND, isSpeed } from './motor';
 import type { Connectivity } from './nets';
 import type { NetNames } from './netlist';
 import type { PortInjection } from '../spice';
@@ -74,6 +75,7 @@ const PIN_FLOW: Record<string, Array<[pin: string, sign: number, series?: string
 	// The motional arm and the holder side by side between the same two pins.
 	crystal: [['a', -1], ['b', 1, ':c1'], ['a', -1, ':c0'], ['b', 1, ':c0']],
 	lamp: [['a', -1], ['b', 1]],
+	motor: [['plus', -1], ['minus', 1]],
 	// Its load on the supply, a resistor from VCC to GND under its own name.
 	servo: [['VCC', -1], ['GND', 1]],
 	// What it draws for itself, and what its output gives, out of the supply.
@@ -353,6 +355,11 @@ export function prepareFlow(
 				if (at !== undefined) segmentElement.set(`${instance.id}:${segment}`, at);
 			}
 		}
+		// A motor's speed, as the current of the resistor that senses it.
+		if (instance.kind === MOTOR_KIND) {
+			const at = elementByName.get(`${instance.name}:speed`);
+			if (at !== undefined) segmentElement.set(`${instance.id}:speed`, at);
+		}
 		// A board's LEDs are diodes named for what is printed beside them.
 		for (const light of chipOf(instance.kind)?.board?.lights ?? []) {
 			const at = elementByName.get(`${instance.name}:${light.name}`);
@@ -536,7 +543,8 @@ export function rescale(context: FlowContext, run: TransientRun, from: number, t
 	const take = (from: number, to: number) => {
 		for (let i = 0; i < run.nodeCount; i++) {
 			const samples = run.signalsByIndex[i];
-			if (!samples) continue;
+			// A motor's speed is hundreds of volts to the engine, and would fade every colour.
+			if (!samples || isSpeed(run.unknownNames[i])) continue;
 			for (let k = from; k <= to; k++) {
 				const v = samples[k];
 				if (v < low) low = v;
