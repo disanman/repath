@@ -27,6 +27,32 @@ with its opening, the jack, the chip in its socket, the crystal.
 
 ---
 
+## 21 December 2026 — Flip a part over
+
+**H flips the selection left to right, and Shift+H top to bottom**, from the
+drawing or the command palette. Turning a symbol reaches four of the eight ways
+it can face; the other four are reflections — an LED hung under a rail, a diode
+that reads better flipped than turned, the right-hand side of a symmetric
+arrangement.
+
+**A flip changes the drawing, never the circuit.** The selection reflects about
+its own centre, wires and all, so what comes out is what was on screen seen in a
+mirror and every wire stays on the pin it was on. Where the reflection would
+rewire something — a transistor's collector and emitter trading nets, a diode's
+ends swapping — the flip is undone with a notice rather than kept. A resistor, a
+capacitor, an inductor, a fuse or a lamp has the same metal at both ends and
+flips freely — unless it starts with a state, which has a sign — and so does any selection taken as one figure with its wires.
+Displays do not flip: their digits would read backwards.
+
+Saved files and links carry the flip, in format v4; an older build refuses a file
+that has one rather than quietly dropping it. A single wired transistor is the
+one part that cannot be flipped on its own yet; that limitation is in
+`BACKLOG.md`.
+
+[#113](https://github.com/repath-sim/repath/pull/113)
+
+---
+
 ## 21 December 2026 — Circuits by an AI agent
 
 **An AI agent can make, check, run and share a circuit.** repath is now also an

@@ -580,7 +580,7 @@ const signature = (wired: Wired): string =>
 
 /** Where everything on a drawing is, whatever its ids. */
 function shape(schematic: Schematic): string {
-	const places = schematic.instances.map((i) => [i.kind, i.x, i.y, i.rotation, isSymbol(i.kind) ? (netNameOf(i) ?? '') : i.name].join());
+	const places = schematic.instances.map((i) => [i.kind, i.x, i.y, i.rotation, i.mirrored === true, isSymbol(i.kind) ? (netNameOf(i) ?? '') : i.name].join());
 	const wires = tidiedWires(schematic, () => '').map((w) => {
 		const points = w.points.map((p) => `${p.x},${p.y}`);
 		return points[0] < points[points.length - 1] ? points.join(' ') : points.reverse().join(' ');
