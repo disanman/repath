@@ -40,7 +40,7 @@ Three things do **not** change:
   that bend under load, no part that falls out. Bodies may still pass through
   each other. Only where a leg goes in matters.
 - **No photographs and no photorealism.** No scanned textures, no ray traced
-  shadows. Plain materials, the colours the flat view already uses.
+  shadows. Materials made in code, the colours the flat view already uses.
 - **Every part still needs a footprint**, and now a model as well.
 
 ## 3D is a view. The model does not change
@@ -292,12 +292,12 @@ Each model is a pure function in `breadboard/three/models/`:
 ```ts
 /** A part as a list of pieces: what a test reads, and what the stage draws. */
 interface Piece {
-	shape: 'box' | 'cylinder' | 'sphere' | 'tube' | 'extrude' | 'quad';
+	shape: 'box' | 'cylinder' | 'sphere' | 'lathe' | 'tube' | 'extrude' | 'quad';
 	/** Sizes, and for a tube or an extrude its path, in scene units. */
 	geometry: PieceGeometry;
 	/** Position and turn in the part's own frame. */
 	at: Transform;
-	material: 'plastic' | 'metal' | 'lens' | 'print';
+	material: 'plastic' | 'gloss' | 'metal' | 'lens' | 'print' | 'shadow' | 'table' | 'mark';
 	colour: string;
 	/** Set by the run: how much it glows, 0 to 1. */
 	emissive?: number;
@@ -314,16 +314,16 @@ recording painter gives the flat one: something a test in Node can read.
 
 | Part | Model | Comes from |
 |---|---|---|
-| **830 board** | A box 8.5 mm high over `BOARD_BODY`; the centre channel as a groove 3 mm deep; the top face textured with the print. Holes: **one `InstancedMesh` of 830 quads per board**, one draw call, each with its own colour. | `board.ts`: `HOLES`, `holeOffset`, `STRIPS`; `HOLE_SIZE` |
-| **Printed labels** | Column numbers, row letters, `+` and `-`, the red and blue rail lines: painted once to a 2D canvas and used as a texture on the top face, 4 px per unit, at most 4096 px wide, with mipmaps and anisotropic filtering. | The same strokes `drawBoard` paints, moved into a function that both views call |
-| **Resistor** | Body: a cylinder 6.3 mm by 2.4 mm with rounded ends. Bands: one thin ring of real geometry each, so they stay sharp at any zoom. Legs: 0.6 mm wire out of each end, one rounded right angle, down into the hole. | `resistorBands`, `BAND_INK`, the two leg points |
-| **LED** | 5 mm lens: a cylinder with a hemisphere on it, and a flange ring with its flat on the cathode side. Stands 4 mm clear of the board. Legs splay from 0.1 in at the body to wherever the holes are. The anode's leg is drawn longer whenever its end is in the air, which is when the difference can be seen on a real one. | `ledColour(params.colour)`, the leg points |
-| **Capacitor** | A ceramic disc: a flattened sphere on two legs. | leg points |
-| **Push button** | A 6 mm square body 3.5 mm high, a metal top plate, a round cap that travels, four legs bent in as on the real part. | `partBody` for the body, `live.pressed` for the cap |
-| **Potentiometer** | A trimmer: a square blue body, a pale shaft with a slot that turns with the value. | `knobOf(instance)` for the angle, as `drawPot` |
-| **Battery** | A 9 V block at its real size, 48.5 by 26.5 by 17.5 mm, lying on the table, its two snaps on one end, a red and a black lead to their holes. | `table.batteries`, leg points |
-| **Jumper** | A tube 1.4 mm thick in its `JUMPER_INK` colour, a 6 mm dark sleeve and a metal pin at each end. Its path is described below. | `jumperPath` |
-| **Arduino Uno** | The PCB extruded 1.6 mm from the outline in `UNO_ART`. Its silkscreen is the existing art and `silkscreen` labels painted to a texture. Standing on it as boxes and cylinders: the headers with a hole per socket (instanced), USB-B, the barrel jack, the reset button, the DIP chip with its legs, the ICSP pins, and the L and ON lights as small pieces that glow. No logo, as now. | `chipOf(kind).board`: `body`, `pins`, `silkscreen`, `lights`; `socketOffset` |
+| **830 board** | 8.5 mm high over `BOARD_BODY`, as four moulded blocks with rounded edges: two either side of the centre channel, each with its power rail clipped on, so the seams show. The channel is 3 mm deep. Foam under it, and the tabs a second board clips to. Holes: **one instanced draw for every hole on the table**, each a square with a well drawn in it. | `board.ts`: `HOLES`, `holeOffset`, `STRIPS`; `HOLE_SIZE` |
+| **Printed labels** | Column numbers, row letters, `+` and `-`, the red and blue rail lines: painted once to a 2D canvas and used as a texture on the top faces, 4 px per unit, at most 4096 px wide, with mipmaps and anisotropic filtering. Larger and bolder than on the flat board, as it is seen at an angle. | The same strokes `drawBoard` paints, moved into a function that both views call |
+| **Resistor** | Body: 6.3 mm by 2.4 mm, a turned solid with a cap's bulge at each end. Bands: one ring of real geometry each, following the body, so they stay sharp at any zoom. Legs: 0.6 mm wire out of each end, one rounded right angle, down into the hole. | `resistorBands`, `BAND_INK`, the two leg points |
+| **LED** | 5 mm lens you can see into: the wide post with the cup on the cathode's side, the thin one on the anode's. A flange ring with its flat on the cathode side. Stands 4 mm clear of the board. Legs splay from 0.1 in at the body to wherever the holes are. The anode's leg is drawn longer whenever its end is in the air, which is when the difference can be seen on a real one. | `ledColour(params.colour)`, the leg points |
+| **Capacitor** | A ceramic disc, 5 mm across and 2 mm thick, on two legs, with its three digit code on both faces (104 is 100 nF). A value the code cannot say is not printed. | `capacitorCode(params.capacitance)`, leg points |
+| **Push button** | A 6 mm square body 3.5 mm high, a metal top plate held by four studs, a round cap that travels, four legs bent in as on the real part. | `partBody` for the body, `live.pressed` for the cap |
+| **Potentiometer** | A trimmer: a square blue body, a pale shaft in a dark well, with a slot that turns with the value and reaches further the way the wiper is. | `knobOf(instance)` for the angle, as `drawPot` |
+| **Battery** | A 9 V block at its real size, 48.5 by 26.5 by 17.5 mm, lying on the table: a labelled case between two steel ends, `+` and `−` printed at the snap each is by, the round stud plus and the wide open one minus, a red and a black lead to their holes. | `table.batteries`, leg points |
+| **Jumper** | A tube 1.4 mm thick in its `JUMPER_INK` colour, a 6 mm dark moulded sleeve and a gold pin at each end. Its path is described below. | `wirePath` |
+| **Arduino Uno** | The PCB extruded 1.6 mm from the outline in `UNO_ART`, with real screw holes. Its silkscreen is the existing art and `silkscreen` labels painted to a texture, and each pin's name again on the outside of its header, where it is read from the front. Standing on it: the headers with a hole per socket, a USB-B shell with its opening, the barrel jack with its mouth, the reset button, the socketed DIP chip with its 28 legs, the ICSP pins, two can capacitors, the regulator, the USB chip, the crystal, a few small parts, and the L and ON lights as small pieces that glow. No logo, as now. | `chipOf(kind).board`: `body`, `pins`, `silkscreen`, `lights`; `socketOffset`; `models/uno.ts` |
 
 Decisions inside that table:
 
@@ -333,20 +333,32 @@ Decisions inside that table:
   at true scale. The table is
   shared, so the flat view's battery grows too. No document changes: a
   battery's place is not stored, only its leads' holes.
-- **Holes are flat quads, not pits.** 830 real pits is 8 300 triangles and
-  looks better only from very close. A quad with a darker rim reads as a hole
-  from every angle a person builds at, and its colour is the voltage tint the
-  flat view already uses.
-- **Lenses are opaque.** A diffused LED is nearly opaque anyway, and
-  transparent meshes have to be sorted, which goes wrong where two overlap.
-  The lens glows by its emissive colour instead.
-- **Materials, three of them.** Lambert for plastic, a matcap for metal (a
-  64 px gradient made in code, so legs look like metal with no environment
-  map), basic for print and for anything lit. Few shaders to compile, cheap
-  per pixel.
-- **Light.** One hemisphere light and one directional light, fixed to the
-  scene. **No shadow maps.** A soft dark quad under each board, the Uno and
-  the battery says it sits on the table for the price of one texture.
+- **Holes are drawn wells, not pits.** 830 real pits is 8 300 triangles. Each
+  hole is still two triangles, and its shader finds the walls and the floor
+  from the way it is looked at, so it has depth from every angle, and a
+  rounded edge. A tinted hole has its colour all the way down: the tint is
+  read from any side.
+- **Lenses are clear.** They were opaque at first, because transparent meshes
+  have to be sorted. A lens is now drawn after everything solid and
+  multiplies what is behind it by its colour, as tinted plastic does. That
+  has one answer whatever the order two lenses are drawn in. A lit one has
+  its light drawn over it: white at the die, its own colour, darker at the
+  edge.
+- **Materials, one for every solid.** Colour, roughness and metal are said by
+  each vertex, so plastic, lacquer and legs are one mesh and one draw call.
+  Metal reflects a small room of lamps made in code (`light.ts`, PMREM once
+  at the start), in place of the matcap of the first version. A print has its
+  own material, one for each texture. The picture is tone mapped (Neutral),
+  so a highlight does not burn out and a value's colour keeps its hue.
+- **Light.** The room of lamps and one directional light, fixed to the scene.
+  The table under the board is a pool of light that fades to the page's
+  colour, so dark parts have something to be seen against.
+- **Shadows, still.** The first version had none, for their cost each frame.
+  Here nothing moves but a push button's cap, so the shadow map is drawn when
+  the board or a cap changes and kept: a camera move, a hover, a tint or a
+  frame of a run costs nothing for it. The soft dark patches stay, under what
+  is on the table and now under each part on the board, for the contact a
+  shadow map is too coarse for. The numbers are under "Measured".
 
 ### Jumpers and leads as curved wires
 
@@ -354,19 +366,26 @@ A jumper's path in the document is two ends and optional `bends`, points on
 the table "for drawing only". In 3D:
 
 - It leaves each hole straight up for 6 mm, where the sleeve is.
-- Between the ends it is one smooth curve (`CatmullRomCurve3`) through an
-  apex over the middle. The apex is `clamp(0.3 × span, 8 mm, 30 mm)` above
-  the higher end, so a short jumper sits low and a long one arches.
-- Each bend is a point the curve goes through, at the apex height above
-  where the bend is on the table. A bend still pulls the wire aside, as it
-  does in the flat view; it now pulls an arch.
+- Between the ends it is one arch, the shape of a springy wire held upright
+  at both: it leans over as soon as it leaves the sleeve. Its top is
+  `clamp(0.3 × span, 9 mm, 30 mm)` above the higher end, so a short jumper
+  sits low and a long one arches.
+- **A bend pulls the wire and is not nailed to it.** Seen from above the wire
+  is a B-spline with the bends as its handles: it goes most of the way to
+  each and turns no corner there. The first version went through each bend at
+  the height of the top, and a jumper with two bends was a table with four
+  corners. A bend is picked where the wire is, not where the point is
+  (`bendPlaces`).
 - Each jumper is lifted a little more than the one before it in the list,
   0.4 mm a step in a cycle of eight, so two that cross do not flicker
   through each other.
-- A battery's lead is the same curve, except that it sags to the table
-  between the battery and the board.
+- A battery's lead leaves its snap, goes round the corner of the block, never
+  through it, and comes down into its hole from above. One with far to go
+  lies on the table on the way.
 
-The curve is sampled to 24 segments with 6 sides: 288 triangles a jumper.
+A tube has a ring of 8 sides wherever the wire has turned 12°, or is 0.1 mm
+off a straight line: few where it is straight, more where it is not. A jumper
+is about 500 triangles with its pins and sleeves.
 
 ### Assets, if one is ever wanted
 
@@ -676,7 +695,9 @@ the fullest stage 1 example.
   shaft's angle.
 - **On an edit** only the part that changed is rebuilt. Each model is cached
   by the part's id and a signature of what shapes it (kind, the parameters
-  that show, the leg points). A drag moves one part's meshes.
+  that show, the leg points). A drag moves one part's meshes. *Until step 6
+  there are no edits here:* the solids are joined into one mesh and made again
+  whole when the document changes, which is what turning a pot in a run does.
 - **Numbers**, for a full board (30 parts, 60 jumpers, an Uno), asserted in
   a test rather than hoped for:
 
@@ -684,12 +705,17 @@ the fullest stage 1 example.
   |---|---|
   | Triangles | 60 000 |
   | Draw calls | 200 |
-  | Textures | 6, none above 4096 px |
+  | Textures | 8, none above 4096 px |
   | Device pixel ratio | capped at 2 |
 
-  Legs are one instanced mesh for the whole board, holes one a board. A
-  jumper is a mesh each; if 200 calls is ever tight, jumpers of one colour
-  merge.
+  Every solid of the board, its parts and its jumpers is one mesh, and holes
+  are one more. What moves or changes by itself in a run is apart: each cap,
+  and each LED's lens.
+
+  Textures were 6 until the models were redone. The two more are of a fixed
+  size and are not painted again: the room metal reflects and the shadow map,
+  2048 by 2048. The others are a board's print, an Uno's, the sheet of the
+  parts' labels, the glow, and three.js's own 16 px table for shine.
 - Antialiasing is the context's own (MSAA). No post-processing at all.
 - **Leaving the view frees it.** Switching to Schematic unmounts the board,
   as now. The stage disposes its geometries, materials and textures and
@@ -709,9 +735,11 @@ no context, and everything below is plain data or maths:
   colours; an LED's flat is on the cathode's side; a rigid part turned a
   quarter turn has its legs where `turnStep` puts them; no piece has a NaN
   or a zero size; each stays within its triangle budget.
-- **Jumpers.** A curve starts and ends on its holes, goes through each
-  bend, never dips below the board between them, and its apex follows the
-  span.
+- **Solids.** Each shape is closed and faces outward, and every piece of every
+  example has the triangles it is counted as.
+- **Jumpers.** A curve starts and ends on its holes, is pulled by each bend
+  and has no corner anywhere, never dips below the board between them, and
+  its top follows the span.
 - **Camera.** Orbit, pan and dolly keep within the limits; each preset
   frames `table.bounds` at three aspect ratios; straight down is well
   defined; a dolly keeps the point under the pointer under the pointer.
@@ -838,7 +866,8 @@ Questions, each with the answer this design assumes until told otherwise:
    Proposed: yes; one table for both views.
 5. **Bloom?** Proposed: no. A glow quad per lit LED.
 6. **Shadows?** Proposed: none, beyond a soft dark patch under each thing on
-   the table.
+   the table. *Changed when the models were redone:* a shadow map that is
+   drawn only when the board or a cap changes, and the patches.
 7. **Overlapping bodies?** Proposed: left as they are for the first release.
    Later, a rule and not physics: a part whose body overlaps another is drawn
    standing higher on longer legs.
@@ -943,8 +972,8 @@ it shows cannot be edited yet.
    for each example.
 10. **3D by default.** The default follows the probe. CHANGELOG entry. The
     "Won't" row leaves BACKLOG and the non-goal in `breadboard.md` is
-    rewritten; new limitations rows (bodies overlap, no shadows, the flat
-    view as the fallback). The budget asserted on the fullest example, and
+    rewritten; new limitations rows (bodies overlap, the flat view as the
+    fallback). The budget asserted on the fullest example, and
     the three screenshots.
     *Checked by:* every board example opened, run and edited in both views
     in the browser suite; the budget; the screenshots on the runner.
@@ -1002,3 +1031,37 @@ driver)",
 `MAX_TEXTURE_SIZE` 8192, `MAX_SAMPLES` 4. It gave the same context with
 `failIfMajorPerformanceCaveat: true`. The CI runner is Linux; step 1
 repeats this there.
+
+**The models and light, redone** (21 December 2026). Before is `main` at
+bbeea2c. Triangles and draw calls are of one frame, at the Angle preset; the
+shadow pass is apart, as it is drawn only when the board or a cap changes.
+
+| Scene | Triangles | Draw calls | Shadow pass |
+|---|---|---|---|
+| LED example | 4 492 → 5 854 | 19 → 7 | 3 810 triangles, 1 call |
+| Uno blink | 4 730 → 7 680 | 23 → 10 | 5 420, 1 |
+| Uno button | 7 394 → 11 388 | 28 → 11 | 9 124, 2 |
+| Uno potentiometer | 4 954 → 7 866 | 22 → 9 | 5 968, 1 |
+| Every kind of part, four LEDs lit | 18 474 | 28 | 13 238, 2 |
+| The full board of the budget, counted in a test | 57 996 | | |
+
+GPU time of a frame with the shadows kept, by timer query, AMD Radeon RX 6600,
+Chromium on Direct3D 11, 1920 by 1080:
+
+| Scene | Pixel ratio 1 | Pixel ratio 2 |
+|---|---|---|
+| LED example | 0.04 → 0.21 ms | 0.14 → 0.74 ms |
+| Uno button | 0.03 → 0.19 ms | 0.09 → 0.65 ms |
+
+Nearly all of it is per pixel: the reflected room, then the table. An Intel UHD
+620 has about a twentieth of that card's throughput, so 4 to 5 ms at 1080p
+would be expected of it. That is an estimate: none was at hand to measure.
+
+With no GPU (SwiftShader, 1920 by 1080, on a busy machine) a frame went from 72
+to about 310 ms. A board is flat by default there, as the probe says.
+
+A new board, its shadows and its first frame took 15 to 23 ms before and takes
+15 to 30 ms, on the same card. The lenses' materials are kept from one board to
+the next: made again they cost 20 to 40 ms more, for their shaders.
+
+What the 3D board adds to a visit is 163.8 kB gzipped, of a budget of 200 kB.

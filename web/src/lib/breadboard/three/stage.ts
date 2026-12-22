@@ -1,59 +1,62 @@
 /**
- * The 3D board on a canvas: pieces turned into meshes, a camera, two lights,
- * and a frame drawn only when something asked for one.
+ * The 3D board on a canvas: pieces joined into a few meshes, a camera, the
+ * light, and a frame drawn only when something asked for one.
  *
- * The one file that needs a GPU. What it draws is decided before it: the
- * scene in `scene.ts`, the camera in `camera.ts`.
+ * The one file that needs a GPU, with the materials and the light it uses.
+ * What it draws is decided before it: the scene in `scene.ts`, the camera in
+ * `camera.ts`, each shape's faces in `solids.ts`.
  */
 
 import {
-	AdditiveBlending,
-	BoxGeometry,
 	BufferAttribute,
 	BufferGeometry,
 	CanvasTexture,
 	Color,
-	Curve,
-	CylinderGeometry,
 	DataTexture,
-	DirectionalLight,
-	ExtrudeGeometry,
 	Group,
-	HemisphereLight,
-	InstancedMesh,
 	LinearFilter,
-	LinearMipmapLinearFilter,
 	Material,
-	Matrix4,
 	Mesh,
 	MeshBasicMaterial,
-	MeshLambertMaterial,
-	MeshMatcapMaterial,
-	Object3D,
+	NeutralToneMapping,
+	PCFShadowMap,
 	PerspectiveCamera,
 	PlaneGeometry,
-	Quaternion,
 	Scene,
-	Shape,
-	SphereGeometry,
 	SRGBColorSpace,
 	Sprite,
 	SpriteMaterial,
-	Texture,
-	TubeGeometry,
 	Vector3,
-	WebGLRenderer
+	WebGLRenderer,
+	type InstancedBufferAttribute,
+	type MeshStandardMaterial,
+	type WebGLRenderTarget
 } from 'three';
 import { BOARD_COLOURS } from '../colours';
 import { FIELD_OF_VIEW, type Frame } from './camera';
-import type { Glow, LiveLook } from './live';
-import { TINT, mixColour } from './marks';
+import { mixColour } from './inks';
+import { LABELS } from './labels';
+import { aimKey, keyLight, roomLight } from './light';
+import { LENS_GAIN, type Glow, type LiveLook } from './live';
+import { TINT } from './marks';
+import {
+	glowMaterial,
+	holeGeometry,
+	holeMaterial,
+	lensMaterial,
+	lightMaterial,
+	markMaterial,
+	patchMaterial,
+	printMaterial,
+	solidMaterial,
+	tableMaterial,
+	type LightLook
+} from './materials';
+import { merge, partsOf, type Merged, type Part } from './merge';
 import { BOARD_PRINT } from './models/board';
-import { boundsOf } from './models/holder';
-import { sphereDetail, type HoleSet, type Piece, type PieceTexture } from './pieces';
-import { boardPrintCanvas, holderPrintCanvas } from './print';
+import type { HoleSet, Piece } from './pieces';
+import { boardPrintCanvas, holderPrintCanvas, labelCanvas } from './print';
 import type { BoardScene } from './scene';
-import type { Vec3 } from './space';
 
 /** The most device pixels drawn for one CSS pixel. */
 const MAX_PIXEL_RATIO = 2;
@@ -62,118 +65,33 @@ const MAX_PIXEL_RATIO = 2;
 export interface StageInfo {
 	/** Frames drawn since the stage was made. */
 	frames: number;
+	/** What the view was drawn with. The shadows are apart: they are drawn only when the board changes. */
 	calls: number;
 	triangles: number;
 	textures: number;
+	/** Times the shadows were drawn, and what the last time cost. */
+	shadows: { frames: number; calls: number; triangles: number };
 }
 
-/** A path of points as a curve whose samples are the points themselves. */
-class Polyline extends Curve<Vector3> {
-	constructor(private readonly points: readonly Vec3[]) {
-		super();
-	}
-
-	override getPoint(t: number, target = new Vector3()): Vector3 {
-		const at = Math.min(Math.max(t, 0), 1) * (this.points.length - 1);
-		const i = Math.min(Math.floor(at), this.points.length - 2);
-		const [a, b] = [this.points[i], this.points[i + 1]];
-		const f = at - i;
-		return target.set(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f);
-	}
-
-	// By index, not by length: each point of the path is a ring of the tube,
-	// and the ring faces the way the path goes at that point.
-	override getPointAt(u: number, target?: Vector3): Vector3 {
-		return this.getPoint(u, target);
-	}
-
-	override getTangentAt(u: number, target?: Vector3): Vector3 {
-		return this.getTangent(u, target);
-	}
-}
-
-/** A grey ball lit from the upper left: what a leg takes its shine from, with no environment to reflect. */
-function matcap(): DataTexture {
-	const size = 64;
-	const data = new Uint8Array(size * size * 4);
-	for (let y = 0; y < size; y++) {
-		for (let x = 0; x < size; x++) {
-			const nx = (x / (size - 1)) * 2 - 1;
-			const ny = (y / (size - 1)) * 2 - 1;
-			const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
-			const lit = Math.max(0, -0.45 * nx + 0.55 * ny + 0.7 * nz);
-			const shine = Math.pow(lit, 12) * 0.5;
-			const value = Math.round(255 * Math.min(1, 0.3 + 0.62 * lit + shine));
-			data.set([value, value, value, 255], (y * size + x) * 4);
-		}
-	}
-	const texture = new DataTexture(data, size, size);
-	texture.colorSpace = SRGBColorSpace;
-	texture.needsUpdate = true;
-	return texture;
-}
-
-/** A hole's face: its colour, darker round the rim. */
-function holeFace(): DataTexture {
-	const size = 32;
-	const data = new Uint8Array(size * size * 4);
-	for (let y = 0; y < size; y++) {
-		for (let x = 0; x < size; x++) {
-			const edge = Math.min(x, y, size - 1 - x, size - 1 - y);
-			const value = edge < 4 ? 150 : 255;
-			data.set([value, value, value, 255], (y * size + x) * 4);
-		}
-	}
-	const texture = new DataTexture(data, size, size);
-	texture.colorSpace = SRGBColorSpace;
-	texture.generateMipmaps = true;
-	texture.minFilter = LinearMipmapLinearFilter;
-	texture.needsUpdate = true;
-	return texture;
-}
-
-/** A soft-edged patch: opaque in the middle, fading out over the last quarter to each edge. */
-function softPatch(): DataTexture {
-	const size = 64;
-	const data = new Uint8Array(size * size * 4);
-	const fade = (i: number) => {
-		const edge = Math.min(i, size - 1 - i) / (size / 4);
-		const t = Math.min(Math.max(edge, 0), 1);
-		return t * t * (3 - 2 * t);
-	};
-	for (let y = 0; y < size; y++) {
-		for (let x = 0; x < size; x++) {
-			const value = Math.round(255 * fade(x) * fade(y));
-			data.set([value, value, value, 255], (y * size + x) * 4);
-		}
-	}
-	const texture = new DataTexture(data, size, size);
-	texture.magFilter = LinearFilter;
-	texture.minFilter = LinearFilter;
-	texture.needsUpdate = true;
-	return texture;
-}
-
-/** A round light, brightest at its middle and gone at its edge: added to what is behind it. */
+/** A round light, brightest at its middle and gone at its edge. */
 function glowFace(): DataTexture {
 	const size = 64;
 	const data = new Uint8Array(size * size * 4);
 	for (let y = 0; y < size; y++) {
 		for (let x = 0; x < size; x++) {
 			const d = Math.min(Math.hypot(x - (size - 1) / 2, y - (size - 1) / 2) / (size / 2), 1);
-			const value = Math.round(255 * (1 - d) ** 2);
+			const value = Math.round(255 * (1 - d * d) ** 3 * (0.35 + 0.65 * (1 - d) ** 2));
 			data.set([value, value, value, 255], (y * size + x) * 4);
 		}
 	}
 	const texture = new DataTexture(data, size, size);
-	texture.colorSpace = SRGBColorSpace;
 	texture.magFilter = LinearFilter;
 	texture.minFilter = LinearFilter;
 	texture.needsUpdate = true;
 	return texture;
 }
 
-/** A piece the run changes, and the mesh it is drawn with. */
+/** A piece the run moves, a button's cap, and the mesh it is drawn with. */
 interface Moving {
 	item: string;
 	index: number;
@@ -183,45 +101,98 @@ interface Moving {
 	mesh: Mesh;
 }
 
-/** How dark the patch of shadow under a thing is at its middle. */
-const SHADOW_STRENGTH = 0.38;
+/**
+ * A lens the run lights or burns: an LED's whole body, or one of a board's
+ * own lights. An LED's lens is three pieces drawn as one, and they always
+ * change together, so the first says how all of them are.
+ */
+interface Lens {
+	item: string;
+	index: number;
+	piece: Piece;
+	shown: Piece;
+	material: MeshStandardMaterial;
+	/** The light in it, drawn over it while it is lit. */
+	light: Mesh;
+	look: LightLook;
+}
+
+/** What one lens is drawn with: its plastic and the light in it. */
+interface Glass {
+	material: MeshStandardMaterial;
+	shine: Material;
+	look: LightLook;
+}
 
 /** How a named texture is painted, or null for a name that is not one. */
 function painterOf(name: string): (() => HTMLCanvasElement) | null {
 	if (name === BOARD_PRINT) return () => boardPrintCanvas();
+	if (name === LABELS) return () => labelCanvas();
 	const holder = /^holder-print\/(.+)$/.exec(name);
 	if (holder) return () => holderPrintCanvas(holder[1]);
 	return null;
 }
 
+/** Joined pieces as a geometry; the attributes a material does not read are left out. */
+function geometryOf(merged: Merged, painted = false): BufferGeometry {
+	const geometry = new BufferGeometry();
+	geometry.setAttribute('position', new BufferAttribute(merged.position, 3));
+	geometry.setAttribute('normal', new BufferAttribute(merged.normal, 3));
+	geometry.setAttribute('color', new BufferAttribute(merged.color, 3));
+	if (painted) geometry.setAttribute('uv', new BufferAttribute(merged.uv, 2));
+	else geometry.setAttribute('finish', new BufferAttribute(merged.finish, 2));
+	geometry.setIndex(new BufferAttribute(merged.index, 1));
+	return geometry;
+}
+
+/**
+ * What is drawn when. First what is solid, nearest first: a print hides the
+ * plastic just under it and the board hides the table, and what is hidden by
+ * then costs nothing to shade. Then flat things on a face one after another,
+ * then what is clear.
+ */
+const ORDER = { print: -2, solid: -1, table: 0, patch: 1, label: 2, hole: 3, lens: 4, glow: 5, light: 6 };
+
 export class Stage {
 	readonly renderer: WebGLRenderer;
-	readonly info: StageInfo = { frames: 0, calls: 0, triangles: 0, textures: 0 };
+	readonly info: StageInfo = { frames: 0, calls: 0, triangles: 0, textures: 0, shadows: { frames: 0, calls: 0, triangles: 0 } };
 	/** Called after each frame, with what it cost. */
 	onFrame: ((info: StageInfo) => void) | null = null;
 
+	private readonly canvas: HTMLCanvasElement;
 	private readonly scene = new Scene();
 	private readonly camera = new PerspectiveCamera((FIELD_OF_VIEW * 180) / Math.PI, 1, 1, 10000);
+	private readonly key = keyLight();
+	private room: WebGLRenderTarget;
 	/** Everything made from the board; emptied and made again when the board changes. */
 	private readonly content = new Group();
 	/** What `content` owns and must free. */
 	private owned: Array<{ dispose(): void }> = [];
-	private readonly geometries = new Map<string, BufferGeometry>();
-	private readonly materials = new Map<string, Material>();
-	private readonly textures = new Map<string, Texture>();
-	private readonly metal = matcap();
-	private readonly rim = holeFace();
-	private readonly soft = softPatch();
-	/** Each holder's holes as they are drawn, for the marks that recolour them. */
-	private readonly holeMeshes = new Map<string, { mesh: InstancedMesh; keys: string[] }>();
+	private readonly textures = new Map<string, CanvasTexture>();
+	private readonly prints = new Map<string, MeshStandardMaterial>();
+	private readonly solid = solidMaterial();
+	private readonly mark = markMaterial();
+	private readonly patch = patchMaterial();
+	private readonly hole = holeMaterial();
+	private readonly table = tableMaterial();
+	private readonly ground: Mesh;
+	/** The holes as they are drawn, for the marks that recolour them. */
+	private holes: { keys: string[]; ink: InstancedBufferAttribute } | null = null;
 	/** What the editor marks: frames, drawn over the board, and the holes in another colour. */
 	private readonly marks = new Group();
 	private markOwned: Array<{ dispose(): void }> = [];
 	private marked: { pieces: readonly Piece[]; holes: ReadonlyMap<string, string> } = { pieces: [], holes: new Map() };
 	/** Whether any hole is in a colour that is not its own. */
 	private tinted = false;
-	/** The pieces a run changes: a lens, a cap. */
+	/** What a run changes: the caps it moves, the lenses it lights. */
 	private moving: Moving[] = [];
+	private lenses: Lens[] = [];
+	/**
+	 * The materials of the lenses, clear and not, kept from one board to the
+	 * next: a shader goes with the last material that has it, and compiling it
+	 * again takes longer than all the rest of a new board.
+	 */
+	private readonly glass: Record<'clear' | 'milky', Glass[]> = { clear: [], milky: [] };
 	/** What the run shows besides: the holes it tints, its glows, and what it draws over the board. */
 	private liveHoles: ReadonlyMap<string, string> = new Map();
 	private readonly lights = new Group();
@@ -229,23 +200,57 @@ export class Stage {
 	private extrasOwned: Array<{ dispose(): void }> = [];
 	private extrasKey = '';
 	private glow: DataTexture | null = null;
+	private readonly flat = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 	private readonly sprites: Sprite[] = [];
 	private readonly pools: Mesh[] = [];
 	private queued = 0;
 	private disposed = false;
 
 	constructor(canvas: HTMLCanvasElement) {
+		this.canvas = canvas;
 		this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false });
+		this.renderer.toneMapping = NeutralToneMapping;
+		this.renderer.shadowMap.enabled = true;
+		this.renderer.shadowMap.type = PCFShadowMap;
+		// The shadows stay as they are while only the camera moves.
+		this.renderer.shadowMap.autoUpdate = false;
 		this.camera.matrixAutoUpdate = false;
-		const sky = new HemisphereLight('#ffffff', '#8c919b', 2.1);
-		const sun = new DirectionalLight('#ffffff', 1.5);
-		sun.position.set(-0.45, 1, 0.55);
-		this.scene.add(sky, sun, this.content, this.marks, this.extras, this.lights);
+		this.room = roomLight(this.renderer);
+		this.scene.environment = this.room.texture;
+		this.scene.environmentIntensity = 0.52;
+		this.ground = new Mesh(this.flat, this.table.material);
+		this.ground.receiveShadow = true;
+		this.ground.frustumCulled = false;
+		this.ground.renderOrder = ORDER.table;
+		this.ground.visible = false;
+		this.ground.onBeforeRender = this.afterShadows;
+		this.scene.add(this.key, this.key.target, this.ground, this.content, this.marks, this.extras, this.lights);
+		// What was rendered once, and not from the scene, has to be rendered again. After three.js's own listener, before the page's.
+		canvas.addEventListener('webglcontextrestored', this.relight);
 	}
 
-	/** The colour of the table, which is everything the board does not cover. */
+	/** What of the frame being drawn went on its shadows; null until the view itself is begun. */
+	private spent: { calls: number; triangles: number } | null = null;
+
+	/** On each solid mesh. The first of them to be drawn comes right after the shadows: what has been counted by then is theirs. */
+	private readonly afterShadows = () => {
+		if (this.spent) return;
+		const { calls, triangles } = this.renderer.info.render;
+		this.spent = { calls, triangles };
+		if (calls > 0) this.info.shadows = { frames: this.info.shadows.frames + 1, calls, triangles };
+	};
+
+	private readonly relight = () => {
+		this.room.dispose();
+		this.room = roomLight(this.renderer);
+		this.scene.environment = this.room.texture;
+		this.renderer.shadowMap.needsUpdate = true;
+	};
+
+	/** The colour of the page, which the table fades into. */
 	setBackground(colour: string): void {
 		this.renderer.setClearColor(new Color(colour), 1);
+		this.table.material.color.set(colour);
 		this.invalidate();
 	}
 
@@ -275,21 +280,53 @@ export class Stage {
 	/** Draw this board from now on. */
 	setScene(scene: BoardScene): void {
 		this.clear();
-		const batches = new Map<string, Piece[]>();
+		const solids: Part[] = [];
+		const patches: Piece[] = [];
+		const painted = new Map<string, Part[]>();
 		for (const item of scene.items) {
+			const body = item.pieces.filter((piece) => piece.role === 'lens' && !piece.light);
 			item.pieces.forEach((piece, index) => {
-				const key = this.batchKey(piece);
-				if (key) {
-					batches.set(key, [...(batches.get(key) ?? []), piece]);
+				if (piece.role === 'lens') {
+					if (piece.light) this.addLens(item.id, index, [piece]);
+					else if (piece === body[0]) this.addLens(item.id, index, body);
 					return;
 				}
-				const mesh = this.single(piece);
-				this.content.add(mesh);
-				if (piece.role === 'lens' || piece.role === 'cap') this.moving.push({ item: item.id, index, piece, shown: piece, mesh });
+				if (piece.role === 'cap') {
+					const mesh = this.add(geometryOf(merge(partsOf(piece))), this.solid);
+					mesh.castShadow = mesh.receiveShadow = true;
+					this.moving.push({ item: item.id, index, piece, shown: piece, mesh });
+					return;
+				}
+				if (piece.material === 'shadow') {
+					patches.push(piece);
+					return;
+				}
+				for (const part of partsOf(piece)) {
+					const texture = part.painted && (piece.shape === 'quad' || piece.shape === 'extrude') ? piece.geometry.texture?.name : undefined;
+					if (!texture) solids.push(part);
+					else if (painted.has(texture)) painted.get(texture)!.push(part);
+					else painted.set(texture, [part]);
+				}
 			});
 		}
-		for (const [key, pieces] of batches) this.content.add(this.batch(key, pieces));
-		for (const set of scene.holes) this.content.add(this.holes(set));
+		if (solids.length > 0) {
+			const mesh = this.add(geometryOf(merge(solids)), this.solid);
+			mesh.castShadow = mesh.receiveShadow = true;
+			mesh.renderOrder = ORDER.solid;
+			mesh.onBeforeRender = this.afterShadows;
+		}
+		for (const [name, parts] of painted) {
+			// The paint has its own colours: a marked face is a part of the way to the mark's.
+			const merged = merge(parts, ({ piece }) => (piece.tint ? mixColour('#ffffff', piece.tint, TINT) : '#ffffff'));
+			const mesh = this.add(geometryOf(merged, true), this.print(name));
+			mesh.receiveShadow = true;
+			mesh.renderOrder = name === LABELS ? ORDER.label : ORDER.print;
+			mesh.onBeforeRender = this.afterShadows;
+		}
+		if (patches.length > 0) this.addPatches(patches);
+		this.addHoles(scene.holes);
+		this.layTable(scene);
+		this.renderer.shadowMap.needsUpdate = true;
 		// The holes are new, in their own colour: what was marked is marked again.
 		this.tinted = false;
 		this.drawMarks();
@@ -317,15 +354,23 @@ export class Stage {
 			if (piece === part.shown) continue;
 			part.shown = piece;
 			const { mesh } = part;
-			if (piece.shape === 'box' || piece.shape === 'cylinder' || piece.shape === 'sphere') {
-				this.matrix(piece, mesh.matrix);
-				mesh.matrixWorldNeedsUpdate = true;
-			} else mesh.position.set(...piece.at.position);
-			if (piece.role === 'lens' && mesh.material instanceof MeshLambertMaterial) {
-				mesh.material.color.set(piece.colour);
-				const [r, g, b] = piece.emissive ?? [0, 0, 0];
-				mesh.material.emissive.setRGB(r, g, b, SRGBColorSpace);
-			}
+			// Its vertices are where the scene has it: it is moved by how far it is from there.
+			const [from, to] = [part.piece.at.position, piece.at.position];
+			const before = mesh.position.y;
+			mesh.position.set(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+			if (mesh.position.y !== before) this.renderer.shadowMap.needsUpdate = true;
+		}
+		for (const lens of this.lenses) {
+			const piece = look?.pieces.get(lens.item)?.get(lens.index) ?? lens.piece;
+			if (piece === lens.shown) continue;
+			lens.shown = piece;
+			lens.material.color.set(piece.colour);
+			const [r, g, b] = piece.emissive ?? [0, 0, 0];
+			const most = Math.max(r, g, b);
+			lens.light.visible = most > 0;
+			if (most === 0) continue;
+			lens.look.hue.setRGB(r / most, g / most, b / most, SRGBColorSpace);
+			lens.look.level.value = most / LENS_GAIN;
 		}
 
 		this.liveHoles = look?.holes ?? new Map();
@@ -346,7 +391,7 @@ export class Stage {
 			this.extras.clear();
 			for (const thing of this.extrasOwned) thing.dispose();
 			this.extrasOwned = [];
-			for (const piece of extras) this.extras.add(this.single(piece, this.extrasOwned));
+			this.addMarks(extras, this.extras, this.extrasOwned);
 		}
 		this.invalidate();
 	}
@@ -364,18 +409,11 @@ export class Stage {
 		return [out[0], out[1], out[2]];
 	}
 
-	private glowMaterial<T extends SpriteMaterial | MeshBasicMaterial>(material: T): T {
-		material.map = this.glow ??= glowFace();
-		material.blending = AdditiveBlending;
-		material.transparent = true;
-		material.depthWrite = false;
-		return material;
-	}
-
 	/** The glow at a place in the list that faces the camera, made the first time it is asked for. */
 	private sprite(i: number): Sprite {
 		while (this.sprites.length <= i) {
-			const sprite = new Sprite(this.glowMaterial(new SpriteMaterial()));
+			const sprite = new Sprite(glowMaterial(new SpriteMaterial(), (this.glow ??= glowFace()), false));
+			sprite.renderOrder = ORDER.glow;
 			this.sprites.push(sprite);
 			this.lights.add(sprite);
 		}
@@ -384,10 +422,9 @@ export class Stage {
 
 	/** The same for one that lies flat. */
 	private pool(i: number): Mesh {
-		let face = this.geometries.get('hole');
-		if (!face) this.geometries.set('hole', (face = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)));
 		while (this.pools.length <= i) {
-			const pool = new Mesh(face, this.glowMaterial(new MeshBasicMaterial()));
+			const pool = new Mesh(this.flat, glowMaterial(new MeshBasicMaterial(), (this.glow ??= glowFace()), true));
+			pool.renderOrder = ORDER.patch;
 			this.pools.push(pool);
 			this.lights.add(pool);
 		}
@@ -408,34 +445,50 @@ export class Stage {
 		this.marks.clear();
 		for (const thing of this.markOwned) thing.dispose();
 		this.markOwned = [];
-		const batches = new Map<string, Piece[]>();
-		for (const piece of this.marked.pieces) {
-			const key = this.batchKey(piece);
-			if (key) batches.set(key, [...(batches.get(key) ?? []), piece]);
-		}
-		for (const [key, pieces] of batches) this.marks.add(this.batch(key, pieces, this.markOwned));
-
+		this.addMarks(this.marked.pieces, this.marks, this.markOwned);
 		this.paintHoles();
+	}
+
+	private addMarks(pieces: readonly Piece[], into: Group, owned: Array<{ dispose(): void }>): void {
+		if (pieces.length === 0) return;
+		const geometry = geometryOf(merge(pieces.flatMap(partsOf)));
+		owned.push(geometry);
+		const mesh = new Mesh(geometry, this.mark);
+		mesh.frustumCulled = false;
+		into.add(mesh);
 	}
 
 	/** Each hole in the colour it is marked with, else the one the run tints it, else its own. */
 	private paintHoles(): void {
 		const marked = this.marked.holes;
 		const live = this.liveHoles;
-		if (marked.size === 0 && live.size === 0 && !this.tinted) return;
-		const colour = new Color();
-		for (const { mesh, keys } of this.holeMeshes.values()) {
-			keys.forEach((key, i) => mesh.setColorAt(i, colour.set(marked.get(key) ?? live.get(key) ?? BOARD_COLOURS.hole)));
-			if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-		}
+		if (!this.holes || (marked.size === 0 && live.size === 0 && !this.tinted)) return;
+		this.inkHoles((key) => marked.get(key) ?? live.get(key));
 		this.tinted = marked.size > 0 || live.size > 0;
+	}
+
+	private inkHoles(tint: (key: string) => string | undefined): void {
+		if (!this.holes) return;
+		const { keys, ink } = this.holes;
+		const own = new Color(BOARD_COLOURS.hole);
+		const inks = new Map<string, Color>();
+		keys.forEach((key, i) => {
+			const name = tint(key);
+			let colour = own;
+			if (name) {
+				colour = inks.get(name) ?? new Color(name);
+				inks.set(name, colour);
+			}
+			ink.setXYZW(i, colour.r, colour.g, colour.b, name ? 1 : 0);
+		});
+		ink.needsUpdate = true;
 	}
 
 	/** Paint the named textures again: the font they are printed in has arrived. */
 	repaint(): void {
 		for (const [name, texture] of this.textures) {
 			const paint = painterOf(name);
-			if (!(texture instanceof CanvasTexture) || !paint) continue;
+			if (!paint) continue;
 			texture.image = paint();
 			texture.needsUpdate = true;
 		}
@@ -454,11 +507,14 @@ export class Stage {
 	/** Draw a frame now. */
 	render(): void {
 		if (this.disposed) return;
+		this.spent = null;
 		this.renderer.render(this.scene, this.camera);
+		const { render, memory } = this.renderer.info;
 		this.info.frames += 1;
-		this.info.calls = this.renderer.info.render.calls;
-		this.info.triangles = this.renderer.info.render.triangles;
-		this.info.textures = this.renderer.info.memory.textures;
+		const { calls, triangles } = this.spent ?? { calls: 0, triangles: 0 };
+		this.info.calls = render.calls - calls;
+		this.info.triangles = render.triangles - triangles;
+		this.info.textures = memory.textures;
 		this.onFrame?.(this.info);
 	}
 
@@ -467,15 +523,19 @@ export class Stage {
 		if (this.disposed) return;
 		this.disposed = true;
 		cancelAnimationFrame(this.queued);
+		this.canvas.removeEventListener('webglcontextrestored', this.relight);
 		this.clear();
-		for (const geometry of this.geometries.values()) geometry.dispose();
-		for (const material of this.materials.values()) material.dispose();
 		for (const texture of this.textures.values()) texture.dispose();
-		this.metal.dispose();
-		this.rim.dispose();
-		this.soft.dispose();
+		for (const material of [...this.prints.values(), this.solid, this.mark, this.patch, this.hole, this.table.material]) material.dispose();
+		for (const { material, shine } of [...this.glass.clear, ...this.glass.milky]) {
+			material.dispose();
+			shine.dispose();
+		}
+		this.flat.dispose();
 		this.glow?.dispose();
 		for (const glow of [...this.sprites, ...this.pools]) (glow.material as Material).dispose();
+		this.room.dispose();
+		this.key.dispose();
 		this.renderer.dispose();
 		this.renderer.forceContextLoss();
 	}
@@ -486,9 +546,10 @@ export class Stage {
 		for (const thing of [...this.owned, ...this.markOwned]) thing.dispose();
 		this.owned = [];
 		this.markOwned = [];
-		this.holeMeshes.clear();
+		this.holes = null;
 		// The run is shown on what is drawn: with that gone it is shown on nothing until it is given again.
 		this.moving = [];
+		this.lenses = [];
 		this.liveHoles = new Map();
 		this.extras.clear();
 		for (const thing of this.extrasOwned) thing.dispose();
@@ -497,175 +558,97 @@ export class Stage {
 		for (const glow of [...this.sprites, ...this.pools]) glow.visible = false;
 	}
 
-	/** The shared unit shape a piece is drawn with, by name; null for one with a shape of its own. */
-	private shapeKey(piece: Piece): string | null {
-		if (piece.shape === 'box') return 'box';
-		if (piece.shape === 'cylinder') return `cylinder/${piece.geometry.sides}/${piece.geometry.open ? 'open' : 'closed'}`;
-		if (piece.shape === 'sphere') return `${piece.geometry.dome ? 'dome' : 'ball'}/${piece.geometry.coarse ? 'coarse' : 'fine'}`;
-		return null;
+	/** A mesh of the board, freed with it. It is never far enough out of view to be worth asking. */
+	private add(geometry: BufferGeometry, material: Material): Mesh {
+		this.owned.push(geometry);
+		const mesh = new Mesh(geometry, material);
+		mesh.frustumCulled = false;
+		this.content.add(mesh);
+		return mesh;
 	}
 
-	/** The instanced batch a piece goes in, or null for one drawn alone: one that moves, or has its own shape. */
-	private batchKey(piece: Piece): string | null {
-		const shape = this.shapeKey(piece);
-		return shape && !piece.role ? `${shape}/${piece.material}` : null;
-	}
-
-	/** The shared shape of a box, a cylinder or a sphere, one unit in size. */
-	private unit(piece: Piece): BufferGeometry {
-		const key = this.shapeKey(piece);
-		let geometry = key ? this.geometries.get(key) : undefined;
-		if (geometry) return geometry;
-		if (piece.shape === 'box') geometry = new BoxGeometry(1, 1, 1);
-		else if (piece.shape === 'cylinder') {
-			geometry = new CylinderGeometry(1, 1, 1, piece.geometry.sides, 1, piece.geometry.open ?? false);
-		} else if (piece.shape === 'sphere') {
-			const { sides, rings } = sphereDetail(piece.geometry);
-			geometry = new SphereGeometry(1, sides, rings, 0, Math.PI * 2, 0, piece.geometry.dome ? Math.PI / 2 : Math.PI);
-		}
-		if (!key || !geometry) throw new Error(`no unit shape for a ${piece.shape}`);
-		this.geometries.set(key, geometry);
-		return geometry;
-	}
-
-	/** A piece's place, turn and size as the matrix of its unit shape. */
-	private matrix(piece: Piece, into: Matrix4): Matrix4 {
-		const scale = new Vector3(1, 1, 1);
-		if (piece.shape === 'box') scale.set(...piece.geometry.size);
-		else if (piece.shape === 'cylinder') scale.set(piece.geometry.radius, piece.geometry.height, piece.geometry.radius);
-		else if (piece.shape === 'sphere') {
-			const squash = piece.geometry.squash ?? [1, 1, 1];
-			scale.set(squash[0], squash[1], squash[2]).multiplyScalar(piece.geometry.radius);
-		}
-		const turn = piece.at.quaternion ? new Quaternion(...piece.at.quaternion) : new Quaternion();
-		return into.compose(new Vector3(...piece.at.position), turn, scale);
-	}
-
-	/** The material of a kind, shared; `colour` only for one drawn alone, which has no colour of its own to give. */
-	private material(kind: Piece['material'], colour?: string, texture?: PieceTexture, tint?: string): Material {
-		const key = `${kind}/${colour ?? ''}/${texture?.name ?? ''}/${tint ?? ''}`;
-		let material = this.materials.get(key);
+	private print(name: string): MeshStandardMaterial {
+		let material = this.prints.get(name);
 		if (material) return material;
-		if (kind === 'metal') material = new MeshMatcapMaterial({ matcap: this.metal, color: colour ?? '#ffffff' });
-		else if (kind === 'shadow') {
-			material = new MeshBasicMaterial({
-				color: '#000000',
-				alphaMap: this.soft,
-				opacity: SHADOW_STRENGTH,
-				transparent: true,
-				depthWrite: false
-			});
-		} else if (kind === 'mark') material = new MeshBasicMaterial({ color: colour ?? '#ffffff' });
-		else if (texture) {
-			// A marked face is its paint, a quarter of the way to the mark's colour.
-			const over = tint ? mixColour('#ffffff', tint, TINT) : '#ffffff';
-			material = new MeshLambertMaterial({ map: this.texture(texture.name), color: over });
-		}
-		else material = new MeshLambertMaterial({ color: colour ?? '#ffffff' });
-		this.materials.set(key, material);
-		return material;
-	}
-
-	private texture(name: string): Texture {
-		let texture = this.textures.get(name);
-		if (texture) return texture;
 		const paint = painterOf(name);
 		if (!paint) throw new Error(`no texture named ${name}`);
-		texture = new CanvasTexture(paint());
+		const texture = new CanvasTexture(paint());
 		texture.colorSpace = SRGBColorSpace;
 		texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
 		this.textures.set(name, texture);
-		return texture;
+		material = printMaterial(texture, name === LABELS);
+		this.prints.set(name, material);
+		return material;
 	}
 
-	private batch(key: string, pieces: readonly Piece[], owned = this.owned): Object3D {
-		const mesh = new InstancedMesh(this.unit(pieces[0]), this.material(pieces[0].material), pieces.length);
-		const matrix = new Matrix4();
-		const colour = new Color();
-		pieces.forEach((piece, i) => {
-			mesh.setMatrixAt(i, this.matrix(piece, matrix));
-			mesh.setColorAt(i, colour.set(piece.colour));
+	/** The next material no lens of this board has yet. */
+	private glassFor(clear: boolean): Glass {
+		const all = this.glass[clear ? 'clear' : 'milky'];
+		const taken = this.lenses.filter((lens) => all.some(({ material }) => material === lens.material)).length;
+		if (taken < all.length) return all[taken];
+		const look: LightLook = { die: new Vector3(), reach: { value: 1 }, hue: new Color(), level: { value: 0 } };
+		const glass = { material: lensMaterial('#ffffff', clear), shine: lightMaterial(look), look };
+		all.push(glass);
+		return glass;
+	}
+
+	/** A lens as a mesh of its own with a material of its own, and the light in it, unlit. */
+	private addLens(item: string, index: number, pieces: readonly Piece[]): void {
+		const [piece] = pieces;
+		const geometry = geometryOf(merge(pieces.flatMap(partsOf)));
+		const { material, shine, look } = this.glassFor(piece.clear ?? false);
+		material.color.set(piece.colour);
+		// Lit from its die: under the middle of an LED's dome, or in the middle of a small light.
+		const dome = pieces.find((p) => p.shape === 'sphere');
+		const [x, y, z] = (dome ?? piece).at.position;
+		const radius = dome?.shape === 'sphere' ? dome.geometry.radius : piece.shape === 'box' ? piece.geometry.size[0] / 2 : 1;
+		look.die.set(x, dome ? y - 0.4 * radius : y, z);
+		look.reach.value = radius;
+		this.add(geometry, material).renderOrder = ORDER.lens;
+		const light = this.add(geometry, shine);
+		light.renderOrder = ORDER.light;
+		light.visible = false;
+		this.lenses.push({ item, index, piece, shown: piece, material, light, look });
+	}
+
+	/** Every soft patch of shadow, in one mesh: each vertex says where it is in its own patch. */
+	private addPatches(patches: readonly Piece[]): void {
+		const merged = merge(patches.flatMap(partsOf));
+		const where = new Float32Array((merged.position.length / 3) * 4);
+		patches.forEach((piece, i) => {
+			if (piece.shape !== 'quad') return;
+			const { width, depth, soft = 0 } = piece.geometry;
+			const start = [Math.max(1 - (2 * soft) / width, 0), Math.max(1 - (2 * soft) / depth, 0)];
+			// The corners in the order a flat face has them.
+			[[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([x, z], corner) => where.set([x, z, ...start], 16 * i + 4 * corner));
 		});
-		mesh.name = key;
-		owned.push(mesh);
-		return mesh;
+		const geometry = new BufferGeometry();
+		geometry.setAttribute('position', new BufferAttribute(merged.position, 3));
+		geometry.setAttribute('patchAt', new BufferAttribute(where, 4));
+		geometry.setIndex(new BufferAttribute(merged.index, 1));
+		this.add(geometry, this.patch).renderOrder = ORDER.patch;
 	}
 
-	/** A piece drawn as a mesh of its own: a wire, an outline, a printed face, or one that will move. */
-	private single(piece: Piece, owned = this.owned): Mesh {
-		// A lens has a material of its own: the run lights each one by itself.
-		const lens = piece.role === 'lens' ? new MeshLambertMaterial({ color: piece.colour }) : null;
-		if (lens) owned.push(lens);
-		if (piece.shape === 'box' || piece.shape === 'cylinder' || piece.shape === 'sphere') {
-			const mesh = new Mesh(this.unit(piece), lens ?? this.material(piece.material, piece.colour));
-			this.matrix(piece, mesh.matrix);
-			mesh.matrixAutoUpdate = false;
-			return mesh;
-		}
-		let geometry: BufferGeometry;
-		if (piece.shape === 'tube') {
-			const { path, radius, sides } = piece.geometry;
-			geometry = new TubeGeometry(new Polyline(path), path.length - 1, radius, sides, false);
-		} else if (piece.shape === 'extrude') {
-			const { outline, depth } = piece.geometry;
-			const shape = new Shape();
-			outline.forEach((p, i) => (i === 0 ? shape.moveTo(p.x, p.y) : shape.lineTo(p.x, p.y)));
-			geometry = new ExtrudeGeometry(shape, { depth, bevelEnabled: false });
-			if (piece.geometry.texture) {
-				// Each vertex takes the texture at its own place in the box around the outline, seen from above.
-				const box = boundsOf(outline);
-				const [left, top, right, bottom] = piece.geometry.texture.region;
-				const position = geometry.getAttribute('position');
-				const uv = geometry.getAttribute('uv');
-				for (let i = 0; i < position.count; i++) {
-					const u = (position.getX(i) - box.x) / box.w;
-					const v = (position.getY(i) - box.y) / box.h;
-					uv.setXY(i, left + u * (right - left), 1 - (top + v * (bottom - top)));
-				}
-			}
-			// Raised along the shape's own z; turned so that is up, and the outline lies on the table.
-			geometry.rotateX(Math.PI / 2).translate(0, depth, 0);
-		} else {
-			const { width, depth, texture } = piece.geometry;
-			geometry = new PlaneGeometry(width, depth).rotateX(-Math.PI / 2);
-			if (texture) {
-				const [left, top, right, bottom] = texture.region;
-				geometry.setAttribute(
-					'uv',
-					new BufferAttribute(new Float32Array([left, 1 - top, right, 1 - top, left, 1 - bottom, right, 1 - bottom]), 2)
-				);
-			}
-		}
-		owned.push(geometry);
-		const texture = piece.shape === 'quad' || piece.shape === 'extrude' ? piece.geometry.texture : undefined;
-		// A raised outline has its print on its faces and its own colour round its edge.
-		const material =
-			piece.shape === 'extrude' && texture
-				? [this.material(piece.material, piece.colour, texture, piece.tint), this.material('plastic', piece.colour)]
-				: (lens ?? this.material(piece.material, piece.colour, texture, piece.tint));
-		const mesh = new Mesh(geometry, material);
-		mesh.position.set(...piece.at.position);
-		if (piece.at.quaternion) mesh.quaternion.set(...piece.at.quaternion);
-		return mesh;
+	private addHoles(sets: readonly HoleSet[]): void {
+		const keys = sets.flatMap((set) => set.keys);
+		if (keys.length === 0) return;
+		const { geometry, place, ink } = holeGeometry(keys.length);
+		let i = 0;
+		for (const set of sets) for (const [x, y, z] of set.points) place.setXYZW(i++, x, y, z, set.size);
+		this.holes = { keys, ink };
+		this.inkHoles(() => undefined);
+		this.add(geometry, this.hole).renderOrder = ORDER.hole;
 	}
 
-	private holes(set: HoleSet): Object3D {
-		let face = this.geometries.get('hole');
-		if (!face) this.geometries.set('hole', (face = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)));
-		let material = this.materials.get('hole');
-		if (!material) this.materials.set('hole', (material = new MeshBasicMaterial({ map: this.rim })));
-		const mesh = new InstancedMesh(face, material, set.points.length);
-		const matrix = new Matrix4();
-		const colour = new Color(BOARD_COLOURS.hole);
-		const size = new Vector3(set.size, 1, set.size);
-		const turn = new Quaternion();
-		set.points.forEach((point, i) => {
-			mesh.setMatrixAt(i, matrix.compose(new Vector3(...point), turn, size));
-			mesh.setColorAt(i, colour);
-		});
-		mesh.name = `holes/${set.holder}`;
-		this.owned.push(mesh);
-		this.holeMeshes.set(set.holder, { mesh, keys: set.keys });
-		return mesh;
+	private layTable({ table, bounds }: BoardScene): void {
+		this.ground.visible = table !== null && table.shape === 'quad';
+		if (table?.shape !== 'quad' || !bounds) return;
+		const { width, depth } = table.geometry;
+		this.ground.position.set(...table.at.position);
+		this.ground.scale.set(width, 1, depth);
+		this.table.pool.set(table.colour);
+		this.table.half.value = width / 2;
+		this.table.middle.set(...table.at.position);
+		aimKey(this.key, bounds);
 	}
 }

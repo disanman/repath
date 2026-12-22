@@ -66,9 +66,9 @@ export function emissiveOf(rgb: readonly [number, number, number], lit: number):
 }
 
 /** How far a light's glow reaches for how lit it is, and how strong it is. */
-const haloAlpha = (lit: number) => Math.min(0.15 + lit * 0.35, 0.6);
-const LED_HALO = { from: 6 * MM, more: 7 * MM };
-const FLOOR_HALO = { from: 7 * MM, more: 7 * MM, alpha: 0.2 };
+const haloAlpha = (lit: number) => Math.min(0.15 + lit * 0.3, 0.55);
+const LED_HALO = { from: 7 * MM, more: 9 * MM };
+const FLOOR_HALO = { from: 9 * MM, more: 12 * MM, alpha: 0.42 };
 /** A board's own light is a millimetre or two across: a halo the size of an LED's would cover the headers by it. */
 const BOARD_HALO = { from: 2.5 * MM, more: 3.5 * MM };
 
@@ -201,7 +201,10 @@ export function livePieces(look: LiveLook, item: { id: string; pieces: readonly 
 	return changed ? item.pieces.map((piece, i) => changed.get(i) ?? piece) : [...item.pieces];
 }
 
-/** How many triangles the run adds to a frame: two a glow, and the cracks. */
+/** How many triangles the run adds to a frame: two a glow, the cracks, and each lit lens a second time, for its light. */
 export function liveTriangles(look: LiveLook): number {
-	return look.extras.reduce((count, piece) => count + pieceTriangles(piece), 2 * look.glows.length);
+	let count = 2 * look.glows.length;
+	for (const piece of look.extras) count += pieceTriangles(piece);
+	for (const changed of look.pieces.values()) for (const piece of changed.values()) if (piece.emissive) count += pieceTriangles(piece);
+	return count;
 }

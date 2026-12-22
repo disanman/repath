@@ -11,6 +11,22 @@ early entries point at those instead.
 
 ---
 
+## 21 December 2026 — The 3D preview looks like a real board
+
+**Parts look like the ones on your desk.** You can see into an LED: its die,
+its two posts, and which one is the cathode. Lit, it is the brightest thing on
+the board. Metal shines, wires are round and bend without corners, holes have
+depth, and each part casts a shadow on what it stands on. The battery has its
+label, with `+` and `−` at the snap each is by. A ceramic capacitor has its
+code: 104 is 100 nF.
+
+**The Uno's pins can be read from the front.** Each name is also on the
+outside of its header, and what stands on the board is there: the USB socket
+with its opening, the jack, the chip in its socket, the crystal.
+([#NNN](https://github.com/repath-sim/repath/pull/NNN))
+
+---
+
 ## 19 December 2026 — Hover and select in the 3D preview
 
 **The 3D preview answers the pointer.** A hole under the pointer says its
