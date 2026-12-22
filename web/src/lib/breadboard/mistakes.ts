@@ -18,6 +18,7 @@ import { formatWithUnit } from '../units';
 import { PITCH, holeAtOffset, holeOffset, railName, stripOf, type Sign, type Side } from './board';
 import { footprintOf, socketPrint } from './footprints';
 import { LOWERED_GROUND, holeKey, type Breadboard, type CompiledBreadboard, type Jumper, type LegEnd } from './lower';
+import { moduleOf } from './modules';
 
 export interface BoardMistake {
 	/**
@@ -284,7 +285,8 @@ function reach(connectivity: Connectivity, schematic: Schematic, skip: string | 
 		return i;
 	};
 	for (const instance of schematic.instances) {
-		if (instance.id === skip) continue;
+		// A module takes its power from the board, and gives none.
+		if (instance.id === skip || moduleOf(instance.kind)) continue;
 		// A board's supplies, ground, driven ports and pulled-up pins are all
 		// held against its 0 V; VIN and AREF are held by nothing, and join nothing.
 		const board = chipOf(instance.kind)?.board ? boardSources(instance.kind) : null;

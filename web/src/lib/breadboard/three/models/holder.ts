@@ -12,10 +12,12 @@ import { PITCH } from '../../board';
 import { BOARD_COLOURS, HOLE_SIZE, lensInk } from '../../colours';
 import { socketsOf } from '../../footprints';
 import { holeKey } from '../../lower';
+import { holderShape, moduleOf } from '../../modules';
 import { socketOffset } from '../../table';
 import { SKIN, moved, shadow, slab, upright, type HoleSet, type Piece, type PieceTexture } from '../pieces';
 import { MM, PCB_TOP, SOCKET_TOP } from '../space';
 import { SHADOW_MARGIN } from './board';
+import { MODULE_STANDING } from './modules';
 import { UNO_STANDING, type Standing } from './uno';
 
 /** The texture a board's print is painted to, by the kind of board. */
@@ -27,7 +29,8 @@ const STANDING: Readonly<Record<string, readonly Standing[]>> = { ArduinoUno: UN
 /** What stands on a board of this kind, besides its headers. */
 export function standingOn(kind: string): readonly Standing[] {
 	const id = chipOf(kind)?.id ?? '';
-	return Object.hasOwn(STANDING, id) ? STANDING[id] : [];
+	if (Object.hasOwn(STANDING, id)) return STANDING[id];
+	return Object.hasOwn(MODULE_STANDING, kind) ? MODULE_STANDING[kind] : [];
 }
 
 /** How round a header's edges are. */
@@ -101,7 +104,7 @@ export function headerBlocks(instance: Instance): Array<{ x: number; y: number; 
 
 /** The outline of a kind of board, from its art, about its centre; empty for a part that is not one. */
 export function holderOutline(kind: string): Vec2[] {
-	const outline = outlineOf(chipOf(kind)?.board?.art.strokes[0] ?? '');
+	const outline = outlineOf(holderShape(kind)?.art.strokes[0] ?? '');
 	return outline.length >= 3 ? outline : [];
 }
 
@@ -117,7 +120,7 @@ export function boundsOf(outline: readonly Vec2[]): Rect {
 /** The holes through a kind of board that a screw goes in: the circles its art draws with nothing standing on them. */
 export function mountingHoles(kind: string): Array<{ x: number; y: number; radius: number }> {
 	const covered = (x: number, y: number) => standingOn(kind).some(({ box }) => x > box[0] && x < box[2] && y > box[1] && y < box[3]);
-	return (chipOf(kind)?.board?.art.strokes ?? []).flatMap((stroke) => {
+	return (holderShape(kind)?.art.strokes ?? []).flatMap((stroke) => {
 		// A circle in the art is two half turns from one side of it and back, and no more than that.
 		const n = /^M(\S+) (\S+) A(\S+) \3 0 0 0 (\S+) \2 A\3 \3 0 0 0 \1 \2$/.exec(stroke)?.slice(1).map(Number);
 		return n && !covered((n[0] + n[3]) / 2, n[1]) ? [{ x: (n[0] + n[3]) / 2, y: n[1], radius: n[2] }] : [];
@@ -141,7 +144,7 @@ export const NAME_STRIP = 34;
  * circuit board, then for each row of sockets a strip of its pins' names.
  */
 export function holderSheet(kind: string): { top: Rect; rows: Array<{ y: number; names: PinName[] }>; height: number } {
-	const shape = chipOf(kind)?.board;
+	const shape = holderShape(kind);
 	const outline = holderOutline(kind);
 	const top = outline.length > 0 ? boundsOf(outline) : { x: 0, y: 0, w: 1, h: 1 };
 	const rows = new Map<number, PinName[]>();
@@ -183,7 +186,7 @@ function nameStrip(instance: Instance, run: { x: number; y: number; count: numbe
 const HOLE_SIDES = 12;
 
 export function holderPieces(instance: Instance, at: Point): Piece[] {
-	const shape = chipOf(instance.kind)?.board;
+	const shape = holderShape(instance.kind);
 	if (!shape) return [];
 	const outline = holderOutline(instance.kind);
 	const pieces: Piece[] = [];
@@ -207,7 +210,7 @@ export function holderPieces(instance: Instance, at: Point): Piece[] {
 			},
 			at: { position: [at.x, 0, at.y] },
 			material: 'print',
-			colour: BOARD_COLOURS.pcb
+			colour: moduleOf(instance.kind)?.colour ?? BOARD_COLOURS.pcb
 		});
 	}
 	for (const thing of standingOn(instance.kind)) for (const piece of thing.pieces) pieces.push(moved(piece, [at.x, PCB_TOP, at.y]));

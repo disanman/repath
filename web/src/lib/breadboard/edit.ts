@@ -9,10 +9,11 @@
  */
 
 import type { Rect } from '../canvas/geometry';
-import { chipOf, type Instance, type Point, type Rotation, type Schematic } from '../schematic/model';
+import type { Instance, Point, Rotation, Schematic } from '../schematic/model';
 import { PITCH, stripOf } from './board';
 import { footprintOf, type LatticeStep } from './footprints';
 import { holeKey, type Breadboard, type Jumper, type LegEnd, type Placement } from './lower';
+import { holderShape } from './modules';
 import { endPoint, holeAt, type Table } from './table';
 
 /**
@@ -29,7 +30,7 @@ const USUAL: Readonly<Record<string, LatticeStep>> = {
 
 /** Can a part of this kind go on the board view: one with a footprint, or one that holds sockets, as an Uno does. */
 export function onBoard(kind: string): boolean {
-	return footprintOf(kind) !== undefined || chipOf(kind)?.board !== undefined;
+	return footprintOf(kind) !== undefined || holderShape(kind) !== undefined;
 }
 
 /** Each leg's place from the first leg, in pitches, as a part of this kind is placed; null with no footprint. */

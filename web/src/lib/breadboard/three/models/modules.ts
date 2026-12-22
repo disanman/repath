@@ -1,0 +1,71 @@
+/**
+ * What stands on the modules beside the board, in each one's own frame: `x`
+ * and `z` from its centre, heights above the top of its circuit board. A
+ * run does not show on them yet: a servo's horn is where every servo starts
+ * and the displays are dark.
+ */
+
+import { LCD_BEZEL, LCD_GLASS, LCD_KIND } from '../../../schematic/lcd';
+import { MATRIX_FACE, MATRIX_KIND } from '../../../schematic/max7219';
+import { SERVO_BODY, SERVO_BOSS, SERVO_KIND, SERVO_SHAFT } from '../../../schematic/servo';
+import { BOARD_COLOURS } from '../../colours';
+import { moduleOf, onFace } from '../../modules';
+import { slab, type Piece, type PieceMaterial } from '../pieces';
+import { MM, PCB_TOP } from '../space';
+import type { Standing } from './uno';
+
+type Rectangle = { x: number; y: number; w: number; h: number };
+
+/** A block over a rectangle of the module's symbol, or over one of the module. */
+function block(name: string, r: Rectangle, from: number, to: number, colour: string, material: PieceMaterial = 'plastic'): Standing {
+	return {
+		name,
+		box: [r.x, r.y, r.x + r.w, r.y + r.h],
+		from,
+		to,
+		pieces: [{ ...slab(r.x, r.y, r.w, r.h, from, to, colour, 0.3 * MM), material }]
+	};
+}
+
+const lcdFace = moduleOf(LCD_KIND)!.face;
+const matrixFace = moduleOf(MATRIX_KIND)!.face;
+const servoFace = moduleOf(SERVO_KIND)!.face;
+
+const servoCase = onFace(servoFace, SERVO_BODY);
+const shaft = { x: servoFace.x + SERVO_SHAFT.x * servoFace.scale, y: servoFace.y };
+const SERVO_BLUE = '#2f5fa8';
+/** The case stands on the table, not on a circuit board. */
+const TABLE = -PCB_TOP;
+
+function servo(): Standing[] {
+	const boss = SERVO_BOSS * servoFace.scale;
+	const top = 22.5 * MM;
+	const round: Piece = {
+		shape: 'cylinder',
+		geometry: { radius: boss, height: 4 * MM, sides: 24 },
+		at: { position: [shaft.x, TABLE + top + 2 * MM, shaft.y] },
+		material: 'plastic',
+		colour: SERVO_BLUE
+	};
+	const ears = { x: servoCase.x - 36, y: servoCase.y + 6, w: servoCase.w + 72, h: servoCase.h - 12 };
+	const horn = { x: shaft.x - 9, y: shaft.y - 63, w: 18, h: 76 };
+	return [
+		block('case', servoCase, TABLE, TABLE + top, SERVO_BLUE),
+		block('ears', ears, TABLE + 16 * MM, TABLE + 18.5 * MM, SERVO_BLUE),
+		{ name: 'boss', box: [shaft.x - boss, shaft.y - boss, shaft.x + boss, shaft.y + boss], from: TABLE + top, to: TABLE + top + 4 * MM, pieces: [round] },
+		block('horn', horn, TABLE + top + 4 * MM, TABLE + top + 6 * MM, '#e8eaee')
+	];
+}
+
+/** What stands on each kind of module. */
+export const MODULE_STANDING: Readonly<Record<string, readonly Standing[]>> = {
+	[LCD_KIND]: [
+		block('bezel', onFace(lcdFace, LCD_BEZEL), 0, 7 * MM, BOARD_COLOURS.chip),
+		block('glass', onFace(lcdFace, LCD_GLASS), 7 * MM, 7.2 * MM, '#22408f', 'gloss')
+	],
+	[MATRIX_KIND]: [
+		block('matrix', onFace(matrixFace, MATRIX_FACE), 0, 12 * MM, BOARD_COLOURS.chip, 'gloss'),
+		block('driver', { x: -116, y: 104, w: 232, h: 44 }, 0, 4 * MM, BOARD_COLOURS.chip)
+	],
+	[SERVO_KIND]: servo()
+};
