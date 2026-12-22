@@ -507,9 +507,10 @@ pub struct Running {
     /// Backward Euler steps each element still owes, one count per element, on
     /// top of the `euler_steps` the whole circuit owes.
     damp: Vec<usize>,
-    /// Of those, the ones owed to a value changed under the element, which are
-    /// sized by backward Euler's own error rather than the trapezoidal rule's.
-    retuned: Vec<usize>,
+    /// Of those, the ones owed to a corner or to a value changed under the
+    /// element, which are sized by backward Euler's own error rather than the
+    /// trapezoidal rule's. The rest are owed to ringing, where nothing moves.
+    sized: Vec<usize>,
     /// Which parts of the circuit a corner in another part can reach.
     coupling: Coupling,
 }
@@ -547,12 +548,13 @@ enum Origin {
 fn corner_at_latest(circuit: &mut Circuit, run: &mut Running, origins: &[Origin]) {
     let mut reached = vec![0; run.damp.len()];
     run.coupling.damp(origins, CORNER_DAMPING, &mut reached);
-    for ((element, owed), now) in
-        circuit.elements_mut().iter_mut().zip(run.damp.iter_mut()).zip(reached)
+    let owed = run.damp.iter_mut().zip(run.sized.iter_mut());
+    for ((element, (damp, sized)), now) in circuit.elements_mut().iter_mut().zip(owed).zip(reached)
     {
         if now > 0 {
             element.corner();
-            *owed = (*owed).max(now);
+            *damp = (*damp).max(now);
+            *sized = (*sized).max(now);
         }
     }
 }
@@ -945,8 +947,8 @@ const STEP_REJECTION: f64 = 0.9;
 /// the tail: the response decays over the following few steps while the step
 /// size doubles each time, and the trapezoidal rule starts alternating again the
 /// moment it is handed back a step much longer than what is decaying. Eight
-/// covers the tail of an ordinary edge. It costs first-order accuracy on the
-/// part of a transient where the answer is already tiny.
+/// covers the tail of an ordinary edge. They are first order, so each is sized
+/// by that rule's own error.
 const CORNER_DAMPING: usize = 8;
 
 /// The loop of logic that failed to settle, if one has, as the error it is.
@@ -1792,7 +1794,7 @@ impl Simulator {
             reported_failures: 0,
             budget: usize::MAX,
             damp: vec![0; circuit.elements().len()],
-            retuned: vec![0; circuit.elements().len()],
+            sized: vec![0; circuit.elements().len()],
             coupling,
         };
         self.damped.clear();
@@ -1835,7 +1837,7 @@ impl Simulator {
         let elements = circuit.elements().len();
         if run.damp.len() != elements {
             run.damp = vec![0; elements];
-            run.retuned = vec![0; elements];
+            run.sized = vec![0; elements];
             run.coupling = Coupling::learn(circuit, self.config.gmin);
         }
         self.damped.resize(elements, false);
@@ -1879,7 +1881,7 @@ impl Simulator {
             if !retuned.is_empty() {
                 let origins: Vec<Origin> = retuned.into_iter().map(Origin::Element).collect();
                 run.coupling.damp(&origins, CORNER_DAMPING, &mut run.damp);
-                run.coupling.damp(&origins, CORNER_DAMPING, &mut run.retuned);
+                run.coupling.damp(&origins, CORNER_DAMPING, &mut run.sized);
                 dt = dt.min(cfg.initial_step.max(min_step));
             }
 
@@ -1956,13 +1958,12 @@ impl Simulator {
                 *flag = euler_steps > 0 || owed > 0;
             }
             // And which of them have their step sized by backward Euler's own
-            // error: at the start of the run and after a value changed, where
-            // whatever is stored — a tank's energy — is at the mercy of the
-            // first-order steps. Not after every corner: the edges of a clock
-            // come so often that sizing every damped step after them that way
-            // cost half as many steps again, for a loss that the source driving
-            // the edges makes good on the next one.
-            for (flag, &owed) in self.sized.iter_mut().zip(&run.retuned) {
+            // error: at the start of the run, after a value changed and after a
+            // corner, where what is stored is at the mercy of the first-order
+            // steps. After a corner too: those steps used to go out at the
+            // ceiling, to save the steps, and an RC or a ring that answers in a
+            // few ceilings was wrong by a tenth to a half of the edge.
+            for (flag, &owed) in self.sized.iter_mut().zip(&run.sized) {
                 *flag = euler_steps > 0 || owed > 0;
             }
 
@@ -2127,7 +2128,7 @@ impl Simulator {
                 self.learn_coupling(&run.coupling, circuit, &mut run.ledger.pacing);
             }
             euler_steps = euler_steps.saturating_sub(1);
-            for owed in run.damp.iter_mut().chain(run.retuned.iter_mut()) {
+            for owed in run.damp.iter_mut().chain(run.sized.iter_mut()) {
                 *owed = owed.saturating_sub(1);
             }
 
@@ -2310,6 +2311,9 @@ impl Simulator {
         for (k, element) in circuit.elements_mut().iter_mut().enumerate() {
             let damped = mode == Mode::Transient && self.damped.get(k).copied().unwrap_or(false);
             element.accept(if damped { &euler } else { &ctx });
+        }
+        for dac in circuit.dacs_mut() {
+            dac.accept(&ctx);
         }
     }
 
