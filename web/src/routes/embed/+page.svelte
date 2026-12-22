@@ -335,7 +335,9 @@
 		right: 0.75rem;
 		z-index: 1;
 		display: flex;
-		flex-wrap: wrap;
+		/* One line: a second one covers the top of the axis. */
+		overflow: hidden;
+		white-space: nowrap;
 		gap: 0 0.75rem;
 		margin: 0;
 		padding: 0;
