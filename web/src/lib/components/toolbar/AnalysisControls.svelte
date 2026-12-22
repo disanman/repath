@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { t, tc, tn } from '$lib/i18n';
+	import { say, t, tc, tn } from '$lib/i18n';
 	import { Button, Select, UnitField } from '$lib/ui';
 	import { definitionFor } from '$lib/schematic/model';
 	import { LOGIC_FAMILIES } from '$lib/schematic/logic';
@@ -111,7 +111,7 @@
 	/>
 	<!-- How many points that is, or what is wrong with it, before Run is pressed. -->
 	{#if 'error' in app.dcPlan}
-		<span class="shrink-0 text-2xs text-danger" title={app.dcPlan.error} role="status">
+		<span class="shrink-0 text-2xs text-danger" title={say(app.dcPlan.error)} role="status">
 			{t('invalid')}
 		</span>
 	{:else}

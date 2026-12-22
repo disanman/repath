@@ -99,7 +99,7 @@ function readScript(code, path, firstLine) {
 		if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
 			const call = node.expression.text;
 			const words = node.arguments.map(literal);
-			if (call === 't' && words[0] != null) add(words[0], at(node));
+			if ((call === 't' || call === 'later') && words[0] != null) add(words[0], at(node));
 			if (call === 'tc' && words[0] != null && words[1] != null) add(`${words[0]}|${words[1]}`, at(node));
 			if (call === 'tn' && words[1] != null && words[2] != null) add(words[2], at(node), words[1]);
 		}
@@ -151,7 +151,7 @@ function readComponent(code, path) {
 			if (SAID.has(node.name) && Array.isArray(node.value) && !(inside === 'Message')) {
 				for (const part of node.value) if (part.type === 'Text') bare(part.data, part.start);
 			}
-			if (SAID.has(node.name) && node.value?.type === 'ExpressionTag') shown(node.value.expression);
+			if (SAID.has(node.name) && node.value?.type === 'ExpressionTag' && inside !== 'Message') shown(node.value.expression);
 			return visit(node.value, 'attribute');
 		}
 		if (node.type === 'ExpressionTag') {

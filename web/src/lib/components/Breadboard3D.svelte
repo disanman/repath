@@ -12,6 +12,7 @@
 	 * what it is, and a click picks a part or a jumper for the inspector. A run
 	 * is shown on it, and its push buttons and pots are worked with the pointer.
 	 */
+	import { t } from '$lib/i18n';
 	import { untrack } from 'svelte';
 	import type { Vec2 } from '$lib/canvas';
 	import { stripOf } from '$lib/breadboard/board';
@@ -109,7 +110,7 @@
 		const name = holder ? `${holder.name} ${socketPrint(holder, hovered.hole)}` : hovered.hole;
 		const strip = holder ? null : stripOf(hovered.hole);
 		const net = hovered.net === null ? null : compiled.compiled.connectivity.nets[hovered.net];
-		const label = net && net.pins.length > 0 ? netLabel(net, '') : 'Nothing connected';
+		const label = net && net.pins.length > 0 ? netLabel(net, '') : t('Nothing connected');
 		return { title: strip ? `${name} · ${strip}` : name, net: label, x: hovered.screen.x, y: hovered.screen.y };
 	});
 
@@ -506,7 +507,7 @@
 
 <svelte:window onkeydown={onKeyDown} />
 
-<div class="host" bind:this={host} role="application" aria-label="Breadboard" data-render="3d">
+<div class="host" bind:this={host} role="application" aria-label={t('Breadboard')} data-render="3d">
 	<canvas
 		bind:this={canvas}
 		data-layer="three"

@@ -20,6 +20,7 @@
  * after it — names, the netlist, warnings — works as it does on a drawing.
  */
 
+import { later } from '../i18n';
 import { defaultParams, definitionFor, pinPosition, pointKey } from '../schematic/model';
 import type { Instance, Point, Rotation, Schematic } from '../schematic/model';
 import { compileSchematic, type CompileResult } from '../schematic/netlist';
@@ -221,15 +222,17 @@ export function plugRefusal(
 	const exists = holder
 		? socketsOf(holder).includes(end.hole)
 		: breadboard.boards.some((board) => board.id === end.on) && parseHole(end.hole) !== null;
-	if (!exists) return `There is no hole ${shown}.`;
+	if (!exists) return later('There is no hole {hole}.', { hole: shown });
 	const same = (other: LegEnd) => 'on' in other && other.on === end.on && other.hole === end.hole;
 	for (const placement of breadboard.placements) {
 		if (!Object.values(placement.legs).some(same)) continue;
 		const part = schematic.instances.find((i) => i.id === placement.part);
-		return `${shown} already has ${part ? `${part.name}'s leg` : 'a leg'} in it.`;
+		return part
+			? later("{hole} already has {part}'s leg in it.", { hole: shown, part: part.name })
+			: later('{hole} already has a leg in it.', { hole: shown });
 	}
 	if (breadboard.jumpers.some((jumper) => same(jumper.from) || same(jumper.to))) {
-		return `${shown} already has a jumper in it.`;
+		return later('{hole} already has a jumper in it.', { hole: shown });
 	}
 	return null;
 }
