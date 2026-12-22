@@ -135,7 +135,7 @@
 			<Button
 				size="sm"
 				variant="ghost"
-				class="ml-auto"
+				class="ms-auto"
 				onclick={() => app.setParam(instance.id, 'firmware', '')}
 			>
 				<X /> {t('Clear')}
