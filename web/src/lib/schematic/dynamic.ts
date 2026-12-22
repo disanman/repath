@@ -261,43 +261,34 @@ export function drawDynamic(painter: Painter, view: DynamicView, visible: Rect):
 export type FaceView = Pick<
 	DynamicView,
 	'displays' | 'matrices' | 'servos' | 'time' | 'ink' | 'selection' | 'selectionColour'
-> & {
-	/** Beside a breadboard: the currents a motor's speed is read from. The schematic writes the speed itself. */
-	segmentCurrent?: ReadonlyMap<string, number>;
-};
+>;
 
 /** What a module shows at the playback instant: an LCD's text, a matrix's dots, a servo's horn. */
 export function drawFace(painter: Painter, view: FaceView, instance: Instance): void {
 	if (instance.kind === LCD_KIND) drawLcd(painter, view, instance);
 	else if (instance.kind === MATRIX_KIND) drawMatrix(painter, view, instance);
 	else if (instance.kind === SERVO_KIND) drawServo(painter, view, instance);
-	else if (instance.kind === MOTOR_KIND) {
-		// On its case, over the shaft's end.
-		const sensed = view.segmentCurrent?.get(`${instance.id}:speed`);
-		if (sensed !== undefined) writeSpeed(painter, sensed, { x: instance.x, y: instance.y }, 'center', view.ink);
-	}
 }
 
 /** A motor's speed in r/min, to three figures, with a minus when it turns backwards. */
-function writeSpeed(painter: Painter, sensed: number, at: Vec2, align: 'center' | 'right', color: string): void {
+export function writeSpeed(painter: Painter, sensed: number, at: Vec2, align: 'center' | 'left', color: string, times = 1): void {
 	const speed = motorSpeed(sensed);
 	const shown = Math.abs(speed) < 50 ? 0 : Number(speed.toPrecision(3));
 	painter.text(`${String(shown).replace('-', '−')} r/min`, at, {
-		size: Math.min(11 * painter.viewport.scale, 14),
+		size: Math.min(11 * times * painter.viewport.scale, 14),
 		color,
 		align,
-		baseline: 'middle',
-		minSize: 6
+		baseline: 'middle'
 	});
 }
 
-/** The speed beside a motor on the schematic: under what is printed there, or on the free side of one that stands. */
+/** The speed beside a motor on the schematic: under what is printed there, which is at the side of one that stands. */
 function drawMotor(painter: Painter, view: DynamicView, instance: Instance): void {
 	const sensed = view.frame.segmentCurrent.get(`${instance.id}:speed`);
 	if (sensed === undefined) return;
 	const standing = instance.rotation === 90 || instance.rotation === 270;
-	const at = standing ? { x: instance.x - MOTOR_RADIUS - 6, y: instance.y } : { x: instance.x, y: instance.y + MOTOR_RADIUS + 24 };
-	writeSpeed(painter, sensed, at, standing ? 'right' : 'center', view.ink);
+	const at = standing ? { x: instance.x + MOTOR_RADIUS + 4, y: instance.y + 26 } : { x: instance.x, y: instance.y + MOTOR_RADIUS + 24 };
+	writeSpeed(painter, sensed, at, standing ? 'left' : 'center', view.ink);
 }
 
 /** Whether any of the segment from `a` to `b` can be inside `region`. */
