@@ -1,7 +1,9 @@
 import { t, tn } from '$lib/i18n';
 import type { App } from '$lib/state.svelte';
 import { toasts } from '$lib/ui/toast/toasts.svelte';
-import { linkWarning } from '$lib/share';
+import { embedCode } from '$lib/embed';
+import { layout } from '$lib/layout.svelte';
+import { linkWarning, shareUrl } from '$lib/share';
 
 /**
  * What can be done to the drawing as a whole — save it, open one, hand over
@@ -100,6 +102,31 @@ export async function shareAndReport(app: App, share: () => Promise<string>): Pr
 		// Clipboard access can be refused. The link goes where it can be copied
 		// by hand, since it is no longer put in the address bar.
 		app.notice = url;
+	}
+}
+
+/**
+ * Copy the HTML that puts this circuit in another page, live.
+ *
+ * With the scope if the scope is open here: what is copied looks like what is
+ * on screen. Unlike Share it leaves the draft alone, since nobody comes back
+ * to an embed to go on editing.
+ */
+export async function copyEmbedAndReport(app: App): Promise<void> {
+	let code: string;
+	try {
+		code = embedCode(await shareUrl(app.toDocument(), new URL(location.href)), { scope: layout.scopeOpen });
+	} catch (cause) {
+		app.notice = t('Could not make the embed code. {reason}', {
+			reason: cause instanceof Error ? cause.message : String(cause)
+		});
+		return;
+	}
+	try {
+		await navigator.clipboard.writeText(code);
+		toasts.show(t('Embed code copied'));
+	} catch {
+		app.notice = code;
 	}
 }
 
