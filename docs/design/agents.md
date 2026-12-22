@@ -249,6 +249,8 @@ Ten. A test of the list was whether two of them could be confused.
 Input schemas are strict: an unknown key is an error with the nearest known
 one, never ignored. Every tool has an output schema and returns the same as
 text. Tool annotations say what reads and what writes.
+The list of tools is under 20 000 characters, about 5 000 tokens, and a test
+holds it there: every agent reads it before it does anything.
 
 ### Measuring, not sampling
 

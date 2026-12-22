@@ -124,8 +124,11 @@ function readSignals(circuit: Circuit, asked: string[] | undefined): Signal[] {
 		refuse({
 			code: 'nothing_to_measure',
 			at: 'signals',
-			message: 'Say what to measure. Example: V(R1.a), I(R1).',
-			valid: nets.filter((net) => net.name !== GROUND && net.pins.length > 1).map((net) => `V(${net.name})`).slice(0, 20)
+			message: 'No net has a name, so say what to measure.',
+			valid: [
+				...nets.filter((net) => net.name !== GROUND && net.pins.length > 1).map((net) => `V(${net.name})`),
+				...currentCandidates(opened.schematic, compiled.netlist).map((part) => `I(${part.name})`)
+			].slice(0, 20)
 		});
 	}
 	if (wanted.length > SIGNAL_LIMIT) {
