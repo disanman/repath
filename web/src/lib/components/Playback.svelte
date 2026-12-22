@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	/**
 	 * The instrument's front panel, under the drawing.
 	 *
@@ -55,16 +56,16 @@
 	/** Whether there is anything to hear: the sound switch is only on the panel then. */
 	const audible = $derived(app.schematic.instances.some((instance) => instance.kind === BUZZER_KIND));
 
-	const LAYERS = [
-		{ key: 'showVoltage', label: 'Voltage', title: 'Colour wires by voltage' },
-		{ key: 'showCurrent', label: 'Current', title: 'Animate current in wires' },
+	const layers = $derived([
+		{ key: 'showVoltage', label: t('Voltage'), title: t('Colour wires by voltage') },
+		{ key: 'showCurrent', label: t('Current'), title: t('Animate current in wires') },
 		{
 			key: 'showValues',
-			label: 'Values',
-			title: 'Show net voltages and part currents'
+			label: t('Values'),
+			title: t('Show net voltages and part currents')
 		},
-		{ key: 'showLight', label: 'Light', title: 'Light LEDs by their current' }
-	] as const;
+		{ key: 'showLight', label: t('Light'), title: t('Light LEDs by their current') }
+	] as const);
 </script>
 
 <div
@@ -77,13 +78,13 @@
 	<RunButton />
 	{#if app.analysis !== 'transient'}
 		<span class="eyebrow">
-			{app.analysis === 'dc' ? 'DC sweep' : 'Frequency response'}
+			{app.analysis === 'dc' ? t('DC sweep') : t('Frequency response')}
 		</span>
 		<span class="flex-1"></span>
 	{:else}
 		{#if started && !app.playing}
-			<Button size="sm" class="h-6.5" onclick={() => app.togglePlay()} title="Continue (Space)">
-				<Play class="fill-current" /> Resume
+			<Button size="sm" class="h-6.5" onclick={() => app.togglePlay()} title={t('Continue (Space)')}>
+				<Play class="fill-current" /> {t('Resume')}
 			</Button>
 		{/if}
 		<Button
@@ -91,9 +92,9 @@
 			class="h-6.5"
 			onclick={() => app.single()}
 			disabled={app.playing}
-			title="Run one window, then stop"
+			title={t('Run one window, then stop')}
 		>
-			<StepForward /> Single
+			<StepForward /> {t('Single')}
 		</Button>
 		<!--
 			The way out that Stop is not. Stop freezes the sweep to be looked at; this
@@ -105,9 +106,9 @@
 			class="h-6.5"
 			onclick={() => app.reset()}
 			disabled={!started}
-			title="Discard the run and go back to t = 0"
+			title={t('Discard the run and go back to t = 0')}
 		>
-			<RotateCcw /> Reset
+			<RotateCcw /> {t('Reset')}
 		</Button>
 
 		<!-- Running, the clock is the one number on the panel that is moving. -->
@@ -117,13 +118,13 @@
 		{#if lagging}
 			<span
 				class="whitespace-nowrap text-(--warn-text) narrow:hidden"
-				title="The solver is slower than the selected speed"
+				title={t('The solver is slower than the selected speed')}
 			>
-				{Math.round(keeping * 100)}% speed
+				{t('{percent}% speed', { percent: Math.round(keeping * 100) })}
 			</span>
 		{:else if started && !app.playing}
 			<span class="whitespace-nowrap text-muted narrow:hidden">
-				stopped · drag the scope to pan
+				{t('stopped · drag the scope to pan')}
 			</span>
 		{/if}
 
@@ -140,9 +141,9 @@
 				active={app.soundOn}
 				aria-pressed={app.soundOn}
 				onclick={() => void app.setSound(!app.soundOn)}
-				title={app.soundOn ? 'Mute buzzers' : 'Play buzzers'}
+				title={app.soundOn ? t('Mute buzzers') : t('Play buzzers')}
 			>
-				{#if app.soundOn}<Volume2 /> Sound{:else}<VolumeX /> Sound{/if}
+				{#if app.soundOn}<Volume2 /> {t('Sound')}{:else}<VolumeX /> {t('Sound')}{/if}
 			</Button>
 		{/if}
 
@@ -153,11 +154,11 @@
 		-->
 		<span
 			class="font-mono text-3xs whitespace-nowrap text-muted"
-			title="Simulated time vs real time"
+			title={t('Simulated time vs real time')}
 		>
 			{against(app.playbackSpeed)}
 		</span>
-		<div class="flex" role="group" aria-label="Sweep speed">
+		<div class="flex" role="group" aria-label={t('Sweep speed')}>
 			{#each SPEEDS as speed, i (speed)}
 				<Button
 					size="sm"
@@ -178,8 +179,8 @@
 
 		<ToolbarSeparator />
 
-		<div class="flex gap-1" role="group" aria-label="Live overlay">
-			{#each LAYERS as layer (layer.key)}
+		<div class="flex gap-1" role="group" aria-label={t('Live overlay')}>
+			{#each layers as layer (layer.key)}
 				<Button
 					size="sm"
 					class="h-6.5"
@@ -214,8 +215,8 @@
 		class="size-6.5 narrow:hidden"
 		aria-expanded={layout.scopeOpen}
 		onclick={() => layout.toggleScope()}
-		title={layout.scopeOpen ? 'Hide scope' : 'Show scope'}
-		aria-label={layout.scopeOpen ? 'Hide scope' : 'Show scope'}
+		title={layout.scopeOpen ? t('Hide scope') : t('Show scope')}
+		aria-label={layout.scopeOpen ? t('Hide scope') : t('Show scope')}
 	>
 		<ChevronDown class="transition-transform {layout.scopeOpen ? '' : 'rotate-180'}" />
 	</Button>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t, tc, tn } from '$lib/i18n';
 	import { Button, Select, UnitField } from '$lib/ui';
 	import { definitionFor } from '$lib/schematic/model';
 	import { LOGIC_FAMILIES } from '$lib/schematic/logic';
@@ -6,11 +7,11 @@
 	import { formatValue, parseValue } from '$lib/units';
 	import type { Analysis } from '$lib/format';
 
-	const ANALYSES = [
-		{ value: 'transient', label: 'Transient' },
-		{ value: 'frequency', label: 'Frequency' },
-		{ value: 'dc', label: 'DC sweep' }
-	];
+	const analyses = $derived([
+		{ value: 'transient', label: t('Transient') },
+		{ value: 'frequency', label: t('Frequency') },
+		{ value: 'dc', label: t('DC sweep') }
+	]);
 
 	/** The sources the sweep can turn, for the picker. */
 	const sourceItems = $derived(app.dcSources.map((s) => ({ value: s.name, label: s.name })));
@@ -31,32 +32,32 @@
 </script>
 
 <Select
-	items={ANALYSES}
+	items={analyses}
 	value={app.analysis}
 	onChange={(value) => app.setAnalysis(value as Analysis)}
-	aria-label="Analysis"
+	aria-label={t('Analysis')}
 />
 
 {#if app.analysis === 'frequency'}
 	<UnitField
-		prefix="from"
+		prefix={tc('range', 'from')}
 		unit="Hz"
 		value={formatValue(app.acStart, 3)}
 		commit={(text) => {
 			const parsed = positive(text);
 			if (parsed !== null) app.acStart = parsed;
 		}}
-		aria-label="Sweep start frequency"
+		aria-label={t('Sweep start frequency')}
 	/>
 	<UnitField
-		prefix="to"
+		prefix={tc('range', 'to')}
 		unit="Hz"
 		value={formatValue(app.acStop, 3)}
 		commit={(text) => {
 			const parsed = positive(text);
 			if (parsed !== null) app.acStop = parsed;
 		}}
-		aria-label="Sweep stop frequency"
+		aria-label={t('Sweep stop frequency')}
 	/>
 {:else if app.analysis === 'dc'}
 	<!--
@@ -68,15 +69,15 @@
 			items={sourceItems}
 			value={app.dcSwept?.name ?? ''}
 			onChange={(value) => (app.dcSource = value)}
-			aria-label="Source to sweep"
+			aria-label={t('Source to sweep')}
 		/>
 	{:else}
-		<span class="shrink-0 font-mono text-2xs text-muted" title="Swept source">
-			{app.dcSwept?.name ?? 'no source'}
+		<span class="shrink-0 font-mono text-2xs text-muted" title={t('Swept source')}>
+			{app.dcSwept?.name ?? t('no source')}
 		</span>
 	{/if}
 	<UnitField
-		prefix="from"
+		prefix={tc('range', 'from')}
 		unit={sweptUnit}
 		width="3.5rem"
 		value={formatValue(app.dcStart, 4)}
@@ -84,10 +85,10 @@
 			const parsed = parseValue(text);
 			if (parsed !== null) app.dcStart = parsed;
 		}}
-		aria-label="Sweep start value"
+		aria-label={t('Sweep start value')}
 	/>
 	<UnitField
-		prefix="to"
+		prefix={tc('range', 'to')}
 		unit={sweptUnit}
 		width="3.5rem"
 		value={formatValue(app.dcStop, 4)}
@@ -95,10 +96,10 @@
 			const parsed = parseValue(text);
 			if (parsed !== null) app.dcStop = parsed;
 		}}
-		aria-label="Sweep stop value"
+		aria-label={t('Sweep stop value')}
 	/>
 	<UnitField
-		prefix="step"
+		prefix={tc('range', 'step')}
 		unit={sweptUnit}
 		width="3.5rem"
 		value={formatValue(app.dcStep, 4)}
@@ -106,16 +107,16 @@
 			const parsed = parseValue(text);
 			if (parsed !== null) app.dcStep = parsed;
 		}}
-		aria-label="Sweep step"
+		aria-label={t('Sweep step')}
 	/>
 	<!-- How many points that is, or what is wrong with it, before Run is pressed. -->
 	{#if 'error' in app.dcPlan}
 		<span class="shrink-0 text-2xs text-danger" title={app.dcPlan.error} role="status">
-			invalid
+			{t('invalid')}
 		</span>
 	{:else}
-		<span class="shrink-0 font-mono text-2xs text-muted" title="Points in the sweep">
-			{app.dcPlan.values.length} pts
+		<span class="shrink-0 font-mono text-2xs text-muted" title={t('Points in the sweep')}>
+			{tn(app.dcPlan.values.length, '{count} pt', '{count} pts')}
 		</span>
 	{/if}
 {:else}
@@ -125,15 +126,15 @@
 		is watched through, and what Single captures one of.
 	-->
 	<UnitField
-		prefix="window"
+		prefix={tc('time', 'window')}
 		unit="s"
-		title="Simulated time across the screen"
+		title={t('Simulated time across the screen')}
 		value={formatValue(app.stopTime, 3)}
 		commit={(text) => {
 			const parsed = positive(text);
 			if (parsed !== null) app.setStopTime(parsed);
 		}}
-		aria-label="Timebase"
+		aria-label={t('Timebase')}
 	/>
 {/if}
 
@@ -144,7 +145,7 @@
 	with it.
 -->
 <UnitField
-	prefix="at"
+	prefix={tc('temperature', 'at')}
 	unit="°C"
 	width="2.5rem"
 	value={String(app.temperature)}
@@ -152,7 +153,7 @@
 		const parsed = Number(text);
 		if (text.trim() !== '' && Number.isFinite(parsed)) app.setTemperature(parsed);
 	}}
-	aria-label="Circuit temperature"
+	aria-label={t('Circuit temperature')}
 />
 
 <!--
@@ -165,8 +166,8 @@
 		items={LOGIC_FAMILIES}
 		value={app.logicFamily}
 		onChange={(value) => app.setLogicFamily(value)}
-		aria-label="Logic family"
-		title="Logic voltage levels"
+		aria-label={t('Logic family')}
+		title={t('Logic voltage levels')}
 	/>
 {/if}
 
@@ -184,10 +185,10 @@
 		app.setSample(0);
 	}}
 	title={app.sample > 0
-		? `Sample #${app.sample}. Click: new sample. Right-click: nominal values.`
-		: 'Use random part values within each tolerance'}
+		? t('Sample #{number}. Click: new sample. Right-click: nominal values.', { number: app.sample })
+		: t('Use random part values within each tolerance')}
 >
-	{app.sample > 0 ? `sample #${app.sample}` : 'nominal'}
+	{app.sample > 0 ? t('sample #{number}', { number: app.sample }) : tc('part values', 'nominal')}
 </Button>
 
 <!--
@@ -200,8 +201,8 @@
 	class="tabular-nums"
 	onclick={() => app.setSweep(app.sweepCount > 0 ? 0 : 25)}
 	title={app.sweepCount > 0
-		? `${app.sweepCount} samples. The band shows their spread.`
-		: 'Run 25 samples and shade their spread'}
+		? tn(app.sweepCount, '{count} sample. The band shows its spread.', '{count} samples. The band shows their spread.')
+		: t('Run 25 samples and shade their spread')}
 >
-	{app.sweepCount > 0 ? `×${app.sweepCount}` : 'sweep'}
+	{app.sweepCount > 0 ? `×${app.sweepCount}` : tc('button', 'sweep')}
 </Button>

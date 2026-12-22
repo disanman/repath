@@ -21,6 +21,7 @@ import {
 	type PartGroup,
 	type Wire
 } from './schematic/model';
+import { t } from './i18n';
 import { registerBlocks } from './schematic/blocks';
 import { probePin } from './schematic/nets';
 import { compactTrigger, readTrigger } from './trigger';
@@ -96,7 +97,7 @@ async function inflate(bytes: Uint8Array): Promise<Uint8Array | null> {
 		total += value.length;
 		if (total > MAX_LINK_BYTES) {
 			await reader.cancel();
-			throw new Error('The link unpacks to far more data than a circuit. It was not opened.');
+			throw new Error(t('The link unpacks to far more data than a circuit. It was not opened.'));
 		}
 		pieces.push(value);
 	}
@@ -123,7 +124,10 @@ export const LONG_LINK = 8000;
 /** What to tell someone about a link before they paste it somewhere, or null. */
 export function linkWarning(url: string): string | null {
 	if (url.length <= LONG_LINK) return null;
-	return `The link is ${url.length.toLocaleString('en')} characters. Some apps cut links longer than ${LONG_LINK.toLocaleString('en')}. If it arrives damaged, send the file (File → Save to file).`;
+	return t(
+		'The link is {length} characters. Some apps cut links longer than {limit}. If it arrives damaged, send the file (File → Save to file).',
+		{ length: url.length.toLocaleString('en'), limit: LONG_LINK.toLocaleString('en') }
+	);
 }
 
 /**
@@ -349,10 +353,10 @@ function compact(circuit: SharedCircuit): unknown {
 	};
 }
 
-/** Why a link is refused, in terms of the link rather than of the code. */
+/** Why a link is refused, in terms of the link rather than of the code. What is damaged stays in English: it is for a bug report. */
 class Damaged extends Error {
 	constructor(what: string) {
-		super(`The link is damaged (${what}). Nothing was opened.`);
+		super(t('The link is damaged ({what}). Nothing was opened.', { what }));
 	}
 }
 
@@ -527,7 +531,7 @@ function expand(raw: unknown): SharedCircuit {
 			? defined.has(kind)
 			: isKnownKind(migrateInstance({ id: '', kind, name: '', x: 0, y: 0, rotation: 0, params: {} }).kind);
 	for (const [kind] of [...(data.i ?? []), ...(data.b ?? []).flatMap((block) => block[2])]) {
-		if (!known(kind)) throw new Error(`The link has a part type this version does not know (${kind}).`);
+		if (!known(kind)) throw new Error(t('The link has a part type this version does not know ({kind}).', { kind }));
 	}
 
 	let counter = 0;
@@ -602,7 +606,7 @@ export async function encodeCircuit(circuit: SharedCircuit): Promise<string> {
 /** Decode a fragment produced by `encodeCircuit`. Throws on anything malformed. */
 export async function decodeCircuit(fragment: string): Promise<SharedCircuit> {
 	const text = fragment.startsWith('#') ? fragment.slice(1) : fragment;
-	if (!text.startsWith(PREFIX)) throw new Error('That is not a repath link.');
+	if (!text.startsWith(PREFIX)) throw new Error(t('That is not a repath link.'));
 
 	const mode = text[1];
 	const payload = fromBase64Url(text.slice(2));
@@ -610,12 +614,12 @@ export async function decodeCircuit(fragment: string): Promise<SharedCircuit> {
 	let bytes: Uint8Array;
 	if (mode === 'z') {
 		const expanded = await inflate(payload);
-		if (!expanded) throw new Error('This browser cannot decompress that link.');
+		if (!expanded) throw new Error(t('This browser cannot decompress that link.'));
 		bytes = expanded;
 	} else if (mode === 'u') {
 		bytes = payload;
 	} else {
-		throw new Error('That link is in a format repath does not recognise.');
+		throw new Error(t('That link is in a format repath does not recognise.'));
 	}
 
 	return expand(JSON.parse(new TextDecoder().decode(bytes)));
