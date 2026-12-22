@@ -670,11 +670,17 @@ function compileFresh(
 	for (const instance of schematic.instances) {
 		if (netNameOf(instance) !== null) namesakes.set(named(instance), (namesakes.get(named(instance)) ?? 0) + 1);
 	}
+	// One on a wire between two parts is not a slip: it says what the net is called.
+	const joins = (label: Instance) => {
+		const index = connectivity.netOfPin.get(pinKey(label.id, 'p'));
+		const pins = index === undefined ? [] : connectivity.nets[index].pins;
+		return pins.filter((ref) => ref.instance.kind !== 'label' && ref.instance.kind !== 'probe').length > 1;
+	};
 	for (const instance of schematic.instances) {
 		if (instance.kind !== 'label') continue;
 		const net = netNameOf(instance);
 		if (net === null) warnings.push(`${instance.name} has no name, so it joins nothing.`);
-		else if (!isGroundName(net) && namesakes.get(named(instance)) === 1) {
+		else if (!isGroundName(net) && namesakes.get(named(instance)) === 1 && !joins(instance)) {
 			warnings.push(`${instance.name} is the only point named ${net}, so it joins nothing.`);
 		}
 	}
@@ -1448,24 +1454,35 @@ function compileFresh(
 					tc1: num(instance, 'tc1', 0) * 1e-6
 				});
 				break;
-			case 'capacitor':
+			case 'capacitor': {
+				const initial = num(instance, 'initial_voltage', 0);
 				components.push({
 					type: 'capacitor',
 					name,
 					a: analogOf(instance, 'a'),
 					b: analogOf(instance, 'b'),
-					capacitance: drawn(instance, 'capacitance', num(instance, 'capacitance', 1e-6), seed)
+					capacitance: drawn(instance, 'capacitance', num(instance, 'capacitance', 1e-6), seed),
+					// Pinned only when the drawing asks for it. Sent as zero, every
+					// capacitor in every circuit would start flat instead of at the
+					// operating point, which is `uic` imposed on circuits that never
+					// asked for it — a supply across two capacitors would begin from a
+					// short rather than from 9 V.
+					...(initial !== 0 ? { initial_voltage: initial } : {})
 				});
 				break;
-			case 'inductor':
+			}
+			case 'inductor': {
+				const initial = num(instance, 'initial_current', 0);
 				components.push({
 					type: 'inductor',
 					name,
 					a: analogOf(instance, 'a'),
 					b: analogOf(instance, 'b'),
-					inductance: drawn(instance, 'inductance', num(instance, 'inductance', 1e-3), seed)
+					inductance: drawn(instance, 'inductance', num(instance, 'inductance', 1e-3), seed),
+					...(initial !== 0 ? { initial_current: initial } : {})
 				});
 				break;
+			}
 			case 'varcap': {
 				const least = Math.max(num(instance, 'minimum', 10e-12), 0);
 				const most = Math.max(num(instance, 'maximum', 365e-12), least);
@@ -2499,6 +2516,29 @@ function compileFresh(
 		connectivity,
 		portFlow
 	};
+}
+
+/**
+ * The same netlist with no seeded starting states.
+ *
+ * An initial condition is a statement about the start of a transient. The engine
+ * pins it in `Mode::OperatingPoint` as well, which is what lets a seed work
+ * without a run that skips the operating point — and also means a DC sweep or an
+ * AC bias point built from the same netlist would hold that part at its seeded
+ * value at every point, where SPICE's `.ic` leaves `.dc` and `.ac` alone. Those
+ * two analyses take the netlist without them.
+ */
+export function withoutInitialConditions(netlist: unknown): unknown {
+	const typed = netlist as { components?: Array<Record<string, unknown>> };
+	if (!typed || !Array.isArray(typed.components)) return netlist;
+	let changed = false;
+	const components = typed.components.map((component) => {
+		if (!('initial_voltage' in component) && !('initial_current' in component)) return component;
+		changed = true;
+		const { initial_voltage: _v, initial_current: _i, ...rest } = component;
+		return rest;
+	});
+	return changed ? { ...typed, components } : netlist;
 }
 
 /** Signal label the engine will use for a net's voltage, e.g. `v(n3)`. */

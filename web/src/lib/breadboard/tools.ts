@@ -13,14 +13,13 @@
  * in a source; without one they lay the table out from the app.
  */
 
-import type { EditorPointer, EditorWheel, Painter, Tool, ToolContext } from '../canvas';
+import type { EditorPointer, EditorWheel, Tool, ToolContext } from '../canvas';
 import { recentParts } from '../parts/recent.svelte';
 import { app } from '../state.svelte';
 import { dragTo, rangeOf, wheelTo } from '../ui/knob/knob';
-import { currentTheme } from '../schematic/draw';
 import { defaultParams, knobOf, nextName, type Instance, type Point, type Rotation } from '../schematic/model';
 import { PITCH } from './board';
-import { BOARD_COLOURS, HOLE_SIZE, JUMPER_INK, buttonAt, drawPart, markEnd, partBody, type BreadboardView } from './draw';
+import { buttonAt, partBody, type BreadboardView } from './draw';
 import {
 	bendIndex,
 	bentPlacement,
@@ -37,8 +36,15 @@ import {
 import { footprintOf } from './footprints';
 import { createHoverTool, type Hovered } from './hover';
 import { plugRefusal, type Breadboard, type LegEnd, type Placement } from './lower';
+import { drawPreview, type BoardPreview, type PreviewEnd } from './preview';
 import { keptBreadboard } from './stored';
 import { endPoint, holeAt, layTable, type Table } from './table';
+
+/** Where a press or a wheel turn is: the point of the table it lands on, and the point of the screen it is at. */
+export interface PointAt {
+	world: Point;
+	screen: Point;
+}
 
 export interface BoardSource {
 	/** The table as it is drawn; laid out from the app when not given. */
@@ -49,6 +55,26 @@ export interface BoardSource {
 	say?(text: string): void;
 	/** What is under the pointer, for the readout. */
 	hover?(hovered: Hovered | null): void;
+	/**
+	 * What is under a point, where the view sees better than the table does. A
+	 * ray from a camera meets a jumper arching over a push button before it
+	 * meets the button, and a tall part at a point of the table behind where
+	 * it stands. The tools take the answer as it is: a press on a part, a leg,
+	 * a jumper, a bend or a hole, and a push button or a pot reached for
+	 * during a run. The flat view gives none, and the tools ask the table for
+	 * what is under the point (`pickAt`).
+	 */
+	pick?(at: PointAt): Pick | null;
+}
+
+/** A tool of the board: besides what a tool is, what it would show over the board now. */
+export interface BoardTool extends Tool {
+	/**
+	 * What the tool previews at this moment, or null with none: the part or
+	 * jumper being dragged or placed, the ends it would light, a finger's inset.
+	 * The tool draws it on the flat board itself; another view draws it its own way.
+	 */
+	preview(): BoardPreview | null;
 }
 
 /** The board as the tools see it, or null with none shown. */
@@ -84,52 +110,9 @@ function refusedEnds(breadboard: Breadboard, ends: readonly LegEnd[], part: stri
 	return refused;
 }
 
-/** Strips lit for where ends would go, each in the accent, or the danger colour where it would be refused. */
-function markEnds(painter: Painter, view: BreadboardView, ends: readonly LegEnd[], refused: ReadonlySet<LegEnd>): void {
-	for (const end of ends) markEnd(painter, view, end, refused.has(end) ? view.theme.danger : view.theme.accent);
-}
-
-/** Holes drawn this many screen pixels apart in the inset. */
-const INSET_PITCH = 14;
-/** The inset's radius, and how far above the finger it sits, in screen pixels. */
-const INSET_RADIUS = 46;
-const INSET_RISE = 86;
-
-/**
- * A magnified view of the holes under a finger, above it: a hole is too small
- * to see past the fingertip that is on it at most zooms.
- */
-function drawInset(painter: Painter, table: Table, world: Point, screen: Point): void {
-	const theme = currentTheme();
-	const unit = painter.unit;
-	const centre = painter.viewport.toWorld({ x: screen.x, y: screen.y - INSET_RISE });
-	const radius = INSET_RADIUS * unit;
-	const factor = (INSET_PITCH * unit) / PITCH;
-	painter.circle(centre, radius, { color: BOARD_COLOURS.plastic }, { color: theme.accent, width: 1.5 });
-	let nearest: { at: Point; d: number } | null = null;
-	for (const at of table.holes.values()) {
-		const d = Math.hypot(at.x - world.x, at.y - world.y);
-		if (d * factor > radius - HOLE_SIZE * factor) continue;
-		if (!nearest || d < nearest.d) nearest = { at, d };
-		const side = HOLE_SIZE * factor;
-		const x = centre.x + (at.x - world.x) * factor;
-		const y = centre.y + (at.y - world.y) * factor;
-		painter.rect({ x: x - side / 2, y: y - side / 2, w: side, h: side }, { color: BOARD_COLOURS.hole });
-	}
-	if (nearest && nearest.d <= PITCH / 2) {
-		const side = HOLE_SIZE * factor * 1.8;
-		const x = centre.x + (nearest.at.x - world.x) * factor;
-		const y = centre.y + (nearest.at.y - world.y) * factor;
-		painter.rect({ x: x - side / 2, y: y - side / 2, w: side, h: side }, undefined, { color: theme.accent, width: 2 });
-	}
-	painter.dot(centre, 2, { color: theme.accent });
-}
-
-/** A jumper being drawn or moved, as it will lie. */
-function drawJumperPreview(painter: Painter, points: readonly Point[], colour: string): void {
-	const scale = painter.viewport.scale;
-	painter.polyline(points, { color: '#15181d', width: 6.5 * scale, alpha: 0.8 });
-	painter.polyline(points, { color: colour, width: 4.5 * scale, alpha: 0.9 });
+/** Each end of `ends` as the preview lights it: the accent, or the danger colour where a hole would refuse it. */
+function previewEnds(ends: readonly LegEnd[], refused: ReadonlySet<LegEnd>): PreviewEnd[] {
+	return ends.map((end) => ({ end, refused: refused.has(end) }));
 }
 
 type Gesture =
@@ -143,7 +126,7 @@ type Gesture =
 	| { mode: 'press' };
 
 /** The board's own tool: see the top of this file. */
-export function createBoardTool(source: BoardSource = {}): Tool {
+export function createBoardTool(source: BoardSource = {}): BoardTool {
 	let gesture: Gesture = { mode: 'idle' };
 	/** Where the pointer is, in the world and on screen, and whether it is a finger: for the inset. */
 	let pointerAt: { world: Point; screen: Point; touch: boolean } | null = null;
@@ -168,20 +151,40 @@ export function createBoardTool(source: BoardSource = {}): Tool {
 		if (text) source.say?.(text);
 	};
 
-	function pick(board: { table: Table; breadboard: Breadboard }, point: Point, ctx: ToolContext): Pick | null {
+	/** What is under a point: as the view says, or failing a view that says, as the table does. */
+	function pick(board: { table: Table; breadboard: Breadboard }, at: PointAt, ctx: ToolContext): Pick | null {
+		if (source.pick) return source.pick(at);
 		const placements = new Map(board.breadboard.placements.map((p) => [p.part, p] as const));
-		return pickAt(board.table, board.breadboard, app.schematic, point, ctx.tolerance, (instance) =>
+		return pickAt(board.table, board.breadboard, app.schematic, at.world, ctx.tolerance, (instance) =>
 			partBody(board.table, placements.get(instance.id), instance)
 		);
 	}
 
+	/** The part of an id, if it is a part of the document. */
+	const instanceOf = (id: string) => app.schematic.instances.find((i) => i.id === id);
+
+	/**
+	 * The push button under a point: during a run it is what is reached for,
+	 * not a leg under it. A view that says what is under the point is asked,
+	 * and a jumper over the button is then what is there.
+	 */
+	function buttonUnder(board: { table: Table; breadboard: Breadboard }, at: PointAt, under: Pick | null): string | null {
+		if (!source.pick) return buttonAt(board.table, board.breadboard, app.schematic, at.world);
+		const part = under && (under.kind === 'part' || under.kind === 'leg') ? instanceOf(under.part) : undefined;
+		return part?.kind === 'pushbutton' ? part.id : null;
+	}
+
 	/** The part with a knob whose body is under a point: during a run the knob is what is reached for, not a leg under it. */
-	function knobAt(board: { table: Table; breadboard: Breadboard }, point: Point, ctx: ToolContext): Instance | null {
+	function knobUnder(board: { table: Table; breadboard: Breadboard }, at: PointAt, under: Pick | null, ctx: ToolContext): Instance | null {
+		if (source.pick) {
+			const part = under && (under.kind === 'part' || under.kind === 'leg') ? instanceOf(under.part) : undefined;
+			return part && knobOf(part) ? part : null;
+		}
 		const placements = new Map(board.breadboard.placements.map((p) => [p.part, p] as const));
 		for (const instance of [...app.schematic.instances].reverse()) {
 			if (!knobOf(instance)) continue;
 			const body = partBody(board.table, placements.get(instance.id), instance);
-			if (body?.hit(point, ctx.tolerance)) return instance;
+			if (body?.hit(at.world, ctx.tolerance)) return instance;
 		}
 		return null;
 	}
@@ -193,17 +196,19 @@ export function createBoardTool(source: BoardSource = {}): Tool {
 
 	/** During a run a press operates: a push button is held, a pot is turned. */
 	function operate(pointer: EditorPointer, ctx: ToolContext, board: { table: Table; breadboard: Breadboard }) {
-		const button = buttonAt(board.table, board.breadboard, app.schematic, pointer.world);
+		// A view that picks asks once, and its answer is all three of: the button, the knob, the part read.
+		const seen = source.pick ? source.pick(pointer) : null;
+		const button = buttonUnder(board, pointer, seen);
 		if (button) {
 			app.pressButton(button);
 			gesture = { mode: 'press' };
 			return;
 		}
-		const part = knobAt(board, pointer.world, ctx);
+		const part = knobUnder(board, pointer, seen, ctx);
 		const knob = part && knobOf(part);
 		if (!part || !knob) {
 			// Anything else is picked to be read, as on the schematic: the Uno for its serial output.
-			const under = pick(board, pointer.world, ctx);
+			const under = source.pick ? seen : pick(board, pointer, ctx);
 			if (under?.kind === 'part' || under?.kind === 'leg') app.selection = [under.part];
 			else if (under?.kind === 'jumper' || under?.kind === 'jumper-end' || under?.kind === 'bend') {
 				app.selection = [under.jumper];
@@ -223,7 +228,7 @@ export function createBoardTool(source: BoardSource = {}): Tool {
 		};
 	}
 
-	return {
+	const tool: BoardTool = {
 		name: 'board',
 		cursor: 'default',
 
@@ -235,7 +240,7 @@ export function createBoardTool(source: BoardSource = {}): Tool {
 			startedOn = board.breadboard;
 			// The primary button or a finger; a right-click turns what it is on.
 			if (pointer.button === 2) {
-				const under = !app.locked && pick(board, pointer.world, ctx);
+				const under = !app.locked && pick(board, pointer, ctx);
 				if (under && under.kind === 'part') {
 					app.selection = [under.part];
 					app.rotateSelection();
@@ -247,7 +252,7 @@ export function createBoardTool(source: BoardSource = {}): Tool {
 
 			// With the jumper tool in hand, a hole is where a jumper starts, whatever is beside it.
 			const hole = app.tool.mode === 'wire' ? holeAt(board.table, board.breadboard, pointer.world) : null;
-			const under: Pick | null = hole ? { kind: 'hole', end: hole } : pick(board, pointer.world, ctx);
+			const under: Pick | null = hole ? { kind: 'hole', end: hole } : pick(board, pointer, ctx);
 			if (!under) {
 				app.selection = [];
 				return reset(ctx);
@@ -421,7 +426,7 @@ export function createBoardTool(source: BoardSource = {}): Tool {
 			// A pot under the pointer during a run turns, a notch a step.
 			if (!app.locked || wheel.ctrl || gesture.mode !== 'idle') return false;
 			const board = current(source);
-			const part = board && knobAt(board, wheel.world, ctx);
+			const part = board && knobUnder(board, wheel, source.pick ? source.pick(wheel) : null, ctx);
 			const knob = part && knobOf(part);
 			if (!part || !knob) return false;
 			const value = wheelTo(Number(part.params[knob.key]), wheel.deltaY, rangeOf(knob.min, knob.max), wheel.shift);
@@ -429,36 +434,41 @@ export function createBoardTool(source: BoardSource = {}): Tool {
 			return true;
 		},
 
-		drawOverlay(painter) {
-			const view = source.view?.();
+		preview() {
 			const board = current(source);
-			if (!view || !board) return;
+			if (!board) return null;
 			const { breadboard, table } = board;
+			// The end a finger is dragging: what its inset is centred on.
 			let end: Point | null = null;
+			let preview: BoardPreview | null = null;
 			switch (gesture.mode) {
 				case 'move':
 				case 'bend': {
 					const part = placed(breadboard, gesture.part);
 					if (!part || !gesture.preview) break;
-					drawPart(painter, view, gesture.preview, part.instance);
 					const ends = Object.values(gesture.preview.legs);
-					markEnds(painter, view, ends, refusedEnds(breadboard, ends, gesture.part, null));
+					preview = {
+						part: { instance: part.instance, placement: gesture.preview },
+						ends: previewEnds(ends, refusedEnds(breadboard, ends, gesture.part, null))
+					};
 					if (gesture.mode === 'bend') end = endPoint(table, gesture.preview.legs[gesture.leg]);
 					break;
 				}
 				case 'rejumper': {
 					const id = gesture.jumper;
 					const jumper = breadboard.jumpers.find((j) => j.id === id);
-					const preview = gesture.preview;
-					if (!jumper || !preview) break;
-					const path = jumperPath(table, { ...jumper, ...preview });
-					if (path) drawJumperPreview(painter, path, JUMPER_INK[jumper.colour]);
-					const moved = preview[gesture.end];
-					const refused = refusedEnds(breadboard, [moved], null, jumper.id);
+					const moved = gesture.preview;
+					if (!jumper || !moved) break;
+					const path = jumperPath(table, { ...jumper, ...moved });
+					const tip = moved[gesture.end];
+					const refused = refusedEnds(breadboard, [tip], null, jumper.id);
 					// Both ends in one hole is refused on release too.
-					if (sameEnd(moved, preview[gesture.end === 'from' ? 'to' : 'from'])) refused.add(moved);
-					markEnds(painter, view, [moved], refused);
-					end = endPoint(table, moved);
+					if (sameEnd(tip, moved[gesture.end === 'from' ? 'to' : 'from'])) refused.add(tip);
+					preview = {
+						jumper: path ? { path, colour: jumper.colour } : undefined,
+						ends: previewEnds([tip], refused)
+					};
+					end = endPoint(table, tip);
 					break;
 				}
 				case 'bend-point': {
@@ -468,7 +478,7 @@ export function createBoardTool(source: BoardSource = {}): Tool {
 					const bends = [...(jumper.bends ?? [])];
 					bends[gesture.index] = gesture.at;
 					const path = jumperPath(table, { ...jumper, bends });
-					if (path) drawJumperPreview(painter, path, JUMPER_INK[jumper.colour]);
+					preview = { jumper: path ? { path, colour: jumper.colour } : undefined, ends: [] };
 					break;
 				}
 				case 'jumper': {
@@ -476,16 +486,26 @@ export function createBoardTool(source: BoardSource = {}): Tool {
 					if (!from || !gesture.to) break;
 					const to = holeAt(table, breadboard, gesture.to);
 					const tip = (to && endPoint(table, to)) ?? gesture.to;
-					drawJumperPreview(painter, [from, tip], JUMPER_INK[app.jumperColour]);
 					const ends: LegEnd[] = to ? [gesture.from, to] : [gesture.from];
-					markEnds(painter, view, ends, refusedEnds(breadboard, ends, null, null));
+					preview = {
+						jumper: { path: [from, tip], colour: app.jumperColour },
+						ends: previewEnds(ends, refusedEnds(breadboard, ends, null, null))
+					};
 					end = tip;
 					break;
 				}
 			}
-			if (end && pointerAt?.touch) drawInset(painter, table, end, pointerAt.screen);
+			if (preview && end && pointerAt?.touch) preview.inset = { at: end, finger: pointerAt.screen };
+			return preview;
+		},
+
+		drawOverlay(painter) {
+			const view = source.view?.();
+			const shown = view && tool.preview();
+			if (view && shown) drawPreview(painter, view, shown);
 		}
 	};
+	return tool;
 }
 
 /**
@@ -494,7 +514,7 @@ export function createBoardTool(source: BoardSource = {}): Tool {
  * is seen before it is dropped. `R` or the right button turns it first. An
  * Uno has no legs: it is put beside the board.
  */
-export function createBoardPlaceTool(kind: string, source: BoardSource = {}): Tool {
+export function createBoardPlaceTool(kind: string, source: BoardSource = {}): BoardTool {
 	let at: Point | null = null;
 	let touch = false;
 	let rotation: Rotation = 0;
@@ -509,7 +529,7 @@ export function createBoardPlaceTool(kind: string, source: BoardSource = {}): To
 	const drop = (board: { table: Table; breadboard: Breadboard }, point: Point, fromCentre: boolean): Drop | null =>
 		dropLegs(board.table, board.breadboard, kind, point, { rotation, swapped, fromCentre });
 
-	return {
+	const tool: BoardTool = {
 		name: `board-place:${kind}`,
 		cursor: 'crosshair',
 
@@ -564,12 +584,11 @@ export function createBoardPlaceTool(kind: string, source: BoardSource = {}): To
 			return false;
 		},
 
-		drawOverlay(painter) {
-			const view = source.view?.();
+		preview() {
 			const board = current(source);
-			if (!view || !board || !at || !footprintOf(kind)) return;
+			if (!board || !at || !footprintOf(kind)) return null;
 			const dropped = drop(board, at, touch);
-			if (!dropped) return;
+			if (!dropped) return null;
 			const ghost: Instance = {
 				id: 'board/ghost',
 				kind,
@@ -587,10 +606,19 @@ export function createBoardPlaceTool(kind: string, source: BoardSource = {}): To
 							{ ...app.schematic, instances: [...app.schematic.instances, ghost] },
 							{ ...board.breadboard, placements: [...board.breadboard.placements, placement] }
 						)
-					: view.table;
-			drawPart(painter, { ...view, table }, placement, ghost);
+					: undefined;
 			const ends = Object.values(dropped.legs);
-			markEnds(painter, view, ends, refusedEnds(board.breadboard, ends, null, null));
+			return {
+				part: { instance: ghost, placement, table },
+				ends: previewEnds(ends, refusedEnds(board.breadboard, ends, null, null))
+			};
+		},
+
+		drawOverlay(painter) {
+			const view = source.view?.();
+			const shown = view && tool.preview();
+			if (view && shown) drawPreview(painter, view, shown);
 		}
 	};
+	return tool;
 }

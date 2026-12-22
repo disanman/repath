@@ -920,6 +920,22 @@ it shows cannot be edited yet.
    the flat view leaves to `pickAt`. No visible change, nothing 3D.
    *Checked by:* the existing tool and drawing tests, unchanged in what they
    assert.
+   *Done in the previews' pull request.* `breadboard/preview.ts` has
+   `BoardPreview` and `drawPreview`, the flat painter's way of showing one
+   (the ghost part, the strips lit with the ends a hole would refuse, the
+   jumper, the inset). `createBoardTool` and `createBoardPlaceTool` return a
+   `BoardTool`: a `Tool` with `preview()`, and their `drawOverlay` is
+   `drawPreview` of it. `BoardSource.pick(at)` takes the table point and the
+   screen point, not a pointer, because a wheel turn over a pot has no pointer;
+   an `EditorPointer` and an `EditorWheel` both fit. A source that picks is
+   believed in everything the tools ask of the table during a press: the part,
+   leg, jumper, bend or hole pressed, the part a right click turns, and, during
+   a run, the push button held and the pot turned, by drag and by wheel. The
+   jumper tool still starts from `holeAt(pointer.world)`, since a 3D press
+   always has a table point. What a drag moves by is still the difference of
+   `pointer.world`: the plane that makes it right is step 7's. Before the
+   change, the tools' overlay, previews, hover and refusals were pinned by
+   tests that pass on the old code and on the new.
 6. **The pointer bookkeeping out of `CanvasEditor`.** `canvas/pointers.ts`
    with a navigator; `CanvasEditor` uses it. No visible change, nothing 3D.
    *Checked by:* the schematic's and the board's tool tests and browser

@@ -11,6 +11,41 @@ early entries point at those instead.
 
 ---
 
+## 21 December 2026 — repath from the command line
+
+**A circuit can be checked and run without the browser.** `repath check` lists
+what is wrong with a file, and `repath run` simulates it and prints levels,
+averages, currents and frequencies, or the corner of a filter. It reads the
+files the app saves. For now it is run from a checkout: see the README.
+
+**A circuit can be written as text.** `repath build` takes a description of the
+parts and what each pin is on, and makes a file the app opens, drawn and
+labelled.
+
+**A label that names a wire is not a mistake.** One label on a wire between two
+parts says what the net is called, and no longer warns that it joins nothing.
+([#141](https://github.com/repath-sim/repath/pull/141))
+
+---
+
+## 21 December 2026 — A capacitor that can start charged
+
+**A capacitor has an initial voltage, and an inductor an initial current.** Set
+either in the inspector and the run starts with that part in that state, as
+though it had been charged on the bench. Zero, the default, leaves the start to
+the operating point, which is what every circuit got before.
+
+It is the difference between a drawing and a circuit for anything with a still
+answer and a moving one. A symmetric astable answers the DC solve with both
+transistors conducting and sits there for ever, because the parts on screen are
+exactly equal; seed one capacitor at a volt and the same drawing runs. Measured
+on the astable in the circuits lab: 210 Hz in the browser, against 211 Hz from
+the same netlist run headless and 212 Hz from ngspice.
+
+[#112](https://github.com/repath-sim/repath/pull/112)
+
+---
+
 ## 19 December 2026 — Hover and select in the 3D preview
 
 **The 3D preview answers the pointer.** A hole under the pointer says its
