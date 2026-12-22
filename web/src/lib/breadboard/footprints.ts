@@ -69,6 +69,22 @@ export const FOOTPRINTS: Readonly<Record<string, Footprint>> = {
 			]
 		}
 	},
+	// A TO-92 with its legs spread to the holes: 1, 2 and 3 from the left, seen from its flat side.
+	temperature: {
+		legs: [
+			{ name: 'VCC', pin: 'VCC' },
+			{ name: 'OUT', pin: 'OUT' },
+			{ name: 'GND', pin: 'GND' }
+		],
+		shape: {
+			kind: 'rigid',
+			at: [
+				{ col: 0, row: 0 },
+				{ col: 1, row: 0 },
+				{ col: 2, row: 0 }
+			]
+		}
+	},
 	// Three legs in a row, 0.2 in apart.
 	potentiometer: {
 		legs: [

@@ -156,3 +156,16 @@ void loop() {
   Serial.println(analogRead(A0));
   delay(100);
 }`;
+
+export const THERMOMETER_SKETCH = `// Thermometer: a TMP36 on A0, 500 mV at 0 degrees C and 10 mV more for each degree.
+
+void setup() {
+  Serial.begin(9600);
+}
+
+void loop() {
+  float volts = analogRead(A0) * 5.0 / 1024;
+  float celsius = (volts - 0.5) * 100;
+  Serial.println(celsius, 1);
+  delay(100);
+}`;

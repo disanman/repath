@@ -76,6 +76,12 @@ const PIN_FLOW: Record<string, Array<[pin: string, sign: number, series?: string
 	lamp: [['a', -1], ['b', 1]],
 	// Its load on the supply, a resistor from VCC to GND under its own name.
 	servo: [['VCC', -1], ['GND', 1]],
+	// What it draws for itself, and what its output gives, out of the supply.
+	temperature: [
+		['VCC', -1, ':rail'],
+		['GND', 1, ':icc'],
+		['OUT', 1]
+	],
 	// Common to NO first, so a thrown changeover animates along the side it is on.
 	spdt: [['com', -1], ['no', 1], ['com', -1, ':nc'], ['nc', 1, ':nc']],
 	relay: [
