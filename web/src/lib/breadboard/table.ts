@@ -83,7 +83,7 @@ export function layTable(schematic: Schematic, breadboard: Breadboard): Table {
 	const below = first.y + BOARD_BODY.y + BOARD_BODY.h + GAP;
 	const middle = first.y + BOARD_BODY.y + BOARD_BODY.h / 2;
 
-	const above = first.y + BOARD_BODY.y - GAP;
+	const above = Math.min(first.y, ...breadboard.boards.map((board) => board.y)) + BOARD_BODY.y - GAP;
 	const lattice = (x: number, y: number): Point => ({
 		x: Math.round(x / PITCH) * PITCH,
 		y: Math.round(y / PITCH) * PITCH
@@ -96,7 +96,7 @@ export function layTable(schematic: Schematic, breadboard: Breadboard): Table {
 		if (!shape) continue;
 		let at: Point;
 		if (moduleOf(instance.kind)) {
-			// In a row over the board, from its left, the sockets towards it.
+			// In a row over the highest board, from its left, the sockets towards it.
 			at = lattice(first.x + BOARD_BODY.x + across - shape.body.x, above - (shape.body.y + shape.body.h));
 			across += shape.body.w + GAP;
 		} else {
