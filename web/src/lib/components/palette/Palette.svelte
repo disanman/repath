@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { ChevronRight, Plus } from '@lucide/svelte';
-	import { SECTIONS, searchParts, sectionLabel, type PartEntry, type SectionId } from '$lib/parts/library';
+	import { t, tr } from '$lib/i18n';
+	import { partName, SECTIONS, searchParts, sectionLabel, type PartEntry, type SectionId } from '$lib/parts/library';
 	import { SUBCIRCUIT_PREFIX } from '$lib/schematic/model';
 	import { allParts, isArmed, pickPart, removeDrawingPart } from '$lib/parts/drawing';
 	import { Disclosure, SearchField, toasts } from '$lib/ui';
@@ -140,7 +141,7 @@
 	}
 
 	const tip = (part: PartEntry) =>
-		[part.label, part.description, part.caveat, removable(part) ? 'Right-click to delete' : '']
+		[partName(part), tr(part.description), part.caveat && tr(part.caveat), removable(part) && t('Right-click to delete')]
 			.filter(Boolean)
 			.join(' — ');
 </script>
@@ -149,7 +150,7 @@
 
 {#snippet tile(part: PartEntry)}
 	<PartTile
-		label={part.label}
+		label={partName(part)}
 		title={tip(part)}
 		active={isArmed(app, part.kind)}
 		disabled={(app.locked && part.kind !== 'probe') || app.viewOnly}
@@ -175,8 +176,8 @@
 			bind:element={searchInput}
 			bind:value={query}
 			onkeydown={onSearchKey}
-			placeholder="Find a part…"
-			aria-label="Find a part"
+			placeholder={t('Find a part…')}
+			aria-label={t('Find a part')}
 			aria-controls="part-results"
 			aria-activedescendant={results.length ? `part-result-${active}` : undefined}
 		>
@@ -192,7 +193,7 @@
 				A list rather than tiles: a result has to say what it is, and a name
 				under a 46-pixel icon cannot tell a 7400 from a 7402.
 			-->
-			<div id="part-results" role="listbox" aria-label="Parts found" class="flex flex-col gap-0.5">
+			<div id="part-results" role="listbox" aria-label={t('Parts found')} class="flex flex-col gap-0.5">
 				{#each results as part, i (part.kind)}
 					<!-- svelte-ignore a11y_click_events_have_key_events -->
 					<div
@@ -208,15 +209,15 @@
 					>
 						<PartIcon kind={part.kind} class="h-[26px] w-[34px]" />
 						<div class="flex min-w-0 flex-col">
-							<span class="truncate text-ui">{part.label}</span>
+							<span class="truncate text-ui">{partName(part)}</span>
 							<span class="truncate text-3xs text-muted">
-								{sectionLabel(part.section)}{part.description ? ` · ${part.description}` : ''}
+								{tr(sectionLabel(part.section))}{part.description ? ` · ${tr(part.description)}` : ''}
 							</span>
 						</div>
 					</div>
 				{:else}
 					<p class="m-0 px-1 py-4 text-center text-2xs text-muted">
-						No match for “{query.trim()}”.
+						{t('No match for “{query}”.', { query: query.trim() })}
 					</p>
 				{/each}
 			</div>
@@ -231,8 +232,8 @@
 							until a jumper is in the hand.
 						-->
 						<PartTile
-							label={app.onBoard ? 'Jumper' : 'Wire'}
-							title={app.onBoard ? 'Draw a jumper from a hole to a hole (W)' : 'Draw a wire, or branch off a wire (W)'}
+							label={app.onBoard ? t('Jumper') : t('Wire')}
+							title={app.onBoard ? t('Draw a jumper from a hole to a hole (W)') : t('Draw a wire, or branch off a wire (W)')}
 							active={app.tool.mode === 'wire'}
 							disabled={app.locked || app.viewOnly}
 							onclick={wire}
@@ -258,8 +259,8 @@
 						-->
 						{#if app.inside}
 							<PartTile
-								label="Port"
-								title="Block terminal: each port is a pin on the box"
+								label={t('Port')}
+								title={t('Block terminal: each port is a pin on the box')}
 								active={isArmed(app, 'port')}
 								onclick={() => pick('port')}
 							>
@@ -274,7 +275,7 @@
 				{#if recent.length > 0}
 					<section>
 						<h3 class="m-0 px-0.5 py-1 eyebrow">
-							Recent
+							{t('Recent')}
 						</h3>
 						<div class="grid grid-cols-[repeat(auto-fill,minmax(58px,1fr))] gap-1">
 							{#each recent as part (part.kind)}
@@ -298,22 +299,22 @@
 							triggerClass="group flex w-full cursor-pointer items-center gap-1 rounded border-0 bg-transparent px-0.5 py-1 text-left eyebrow hover:text-fg"
 						>
 							{#snippet trigger()}
-								{@render shelfHeading(section.id, section.label, shelf.length)}
+								{@render shelfHeading(section.id, tr(section.label), shelf.length)}
 							{/snippet}
 							<div class="grid grid-cols-[repeat(auto-fill,minmax(58px,1fr))] gap-1">
 								{#each shelf as part, i (part.kind + ':' + part.label + ':' + part.description)}
 									<!-- A long shelf is filed under headings of its own: chips by what they do. -->
 									{#if part.shelf && part.shelf !== shelf[i - 1]?.shelf}
 										<h4 class="col-span-full m-0 mt-1 px-0.5 text-3xs font-medium text-muted first:mt-0">
-											{part.shelf}
+											{tr(part.shelf)}
 										</h4>
 									{/if}
 									{@render tile(part)}
 								{/each}
 								{#if section.id === 'imported'}
 									<PartTile
-										label="Import"
-										title="Paste a SPICE .subckt"
+										label={t('Import')}
+										title={t('Paste a SPICE .subckt')}
 										active={importing}
 										dim
 										onclick={() => (importing = !importing)}

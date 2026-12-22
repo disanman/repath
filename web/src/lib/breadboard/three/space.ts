@@ -31,6 +31,12 @@ export const PCB_TOP = 1.6 * MM;
 /** The top of an Uno's header sockets, 8.5 mm on its board. */
 export const SOCKET_TOP = PCB_TOP + 8.5 * MM;
 
+/** The places in a list of points, the farthest from an eye first: the order to draw things that are seen through. */
+export function farthestFirst(points: readonly Vec3[], eye: Vec3): number[] {
+	const away = points.map((p) => Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]));
+	return points.map((_, i) => i).sort((a, b) => away[b] - away[a]);
+}
+
 /** A table point at a height, in the scene. */
 export function toScene(point: Point, height = 0): Vec3 {
 	return [point.x, height, point.y];

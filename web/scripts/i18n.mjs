@@ -24,14 +24,26 @@ const locales = join(source, 'lib', 'i18n', 'locales');
 
 /**
  * Tables whose texts stay in English and are shown through `tr`: the file, and
- * which of its properties are read by a person.
+ * which of its properties are read by a person. `beside` narrows it to objects
+ * that have that property too: an example and the parts in it all have a name.
  */
 const TABLES = {
-	'lib/commands/commands.ts': ['label', 'group', 'description']
+	'lib/commands/commands.ts': { say: ['label', 'group', 'description'] },
+	'lib/parts/library.ts': { say: ['label'] },
+	'lib/parts/info.ts': { say: ['description'] },
+	'lib/schematic/model.ts': { say: ['label'], beside: 'group' },
+	'lib/schematic/chips.ts': { say: ['label', 'description', 'caveat'] },
+	'lib/schematic/chips-analog.ts': { say: ['label', 'description', 'caveat'] },
+	'lib/schematic/chips-mcu.ts': { say: ['label', 'description', 'caveat'] },
+	'lib/schematic/chips-memory.ts': { say: ['label', 'description', 'caveat'] },
+	'lib/schematic/symbols.ts': { say: ['description'], beside: 'value' },
+	'lib/examples.ts': { say: ['name', 'description'], beside: 'build' }
 };
+/** Texts the source works out from the circuit, so that no table holds them. */
+const COMPUTED = { 'lib/examples.ts': ['Analog', 'Logic', 'Mixed signal'] };
 
 /** Attributes and props a person reads or hears. */
-const SAID = new Set(['title', 'aria-label', 'aria-description', 'aria-roledescription', 'aria-valuetext', 'placeholder', 'alt', 'label', 'text']);
+const SAID = new Set(['title', 'aria-label', 'aria-description', 'aria-roledescription', 'aria-valuetext', 'placeholder', 'alt', 'label', 'prefix', 'text']);
 
 const files = [];
 (function walk(folder) {
@@ -51,7 +63,7 @@ const problems = [];
 
 const holes = (text) => new Set([...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]));
 /** A text with a word in it: not a unit, a symbol or a class name. */
-const isProse = (text) => /\p{L}{2,}/u.test(text.replace(/\{\w+\}/g, ''));
+const isProse = (text) => /\p{Ll}{2,}/u.test(text.replace(/\{\w+\}/g, ''));
 
 function add(key, where, one) {
 	const known = texts.get(key);
@@ -76,6 +88,7 @@ function readScript(code, path, firstLine) {
 		return [node];
 	};
 
+	for (const text of COMPUTED[name] ?? []) add(text, name);
 	(function visit(node) {
 		if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
 			const call = node.expression.text;
@@ -84,7 +97,8 @@ function readScript(code, path, firstLine) {
 			if (call === 'tc' && words[0] != null && words[1] != null) add(`${words[0]}|${words[1]}`, at(node));
 			if (call === 'tn' && words[1] != null && words[2] != null) add(words[2], at(node), words[1]);
 		}
-		if (table && ts.isPropertyAssignment(node) && table.includes(node.name.getText().replaceAll("'", ''))) {
+		const has = (name) => node.parent.properties.some((one) => one.name?.getText() === name);
+		if (table && ts.isPropertyAssignment(node) && table.say.includes(node.name.getText()) && (!table.beside || has(table.beside))) {
 			for (const value of outcomes(node.initializer)) {
 				const text = literal(value);
 				if (text) add(text, at(node));
