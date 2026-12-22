@@ -12,6 +12,7 @@
 import type { SolveFailure } from '$lib/engine';
 import type { CompileResult } from './netlist';
 import type { Instance, Schematic } from './model';
+import { later, listed } from '../i18n';
 import { netLabel } from './nets';
 
 export interface LocatedFailure {
@@ -120,33 +121,40 @@ export function locateFailure(
 	};
 }
 
-function list(items: readonly string[]): string {
-	if (items.length <= 1) return items[0] ?? '';
-	return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
-}
-
 function describe(failure: SolveFailure, parts: readonly string[], nets: readonly string[]): string {
-	const where = [
-		parts.length > 0 ? list(parts) : null,
-		nets.length > 0 ? `${nets.length === 1 ? 'the net' : 'the nets'} ${list(nets)}` : null
-	]
-		.filter(Boolean)
-		.join(', on ');
-	const at = where ? ` at ${where}` : '';
+	const names = listed(nets);
+	const net = nets.length === 1 ? later('the net {name}', { name: names }) : later('the nets {names}', { names });
+	const blamed = listed(parts);
+	const where = !blamed ? net : nets.length === 0 ? blamed : later('{parts}, on {nets}', { parts: blamed, nets: net });
+	const somewhere = parts.length + nets.length > 0;
 	switch (failure.kind) {
 		case 'singular':
-			return (
-				`No single solution${at}. ` +
-				'Usual causes: two voltage sources in parallel, a source shorted by a wire or an inductor, ' +
-				'or a part with one side not connected.'
-			);
+			return somewhere
+				? later(
+						'No single solution at {where}. Usual causes: two voltage sources in parallel, a source shorted by a wire or an inductor, or a part with one side not connected.',
+						{ where }
+					)
+				: later(
+						'No single solution. Usual causes: two voltage sources in parallel, a source shorted by a wire or an inductor, or a part with one side not connected.'
+					);
 		case 'no_convergence':
-			return `The solver did not converge${at}. Look for a part value far out of range, or feedback with no resistance.`;
+			return somewhere
+				? later(
+						'The solver did not converge at {where}. Look for a part value far out of range, or feedback with no resistance.',
+						{ where }
+					)
+				: later('The solver did not converge. Look for a part value far out of range, or feedback with no resistance.');
 		case 'timestep':
-			return `The time step became too small${at}: the solver did not converge.`;
+			return somewhere
+				? later('The time step became too small at {where}: the solver did not converge.', { where })
+				: later('The time step became too small: the solver did not converge.');
 		case 'non_finite':
-			return `The voltages went to infinity${at}. Look for a part value of zero or far out of range.`;
+			return somewhere
+				? later('The voltages went to infinity at {where}. Look for a part value of zero or far out of range.', { where })
+				: later('The voltages went to infinity. Look for a part value of zero or far out of range.');
 		default:
-			return `Could not solve the circuit${at}.`;
+			return somewhere
+				? later('Could not solve the circuit at {where}.', { where })
+				: later('Could not solve the circuit.');
 	}
 }

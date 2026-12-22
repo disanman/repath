@@ -23,6 +23,7 @@
  * hover on the outer drawing still names the right net.
  */
 
+import { later } from '../i18n';
 import { pinFlows } from './flow';
 import { groupFrame } from './groups';
 import {
@@ -343,7 +344,7 @@ export function landedPins(
 				landed.push({
 					key: `${id}\u0000${key}`,
 					pin: `${placed.name}.${pin.name}`,
-					on: other ? `${other.instance.name}.${other.pin.name}` : `the wire at ${at.x}, ${at.y}`
+					on: other ? `${other.instance.name}.${other.pin.name}` : later('the wire at {x}, {y}', { x: at.x, y: at.y })
 				});
 			}
 		}

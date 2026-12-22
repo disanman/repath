@@ -9,6 +9,7 @@
  * converter symbol to remember to place.
  */
 
+import { later } from '../i18n';
 import { contactControl, restingContact } from './contacts';
 import { BARS, DIGITS, ledDiodeModel, ledRating, SEGMENTS } from './led';
 import { blockOf, chipOf, CONTROLLING_KINDS, NMOS_KP, PMOS_KP, pointKey } from './model';
@@ -17,6 +18,14 @@ import { MATRIX_KIND, MATRIX_LEGS } from './max7219';
 import { LCD_SUPPLY_CURRENT, MATRIX_SUPPLY_CURRENT, quiescentCurrent } from './supply';
 import { BUZZER_KIND, PIEZO_CAPACITANCE, buzzerDevice, piezoResistance } from './buzzer';
 import { SERVO_KIND, SERVO_LOAD_OHMS, servoDeviceName } from './servo';
+import {
+	TEMPERATURE_BANDWIDTH,
+	TEMPERATURE_JUNCTION,
+	TEMPERATURE_KIND,
+	TEMPERATURE_SLEW,
+	sensorOf,
+	sensorVoltage
+} from './temperature';
 import {
 	analogTerminals,
 	mcuBlock,
@@ -189,7 +198,7 @@ function withCard(
 	const { model, ignored } = fold(card);
 	if (ignored.length > 0) {
 		report(
-			`${instance.name}: ${card.name} sets ${ignored.join(', ')}. These are not modelled.`
+			later('{name}: {model} sets {names}. These are not modelled.', { name: instance.name, model: card.name, names: ignored.join(', ') })
 		);
 	}
 	return { ...base, ...model };
@@ -272,10 +281,10 @@ function chipUnpowered(chip: Instance, schematic: Schematic, connectivity: Conne
 		connectivity.netOfPin.get(pinKey(instance.id, pin));
 	const high = netOf(chip, positive);
 	const low = netOf(chip, negative);
-	if (high === undefined) return `its ${positive} leg is not connected to anything.`;
-	if (low === undefined) return `its ${negative} leg is not connected to anything.`;
-	if (high === low) return `its ${positive} and ${negative} legs are on the same net.`;
-	if (connectivity.nets[high].isGround) return `its ${positive} leg is on the ground net.`;
+	if (high === undefined) return later('its {leg} leg is not connected to anything.', { leg: positive });
+	if (low === undefined) return later('its {leg} leg is not connected to anything.', { leg: negative });
+	if (high === low) return later('its {leg} and {otherLeg} legs are on the same net.', { leg: positive, otherLeg: negative });
+	if (connectivity.nets[high].isGround) return later('its {leg} leg is on the ground net.', { leg: positive });
 
 	const { through, sourced } = dcGraph(schematic, connectivity);
 	const reaches = (from: number, found: (index: number) => boolean) => {
@@ -294,7 +303,7 @@ function chipUnpowered(chip: Instance, schematic: Schematic, connectivity: Conne
 		return false;
 	};
 	if (!reaches(high, (index) => sourced.has(index) && !connectivity.nets[index].isGround)) {
-		return `its ${positive} leg reaches no supply.`;
+		return later('its {leg} leg reaches no supply.', { leg: positive });
 	}
 	// A negative supply is a rail of its own rather than ground: a split-supply
 	// op-amp's VEE sits on a source, and only reaches ground through it.
@@ -302,8 +311,8 @@ function chipUnpowered(chip: Instance, schematic: Schematic, connectivity: Conne
 		connectivity.nets[index].isGround || (negative === 'VEE' && sourced.has(index));
 	if (!reaches(low, settled)) {
 		return negative === 'VEE'
-			? `its ${negative} leg reaches neither ground nor a supply.`
-			: `its ${negative} leg does not reach ground.`;
+			? later('its {leg} leg reaches neither ground nor a supply.', { leg: negative })
+			: later('its {leg} leg does not reach ground.', { leg: negative });
 	}
 	return null;
 }
@@ -367,7 +376,8 @@ const NO_DC_PATH = new Set([
 	'label',
 	LCD_KIND,
 	MATRIX_KIND,
-	SERVO_KIND
+	SERVO_KIND,
+	TEMPERATURE_KIND
 ]);
 
 /** The last compile, and what it was a compile of. */
@@ -416,12 +426,12 @@ function compileSignature(
  * says it better, in strips and jumpers, and leaves this one out.
  */
 export function shortedWarning(name: string): string {
-	return `${name} is shorted out: all pins are on the same net. A wire probably crosses it.`;
+	return later('{name} is shorted out: all pins are on the same net. A wire probably crosses it.', { name });
 }
 
 /** What the compile says of two supplies wired to one net at two voltages, of which the second is used. */
 export function railWarning(name: string, volts: number, used: string, usedVolts: number): string {
-	return `${name} and ${used} are on the same net but set to ${volts} V and ${usedVolts} V. Using ${usedVolts} V.`;
+	return later('{name} and {used} are on the same net but set to {volts} V and {usedVolts} V. Using {usedVolts} V.', { name, used, volts, usedVolts });
 }
 
 const RAIL_WARNING = /^(.+?) and (.+?)( are on the same net but set to .+ V and .+ V\. Using .+ V\.)$/;
@@ -454,10 +464,11 @@ export function railWarningsBeyond(inside: readonly string[], whole: readonly st
 }
 
 /** What is said of a drawing with nothing at 0 V. Named, so that a face with no symbols can say it another way. */
-export const NO_GROUND = 'No ground. Add a ground symbol as the 0 V reference.';
+export const NO_GROUND = later('No ground. Add a ground symbol as the 0 V reference.');
 
 /** What is said of a microcontroller with nothing to run. */
-export const noProgram = (name: string) => `${name} has no program loaded. Load a .hex file in the inspector.`;
+export const noProgram = (name: string) =>
+	later('{name} has no program loaded. Load a .hex file in the inspector.', { name });
 
 /**
  * `ties` are conductors the drawing does not show, joined to the ones the
@@ -538,10 +549,10 @@ function compileFresh(
 	}
 
 	for (const name of unfolded.cycles) {
-		errors.push(`${name} is placed inside itself. Delete the copy inside it.`);
+		errors.push(later('{name} is placed inside itself. Delete the copy inside it.', { name }));
 	}
 	if (schematic.instances.length === 0) {
-		errors.push('The circuit is empty. Add a part or open an example.');
+		errors.push(later('The circuit is empty. Add a part or open an example.'));
 	} else if (!grounded && connectivity.nets.some((n) => n.hasAnalog)) {
 		errors.push(NO_GROUND);
 	}
@@ -584,7 +595,7 @@ function compileFresh(
 						? connectivity.lone.has(pinKey(instance.id, pin.name))
 						: net.pins.length < 2 && net.points.length < 2);
 			if (alone) {
-				warnings.push(`${pinLabel(instance.name, pin.name)} is not connected to anything.`);
+				warnings.push(later('{pin} is not connected to anything.', { pin: pinLabel(instance.name, pin.name) }));
 			}
 		}
 
@@ -618,13 +629,13 @@ function compileFresh(
 		const volts = num(instance, 'voltage', 5);
 		const first = rails.get(net);
 		if (isGroundName(net)) {
-			errors.push(`${instance.name} is named ${net}, the name of ground. Rename it.`);
+			errors.push(later('{name} is named {net}, the name of ground. Rename it.', { name: instance.name, net }));
 		} else if (!first) {
 			rails.set(net, { name: instance.name, volts });
 		} else if (first.volts !== volts) {
 			clashing.add(`${first.name}\u0000${instance.name}`);
 			errors.push(
-				`${first.name} and ${instance.name} are both named ${net} but set to ${first.volts} V and ${volts} V. Set one voltage, or rename one.`
+				later('{first} and {name} are both named {net} but set to {firstVolts} V and {volts} V. Set one voltage, or rename one.', { first: first.name, name: instance.name, net, firstVolts: first.volts, volts })
 			);
 		}
 	}
@@ -665,7 +676,7 @@ function compileFresh(
 			if (first.volts !== here.volts && !refused && !nameClash.has(net)) {
 				nameClash.add(net);
 				errors.push(
-					`${here.name} is set to ${here.volts} V, but a name joins it to ${first.name} at ${first.volts} V. Set one voltage, or rename one.`
+					later('{name} is set to {volts} V, but a name joins it to {first} at {firstVolts} V. Set one voltage, or rename one.', { name: here.name, volts: here.volts, first: first.name, firstVolts: first.volts })
 				);
 			}
 		}
@@ -685,9 +696,9 @@ function compileFresh(
 	for (const instance of schematic.instances) {
 		if (instance.kind !== 'label') continue;
 		const net = netNameOf(instance);
-		if (net === null) warnings.push(`${instance.name} has no name, so it joins nothing.`);
+		if (net === null) warnings.push(later('{name} has no name, so it joins nothing.', { name: instance.name }));
 		else if (!isGroundName(net) && namesakes.get(named(instance)) === 1 && !joins(instance)) {
-			warnings.push(`${instance.name} is the only point named ${net}, so it joins nothing.`);
+			warnings.push(later('{name} is the only point named {net}, so it joins nothing.', { name: instance.name, net }));
 		}
 	}
 
@@ -906,7 +917,7 @@ function compileFresh(
 			high = low + 5;
 			if (needsSupply && positive) {
 				warnings.push(
-					`${name}: ${positive} is not on a supply or source, so thresholds and output limits assume ${high} V. Connect ${positive} to a supply or a source.`
+					later('{name}: {leg} is not on a supply or source, so thresholds and output limits assume {volts} V. Connect {leg} to a supply or a source.', { name, leg: positive, volts: high })
 				);
 			}
 		}
@@ -1299,7 +1310,7 @@ function compileFresh(
 			if (unpowered) {
 				unpoweredChips++;
 				warnings.push(
-					`${name} is not powered: ${unpowered} Its outputs are undetermined.`
+					later('{name} is not powered: {reason} Its outputs are undetermined.', { name, reason: unpowered })
 				);
 				continue;
 			}
@@ -1337,7 +1348,7 @@ function compileFresh(
 						const text = String(instance.params.contents ?? '');
 						const parsed = parseContents(text, 2 ** address.length, width);
 						if (parsed.problems.length > 0) {
-							warnings.push(`${name} contents: ${parsed.problems[0]} That word stays erased.`);
+							warnings.push(later('{name} contents: {problem} That word stays erased.', { name, problem: parsed.problems[0] }));
 						}
 						contents = Array.from(parsed.words, (word) => word ?? erased);
 					}
@@ -1415,7 +1426,7 @@ function compileFresh(
 					// Named GND, it has been refused for that already.
 					if (isGroundName(netNameOf(instance)!)) break;
 					errors.push(
-						`${name} is on the ground net: it cannot be ${volts} V and 0 V.`
+						later('{name} is on the ground net: it cannot be {volts} V and 0 V.', { name, volts })
 					);
 					break;
 				}
@@ -1798,16 +1809,16 @@ function compileFresh(
 				const control = String(instance.params.control ?? '').trim();
 				const source = schematic.instances.find((i) => i.name === control);
 				if (control === '') {
-					errors.push(`${name}: choose the controlling voltage source.`);
+					errors.push(later('{name}: choose the controlling voltage source.', { name }));
 					break;
 				}
 				if (!source) {
-					errors.push(`${name}: the controlling source ${control} is not in the circuit.`);
+					errors.push(later('{name}: the controlling source {source} is not in the circuit.', { name, source: control }));
 					break;
 				}
 				if (!CONTROLLING_KINDS.has(source.kind)) {
 					errors.push(
-						`${name}: ${control} is not a voltage source or a battery. Put a 0 V voltage source in series with it and choose that source.`
+						later('{name}: {source} is not a voltage source or a battery. Put a 0 V voltage source in series with it and choose that source.', { name, source: control })
 					);
 					break;
 				}
@@ -1893,7 +1904,7 @@ function compileFresh(
 				if (unpowered) {
 					unpoweredChips++;
 					warnings.push(
-						`${name} is not powered: ${unpowered} The screen stays dark and it does not answer on the bus.`
+						later('{name} is not powered: {reason} The screen stays dark and it does not answer on the bus.', { name, reason: unpowered })
 					);
 					break;
 				}
@@ -1944,8 +1955,8 @@ function compileFresh(
 				const swapped = masters.find((master) => wired(master, scl, sda));
 				warnings.push(
 					swapped
-						? `${name}: SDA and SCL are swapped. Connect SDA to ${swapped.part.name} A4 (PC4) and SCL to A5 (PC5).`
-						: `${name} is not on an I²C bus. Connect SDA to A4 (PC4) and SCL to A5 (PC5), or to SDA and SCL on an Uno.`
+						? later('{name}: SDA and SCL are swapped. Connect SDA to {chip} A4 (PC4) and SCL to A5 (PC5).', { name, chip: swapped.part.name })
+						: later('{name} is not on an I²C bus. Connect SDA to A4 (PC4) and SCL to A5 (PC5), or to SDA and SCL on an Uno.', { name })
 				);
 				break;
 			}
@@ -1955,7 +1966,7 @@ function compileFresh(
 				const unpowered = chipUnpowered(instance, schematic, connectivity);
 				if (unpowered) {
 					unpoweredChips++;
-					warnings.push(`${name} is not powered: ${unpowered} Its LEDs stay dark.`);
+					warnings.push(later('{name} is not powered: {reason} Its LEDs stay dark.', { name, reason: unpowered }));
 					break;
 				}
 				const matrixDevice = devices.length;
@@ -1986,7 +1997,7 @@ function compileFresh(
 				const unpowered = chipUnpowered(instance, schematic, connectivity);
 				if (unpowered) {
 					unpoweredChips++;
-					warnings.push(`${name} is not powered: ${unpowered} The horn does not move.`);
+					warnings.push(later('{name} is not powered: {reason} The horn does not move.', { name, reason: unpowered }));
 					break;
 				}
 				components.push({
@@ -2001,6 +2012,72 @@ function compileFresh(
 					name: servoDeviceName(name),
 					signal: digitalOf(instance, 'SIG')
 				});
+				break;
+			}
+			// An amplifier holding OUT at the voltage of the temperature, within what
+			// the supply allows. It pushes through an element that saturates at the
+			// datasheet's short-circuit current, inside the loop: a light load is
+			// held exactly, and one too heavy pulls the reading down as it does on
+			// the bench. That element has the part's own name, so the current shown
+			// for the part is the one OUT gives.
+			//
+			// All of it is fed through a junction from VCC, which is the headroom,
+			// and which leaves OUT at 0 V rather than under it when VCC is off.
+			case TEMPERATURE_KIND: {
+				const unpowered = chipUnpowered(instance, schematic, connectivity);
+				if (unpowered) {
+					unpoweredChips++;
+					warnings.push(later('{name} is not powered: {reason} It gives no reading.', { name, reason: unpowered }));
+					break;
+				}
+				const sensor = sensorOf(instance.params.part);
+				const vcc = analogOf(instance, 'VCC');
+				const gnd = analogOf(instance, 'GND');
+				const wired = connectivity.netOfPin.has(pinKey(instance.id, 'OUT'));
+				const out = wired ? analogOf(instance, 'OUT') : `${name}__out`;
+				const reading = `${name}__t`;
+				const drive = `${name}__drive`;
+				const rail = `${name}__rail`;
+				components.push(
+					{ type: 'supply_current', name, plus: drive, minus: out, current: sensor.limit },
+					{
+						type: 'voltage_source',
+						name: `${name}:t`,
+						plus: reading,
+						minus: gnd,
+						waveform: { type: 'dc', value: sensorVoltage(sensor, num(instance, 'celsius', 25)) },
+						ac_magnitude: 0,
+						ac_phase: 0
+					},
+					{
+						type: 'op_amp',
+						name: `${name}:amp`,
+						output: drive,
+						input_plus: reading,
+						input_minus: out,
+						gain: 1e5,
+						v_max: 5,
+						v_min: 0,
+						gbw: TEMPERATURE_BANDWIDTH,
+						slew: TEMPERATURE_SLEW,
+						r_out: 1,
+						v_os: 0,
+						i_bias: 0,
+						supply_plus: rail,
+						supply_minus: gnd,
+						headroom_high: 0,
+						// Clear of the readings: the limit bends, and what is asked for never goes below 0 V.
+						headroom_low: -0.05
+					},
+					{
+						type: 'diode',
+						name: `${name}:rail`,
+						anode: vcc,
+						cathode: rail,
+						model: { is: TEMPERATURE_JUNCTION, n: sensor.junctions, rs: 0, cj0: 0, tt: 0, bv: null, temp: 300.15 }
+					},
+					{ type: 'supply_current', name: `${name}:icc`, plus: rail, minus: gnd, current: sensor.quiescent }
+				);
 				break;
 			}
 			case 'display7': {
@@ -2306,13 +2383,13 @@ function compileFresh(
 				const sub = subcircuitOf(schematic, instance.kind);
 				if (!sub) {
 					errors.push(
-						`${name}: unknown part type '${instance.kind}'.`
+						later("{name}: unknown part type '{kind}'.", { name, kind: instance.kind })
 					);
 					break;
 				}
 				const parsed = parseSubcircuits(sub.source).find((s) => s.name === sub.name);
 				if (!parsed) {
-					errors.push(`${name}: cannot read the definition of ${sub.name}.`);
+					errors.push(later('{name}: cannot read the definition of {definition}.', { name, definition: sub.name }));
 					break;
 				}
 				const { components: inner, skipped } = expandSubcircuit(
@@ -2324,7 +2401,7 @@ function compileFresh(
 				portFlow.set(instance.id, portInjections(parsed, name));
 				if (skipped.length > 0) {
 					warnings.push(
-						`${name}: ${sub.name} uses ${skipped.join(', ')}. These are not supported.`
+						later('{name}: {definition} uses {names}. These are not supported.', { name, definition: sub.name, names: skipped.join(', ') })
 					);
 				}
 				break;
@@ -2353,12 +2430,21 @@ function compileFresh(
 		const output = driven.pins.find(
 			(pin) => pin.pin.domain === 'digital' && pin.pin.direction !== 'in'
 		);
-		const who = output ? pinLabel(output.instance.name, output.pin.name) : 'a logic output';
+		const who = output ? pinLabel(output.instance.name, output.pin.name) : later('a logic output');
 		const readers = driven.pins
 			.filter((pin) => pin.pin.domain === 'digital' && pin.pin.direction === 'in')
 			.map((pin) => pinLabel(pin.instance.name, pin.pin.name));
+		const values = { name: instance.name, output: who, inputs: readers.join(', ') };
 		warnings.push(
-			`${instance.name} is across ${who} and the rail with no current limit. The output clamps at the LED forward voltage, about 2 V. That is not a High${readers.length ? ` for ${readers.join(', ')}` : ''}. Add a resistor in series: 330 Ω gives about 10 mA at 5 V.`
+			readers.length > 0
+				? later(
+						'{name} is across {output} and the rail with no current limit. The output clamps at the LED forward voltage, about 2 V. That is not a High for {inputs}. Add a resistor in series: 330 Ω gives about 10 mA at 5 V.',
+						values
+					)
+				: later(
+						'{name} is across {output} and the rail with no current limit. The output clamps at the LED forward voltage, about 2 V. That is not a High. Add a resistor in series: 330 Ω gives about 10 mA at 5 V.',
+						values
+					)
 		);
 	}
 
@@ -2380,13 +2466,13 @@ function compileFresh(
 	for (const { net, instance, pin, conditional } of inputs) {
 		if (conditional) {
 			warnings.push(
-				`${instance.name}.${pin} is held only while a switch is closed. When the switch is open, the input floats. Add a pull-down resistor to ground or a pull-up to the supply.`
+				later('{name}.{pin} is held only while a switch is closed. When the switch is open, the input floats. Add a pull-down resistor to ground or a pull-up to the supply.', { name: instance.name, pin })
 			);
 			continue;
 		}
 		undefinedNets.add(net);
 		warnings.push(
-			`${instance.name}.${pin} has no path to either rail, so its level is unknown. Add a pull-down resistor to ground or a pull-up to the supply.`
+			later('{name}.{pin} has no path to either rail, so its level is unknown. Add a pull-down resistor to ground or a pull-up to the supply.', { name: instance.name, pin })
 		);
 	}
 
@@ -2506,7 +2592,7 @@ function compileFresh(
 	// A chip set aside for want of a supply has been told why already, and is not
 	// a drawing with nothing on it.
 	if (components.length === 0 && devices.length === 0 && schematic.instances.length > 0 && !unpoweredChips) {
-		errors.push('Nothing to simulate. Add a part.');
+		errors.push(later('Nothing to simulate. Add a part.'));
 	}
 
 	return {

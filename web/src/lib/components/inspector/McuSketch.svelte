@@ -20,7 +20,7 @@ void loop() {
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { compilerLoaded, compilerSupported, compileSketch, TOOLCHAIN_RELEASE_URL } from '$lib/arduino/compile';
-	import { t } from '$lib/i18n';
+	import { say, t } from '$lib/i18n';
 	import { Button, TextArea } from '$lib/ui';
 	import { DEFAULT_CLOCK, FLASH_BYTES } from '$lib/schematic/chips-mcu';
 	import { readFirmware } from '$lib/schematic/firmware';
@@ -313,7 +313,7 @@ void loop() {
 		<p class={hint}>{t('The sketch changed since the last compile.')}</p>
 	{/if}
 	{#if result?.error}
-		<pre class="{problem} max-h-[10lh] overflow-auto font-mono whitespace-pre-wrap break-words" role="alert">{result.text}</pre>
+		<pre class="{problem} max-h-[10lh] overflow-auto font-mono whitespace-pre-wrap break-words" role="alert">{say(result.text)}</pre>
 	{:else if result}
 		<p class={hint} role="status">{result.text}</p>
 		{#if result.diagnostics}
