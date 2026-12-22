@@ -1,5 +1,6 @@
 import type { App } from '$lib/state.svelte';
 import { toasts } from '$lib/ui/toast/toasts.svelte';
+import { t } from '$lib/i18n';
 import { linkWarning } from '$lib/share';
 import { toSVG } from '$lib/schematic/svg';
 
@@ -35,12 +36,12 @@ export function saveToFile(app: App): void {
 export function saveSvgToFile(app: App): void {
 	// A board has no schematic drawing: its parts have no place on a sheet.
 	if (app.breadboard !== null) {
-		toasts.show('A breadboard has no schematic to export. Open it as a schematic first.');
+		toasts.show(t('A breadboard has no schematic to export. Open it as a schematic first.'));
 		return;
 	}
 	const drawing = app.toDocument().schematic;
 	if (drawing.instances.length === 0 && drawing.wires.length === 0) {
-		toasts.show('Nothing to export: the drawing is empty.');
+		toasts.show(t('Nothing to export: the drawing is empty.'));
 		return;
 	}
 	// On white paper: a schematic is read, and dark ink on nothing is invisible in
@@ -54,7 +55,7 @@ export function saveSvgToFile(app: App): void {
 	link.download = 'circuit.svg';
 	link.click();
 	setTimeout(() => URL.revokeObjectURL(url), 0);
-	toasts.show('Saved circuit.svg');
+	toasts.show(t('Saved circuit.svg'));
 }
 
 /**

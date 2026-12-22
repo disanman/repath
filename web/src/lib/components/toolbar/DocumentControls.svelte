@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Eraser, FileDown, FileImage, FolderOpen, Grid3x3, ListOrdered, Redo2, Share2, Undo2, Workflow } from '@lucide/svelte';
+	import { t } from '$lib/i18n';
 	import { Button, Menu, MenuItem, MenuSeparator, Select, ToolbarSeparator } from '$lib/ui';
 	import { SYMBOL_STANDARDS } from '$lib/schematic/symbols';
 	import {
@@ -88,10 +89,10 @@
 		onAction={() => saveSvgToFile(app)}
 		disabled={app.breadboard !== null}
 		title={app.breadboard !== null
-			? 'A breadboard has no schematic. Open it as a schematic first.'
-			: 'Save the drawing as an SVG file, readable as text'}
+			? t('A breadboard has no schematic. Open it as a schematic first.')
+			: t('Save the drawing as an SVG file, readable as text')}
 	>
-		<FileImage /> Export as SVG
+		<FileImage /> {t('Export as SVG')}
 	</MenuItem>
 	<MenuSeparator />
 	<MenuItem
