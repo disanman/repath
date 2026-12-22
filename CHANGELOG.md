@@ -11,6 +11,18 @@ early entries point at those instead.
 
 ---
 
+## 22 December 2026 — An AI agent can build a breadboard, and look at it
+
+**Ask an AI agent for a circuit on a breadboard.** It says what is joined, and
+repath chooses the holes and the jumpers: parts along the current, 0 V and the
+supply on the rails. It can also put a leg in a hole you name, or copy a board
+you have in front of you, jumper by jumper. A later change moves only the parts
+it must. The agent can now also see a picture of any circuit, schematic or
+breadboard, as the app draws it. `repath draw` saves one from a terminal.
+([#146](https://github.com/repath-sim/repath/pull/146))
+
+---
+
 ## 21 December 2026 — The 3D preview looks like a real board
 
 **Parts look like the ones on your desk.** You can see into an LED: its die,
