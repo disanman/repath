@@ -89,7 +89,7 @@ export interface EditorState {
 export const FORMAT = 'repath';
 
 /** The version this build writes, and the newest it reads. */
-export const FORMAT_VERSION = 3;
+export const FORMAT_VERSION = 4;
 
 export interface RepathDocument {
 	format: typeof FORMAT;
@@ -183,8 +183,23 @@ function migrate_v2_to_v3(doc: Raw): Raw {
 	return { ...doc, version: 3 };
 }
 
+/**
+ * v4 lets a part be flipped, which v3 has no field for. Nothing has to move: a
+ * part that was never flipped says so by saying nothing. The number moves on
+ * anyway, because the opposite silence is worse — a v3 build reading a v4 file
+ * would drop the flips and draw a different circuit without a word.
+ */
+function migrate_v3_to_v4(doc: Raw): Raw {
+	return { ...doc, version: 4 };
+}
+
 /** `MIGRATIONS[n]` turns a version-n document into a version n+1 one. */
-export const MIGRATIONS: readonly Migration[] = [migrate_v0_to_v1, migrate_v1_to_v2, migrate_v2_to_v3];
+export const MIGRATIONS: readonly Migration[] = [
+	migrate_v0_to_v1,
+	migrate_v1_to_v2,
+	migrate_v2_to_v3,
+	migrate_v3_to_v4
+];
 
 /** Which version a document says it is; one that says nothing is v0. */
 export function versionOf(raw: Raw): number {
