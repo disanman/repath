@@ -1,85 +1,25 @@
 /**
  * A part that holds sockets, as an Uno does, as pieces: its circuit board
  * raised from the outline the flat view draws, with that drawing printed on
- * it, a header over each run of sockets, and what stands on the board: the
- * USB socket, the barrel jack, the reset button, the chip, the ICSP pins and
- * the board's own lights.
+ * it, a header over each run of sockets with its pins' names on its side,
+ * what stands on the board, and the board's own lights.
  */
 
 import type { Rect, Vec2 } from '../../../canvas/geometry';
+import { isUnused } from '../../../schematic/chips';
 import { chipOf, type Instance, type Point } from '../../../schematic/model';
 import { PITCH } from '../../board';
 import { BOARD_COLOURS, HOLE_SIZE, lensInk } from '../../colours';
 import { socketsOf } from '../../footprints';
 import { holeKey } from '../../lower';
 import { socketOffset } from '../../table';
-import { ROUND_SIDES, SKIN, shadow, slab, type HoleSet, type Piece, type PieceMaterial } from '../pieces';
+import { SKIN, moved, shadow, slab, upright, type HoleSet, type Piece, type PieceTexture } from '../pieces';
 import { MM, PCB_TOP, SOCKET_TOP } from '../space';
 import { SHADOW_MARGIN } from './board';
+import { UNO_STANDING, type Standing } from './uno';
 
 /** The texture a board's print is painted to, by the kind of board. */
 export const holderPrint = (kind: string) => `holder-print/${kind}`;
-
-/**
- * A thing standing on a circuit board: its footprint from the board's
- * centre, left, top, right and bottom as the board's art draws it, and the
- * heights it is between, above the board's top.
- */
-export interface Standing {
-	name: string;
-	box: readonly [number, number, number, number];
-	from: number;
-	to: number;
-	material: PieceMaterial;
-	colour: string;
-	/** A round one: a cylinder as wide as the box. */
-	round?: boolean;
-}
-
-const UNO_CHIP = { left: -30, right: 190, top: 60, bottom: 112, legs: 14, first: -20, step: 16 };
-
-/**
- * What stands on an Uno. Each footprint is one the board's art draws, so the
- * solid is over its own outline in the print. Heights are the real parts'.
- */
-const UNO_STANDING: readonly Standing[] = [
-	{ name: 'usb', box: [-272, -160, -200, -100], from: 0, to: 10.9 * MM, material: 'metal', colour: BOARD_COLOURS.shell },
-	{ name: 'jack', box: [-276, 90, -196, 150], from: 0, to: 11 * MM, material: 'plastic', colour: BOARD_COLOURS.chip },
-	{ name: 'reset', box: [-196, -86, -172, -62], from: 0, to: 2 * MM, material: 'metal', colour: BOARD_COLOURS.shell },
-	{ name: 'reset-cap', box: [-191, -81, -177, -67], from: 2 * MM, to: 3.2 * MM, material: 'plastic', colour: BOARD_COLOURS.plus, round: true },
-	{
-		name: 'chip',
-		box: [UNO_CHIP.left, UNO_CHIP.top, UNO_CHIP.right, UNO_CHIP.bottom],
-		from: 0.6 * MM,
-		to: 4 * MM,
-		material: 'plastic',
-		colour: BOARD_COLOURS.chip
-	},
-	...Array.from({ length: UNO_CHIP.legs }, (_, i) => UNO_CHIP.first + i * UNO_CHIP.step).flatMap((x, i): Standing[] => [
-		{ name: `leg-${i + 1}`, box: [x - 2, UNO_CHIP.top - 6, x + 2, UNO_CHIP.top], from: 0, to: 2.4 * MM, material: 'metal', colour: BOARD_COLOURS.leg },
-		{
-			name: `leg-${2 * UNO_CHIP.legs - i}`,
-			box: [x - 2, UNO_CHIP.bottom, x + 2, UNO_CHIP.bottom + 6],
-			from: 0,
-			to: 2.4 * MM,
-			material: 'metal',
-			colour: BOARD_COLOURS.leg
-		}
-	]),
-	{ name: 'icsp', box: [212, -20, 240, 20], from: 0, to: 2.5 * MM, material: 'plastic', colour: BOARD_COLOURS.chip },
-	...[220, 232].flatMap((x) =>
-		[-12, 0, 12].map(
-			(y): Standing => ({
-				name: `icsp-pin`,
-				box: [x - 2.5, y - 2.5, x + 2.5, y + 2.5],
-				from: 2.5 * MM,
-				to: 8.5 * MM,
-				material: 'metal',
-				colour: BOARD_COLOURS.leg
-			})
-		)
-	)
-];
 
 /** What stands on each kind of board, by the chip's id. */
 const STANDING: Readonly<Record<string, readonly Standing[]>> = { ArduinoUno: UNO_STANDING };
@@ -89,6 +29,9 @@ export function standingOn(kind: string): readonly Standing[] {
 	const id = chipOf(kind)?.id ?? '';
 	return Object.hasOwn(STANDING, id) ? STANDING[id] : [];
 }
+
+/** How round a header's edges are. */
+const HEADER_BEVEL = 0.25 * MM;
 
 /** One of a board's own lights: 1.6 mm by 0.8 mm, as a surface-mount LED is. */
 const LIGHT = { w: 12, d: 7, height: 0.7 * MM };
@@ -141,6 +84,21 @@ export function headerRuns(instance: Instance): Array<{ x: number; y: number; co
 	return runs;
 }
 
+/** The blocks those runs are moulded in: each run, and with it any place beside it that has no socket, as the power header's first. */
+export function headerBlocks(instance: Instance): Array<{ x: number; y: number; count: number }> {
+	const blank = holderSheet(instance.kind).rows.flatMap(({ y, names }) => names.filter(({ name }) => isUnused(name)).map(({ x }) => ({ x, y })));
+	return headerRuns(instance).map((run) => {
+		const block = { ...run };
+		const at = (x: number) => blank.some((place) => place.y === run.y && Math.abs(place.x - x) < 1e-6);
+		while (at(block.x - PITCH)) {
+			block.x -= PITCH;
+			block.count += 1;
+		}
+		while (at(block.x + block.count * PITCH)) block.count += 1;
+		return block;
+	});
+}
+
 /** The outline of a kind of board, from its art, about its centre; empty for a part that is not one. */
 export function holderOutline(kind: string): Vec2[] {
 	const outline = outlineOf(chipOf(kind)?.board?.art.strokes[0] ?? '');
@@ -156,6 +114,74 @@ export function boundsOf(outline: readonly Vec2[]): Rect {
 	return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 }
 
+/** The holes through a kind of board that a screw goes in: the circles its art draws with nothing standing on them. */
+export function mountingHoles(kind: string): Array<{ x: number; y: number; radius: number }> {
+	const covered = (x: number, y: number) => standingOn(kind).some(({ box }) => x > box[0] && x < box[2] && y > box[1] && y < box[3]);
+	return (chipOf(kind)?.board?.art.strokes ?? []).flatMap((stroke) => {
+		// A circle in the art is two half turns from one side of it and back, and no more than that.
+		const n = /^M(\S+) (\S+) A(\S+) \3 0 0 0 (\S+) \2 A\3 \3 0 0 0 \1 \2$/.exec(stroke)?.slice(1).map(Number);
+		return n && !covered((n[0] + n[3]) / 2, n[1]) ? [{ x: (n[0] + n[3]) / 2, y: n[1], radius: n[2] }] : [];
+	});
+}
+
+/** A place in a row of sockets: which pin, and what is printed by it. */
+export interface PinName {
+	name: string;
+	x: number;
+	text: string;
+	/** How far along its strip it is printed, from the left of someone who reads it: on the far side a row runs the other way. */
+	along: number;
+}
+
+/** A row's pin names, printed to go on the outside of its headers: how tall that strip is. */
+export const NAME_STRIP = 34;
+
+/**
+ * What a kind of board's texture has on it, one above another: the top of the
+ * circuit board, then for each row of sockets a strip of its pins' names.
+ */
+export function holderSheet(kind: string): { top: Rect; rows: Array<{ y: number; names: PinName[] }>; height: number } {
+	const shape = chipOf(kind)?.board;
+	const outline = holderOutline(kind);
+	const top = outline.length > 0 ? boundsOf(outline) : { x: 0, y: 0, w: 1, h: 1 };
+	const rows = new Map<number, PinName[]>();
+	for (const [name, tip] of Object.entries(shape?.pins ?? {})) {
+		const y = tip.y - Math.sign(tip.y) * (shape?.lead ?? 0);
+		const along = y > 0 ? tip.x - top.x : top.x + top.w - tip.x;
+		rows.set(y, [...(rows.get(y) ?? []), { name, x: tip.x, text: shape?.silkscreen[name] ?? '', along }]);
+	}
+	return { top, rows: [...rows].map(([y, names]) => ({ y, names })), height: top.h + rows.size * NAME_STRIP };
+}
+
+/** The outside of a run of sockets, with its pins' names on it: what is printed on the board by them is behind it from there. */
+function nameStrip(instance: Instance, run: { x: number; y: number; count: number }): Piece[] {
+	const sheet = holderSheet(instance.kind);
+	const row = sheet.rows.findIndex((r) => r.y === run.y);
+	if (row < 0) return [];
+	const side = Math.sign(run.y) || 1;
+	const width = run.count * PITCH - 2 * HEADER_BEVEL;
+	const left = run.x - PITCH / 2 + HEADER_BEVEL;
+	const v = (strip: number) => (sheet.top.h + strip * NAME_STRIP) / sheet.height;
+	// Its left edge as it is read, along the strip as `PinName.along` is. Never read backwards: that mirrors the letters.
+	const start = side > 0 ? left - sheet.top.x : sheet.top.x + sheet.top.w - left - width;
+	const texture: PieceTexture = {
+		name: holderPrint(instance.kind),
+		region: [start / sheet.top.w, v(row), (start + width) / sheet.top.w, v(row + 1)]
+	};
+	return [
+		{
+			shape: 'quad',
+			geometry: { width, depth: NAME_STRIP, texture },
+			at: { position: [left + width / 2, SOCKET_TOP - HEADER_BEVEL - NAME_STRIP / 2, run.y + side * (PITCH / 2 + 0.05 * MM)], quaternion: upright(0, side) },
+			material: 'print',
+			colour: BOARD_COLOURS.header
+		}
+	];
+}
+
+/** Points round a screw hole. */
+const HOLE_SIDES = 12;
+
 export function holderPieces(instance: Instance, at: Point): Piece[] {
 	const shape = chipOf(instance.kind)?.board;
 	if (!shape) return [];
@@ -163,52 +189,39 @@ export function holderPieces(instance: Instance, at: Point): Piece[] {
 	const pieces: Piece[] = [];
 	if (outline.length >= 3) {
 		const box = boundsOf(outline);
+		const holes = mountingHoles(instance.kind).map(({ x, y, radius }) =>
+			Array.from({ length: HOLE_SIDES }, (_, i) => {
+				const angle = (i / HOLE_SIDES) * 2 * Math.PI;
+				return { x: x + radius * Math.cos(angle), y: y + radius * Math.sin(angle) };
+			})
+		);
+		const sheet = holderSheet(instance.kind);
 		pieces.push(shadow(at.x + box.x, at.y + box.y, box.w, box.h, SHADOW_MARGIN));
 		pieces.push({
 			shape: 'extrude',
-			geometry: { outline, depth: PCB_TOP, texture: { name: holderPrint(instance.kind), region: [0, 0, 1, 1] } },
+			geometry: {
+				outline,
+				depth: PCB_TOP,
+				...(holes.length > 0 ? { holes } : {}),
+				texture: { name: holderPrint(instance.kind), region: [0, 0, 1, sheet.top.h / sheet.height] }
+			},
 			at: { position: [at.x, 0, at.y] },
 			material: 'print',
 			colour: BOARD_COLOURS.pcb
 		});
 	}
-	for (const thing of standingOn(instance.kind)) {
-		const [left, top, right, bottom] = thing.box;
-		if (thing.round) {
-			pieces.push({
-				shape: 'cylinder',
-				geometry: { radius: (right - left) / 2, height: thing.to - thing.from, sides: ROUND_SIDES },
-				at: { position: [at.x + (left + right) / 2, PCB_TOP + (thing.from + thing.to) / 2, at.y + (top + bottom) / 2] },
-				material: thing.material,
-				colour: thing.colour
-			});
-			continue;
-		}
-		pieces.push({
-			...slab(at.x + left, at.y + top, right - left, bottom - top, PCB_TOP + thing.from, PCB_TOP + thing.to, thing.colour),
-			material: thing.material
-		});
-	}
+	for (const thing of standingOn(instance.kind)) for (const piece of thing.pieces) pieces.push(moved(piece, [at.x, PCB_TOP, at.y]));
 	for (const light of shape.lights) {
 		pieces.push({
-			...slab(at.x + light.x - LIGHT.w / 2, at.y + light.y - LIGHT.d / 2, LIGHT.w, LIGHT.d, PCB_TOP, PCB_TOP + LIGHT.height, lensInk(light.colour)),
+			...slab(at.x + light.x - LIGHT.w / 2, at.y + light.y - LIGHT.d / 2, LIGHT.w, LIGHT.d, PCB_TOP, PCB_TOP + LIGHT.height, lensInk(light.colour), 0.12 * MM),
 			material: 'lens',
 			role: 'lens',
 			light: light.name
 		});
 	}
-	for (const run of headerRuns(instance)) {
-		pieces.push(
-			slab(
-				at.x + run.x - PITCH / 2,
-				at.y + run.y - PITCH / 2,
-				run.count * PITCH,
-				PITCH,
-				PCB_TOP,
-				SOCKET_TOP,
-				BOARD_COLOURS.header
-			)
-		);
+	for (const run of headerBlocks(instance)) {
+		pieces.push(slab(at.x + run.x - PITCH / 2, at.y + run.y - PITCH / 2, run.count * PITCH, PITCH, PCB_TOP, SOCKET_TOP, BOARD_COLOURS.header, HEADER_BEVEL));
+		for (const strip of nameStrip(instance, run)) pieces.push(moved(strip, [at.x, 0, at.y]));
 	}
 	return pieces;
 }
