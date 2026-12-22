@@ -19,7 +19,7 @@ with a knob, on the part itself while it runs, from −40 to 125 °C, and OUT
 follows: 10 mV for each degree. It gives as little current as a real one, so an
 LED on its output does not light. *Uno thermometer on a breadboard*, in the
 examples, prints the temperature on serial.
-(PRLINK)
+([#164](https://github.com/repath-sim/repath/pull/164))
 
 ---
 

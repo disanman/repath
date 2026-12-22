@@ -7,6 +7,7 @@
 	 * the Bode plot keeps magnitude and phase apart: an I-V curve and a transfer
 	 * curve share nothing but the drive they were measured at.
 	 */
+	import { t, tc } from '$lib/i18n';
 	import { app } from '$lib/state.svelte';
 	import { formatWithUnit } from '$lib/units';
 	import { niceStep, paddedRange, sweepPanels, type Rect } from '$lib/plot-layout';
@@ -163,7 +164,7 @@
 		ctx.fillStyle = colour('--label-dim');
 		ctx.textAlign = 'left';
 		ctx.textBaseline = 'top';
-		ctx.fillText(quantity === 'V' ? 'voltage' : 'current', panel.x + 6, panel.y + 2);
+		ctx.fillText(quantity === 'V' ? tc('axis', 'voltage') : tc('axis', 'current'), panel.x + 6, panel.y + 2);
 	}
 
 	function draw() {
@@ -261,7 +262,7 @@
 
 <div class="sweep" bind:this={host}>
 	<canvas
-		aria-label="DC sweep plot"
+		aria-label={t('DC sweep plot')}
 		bind:this={canvas}
 		style:width="{size.width}px"
 		style:height="{size.height}px"
@@ -272,13 +273,13 @@
 	{#if !app.dcResult}
 		<p class="empty">
 			{app.running
-				? 'Sweeping…'
+				? t('Sweeping…')
 				: app.dcSwept
-					? `Press Run to sweep ${app.dcSwept.name}.`
-					: 'No source to sweep. Add a voltage source, current source, battery or supply.'}
+					? t('Press Run to sweep {source}.', { source: app.dcSwept.name })
+					: t('No source to sweep. Add a voltage source, current source, battery or supply.')}
 		</p>
 	{:else if voltages.length + currents.length === 0}
-		<p class="empty">Tick a net or a part current to plot it against {app.dcResult.source}.</p>
+		<p class="empty">{t('Tick a net or a part current to plot it against {source}.', { source: app.dcResult.source })}</p>
 	{/if}
 
 	{#if readout && readout.entries.length > 0}
