@@ -116,6 +116,7 @@ export class Pointers {
 		element.addEventListener('pointerup', this.onPointerUp);
 		element.addEventListener('pointercancel', this.onPointerUp);
 		element.addEventListener('pointerleave', this.onPointerLeave);
+		element.addEventListener('lostpointercapture', this.onLostCapture);
 		element.addEventListener('wheel', this.onWheel, { passive: false });
 		element.addEventListener('contextmenu', this.onContextMenu);
 	}
@@ -127,6 +128,7 @@ export class Pointers {
 		element.removeEventListener('pointerup', this.onPointerUp);
 		element.removeEventListener('pointercancel', this.onPointerUp);
 		element.removeEventListener('pointerleave', this.onPointerLeave);
+		element.removeEventListener('lostpointercapture', this.onLostCapture);
 		element.removeEventListener('wheel', this.onWheel);
 		element.removeEventListener('contextmenu', this.onContextMenu);
 	}
@@ -333,6 +335,19 @@ export class Pointers {
 			return;
 		}
 		this.owner.tool()?.pointerUp?.(pointer, this.owner.context());
+	};
+
+	/**
+	 * The browser took the pointer away from the element: the rest of the
+	 * gesture will not be heard, so it is called off rather than left going.
+	 * Our own release, after the pointer is up, finds no gesture and does nothing.
+	 */
+	private onLostCapture = (event: PointerEvent) => {
+		const gesture = this.gesture;
+		if (!gesture || event.pointerId !== gesture.pointerId) return;
+		this.gesture = null;
+		if (gesture.panning) this.owner.setCursor(this.owner.tool()?.cursor ?? null);
+		else if (!gesture.deferred) this.owner.tool()?.cancel?.(this.owner.context());
 	};
 
 	private onPointerLeave = () => {
