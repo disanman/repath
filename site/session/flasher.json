@@ -471,7 +471,7 @@
 		},
 		"answer": {
 			"file": "flasher.repath",
-			"revision": "40039f56f751",
+			"revision": "45ce8ccf154a",
 			"checks": []
 		},
 		"drawn": {
@@ -594,7 +594,7 @@
 						"id": "part-Q2",
 						"kind": "npn",
 						"name": "Q2",
-						"x": 412,
+						"x": 430,
 						"y": 300,
 						"rotation": 0,
 						"params": {
@@ -775,7 +775,7 @@
 						"id": "mark-14",
 						"kind": "label",
 						"name": "NET12",
-						"x": 382,
+						"x": 400,
 						"y": 300,
 						"rotation": 180,
 						"params": {
@@ -786,7 +786,7 @@
 						"id": "mark-15",
 						"kind": "label",
 						"name": "NET13",
-						"x": 422,
+						"x": 440,
 						"y": 270,
 						"rotation": 270,
 						"params": {
@@ -797,7 +797,7 @@
 						"id": "mark-16",
 						"kind": "ground",
 						"name": "GND3",
-						"x": 422,
+						"x": 440,
 						"y": 340,
 						"rotation": 0,
 						"params": {}
@@ -954,7 +954,7 @@
 		},
 		"answer": {
 			"file": "flasher.repath",
-			"revision": "40039f56f751",
+			"revision": "45ce8ccf154a",
 			"analysis": "transient",
 			"simulated_s": 5,
 			"measured_from_s": 2,
@@ -963,25 +963,25 @@
 					"unit": "V",
 					"min": 0.0116823,
 					"max": 3.55424,
-					"average": 1.46426,
-					"rms": 2.20534,
+					"average": 1.46511,
+					"rms": 2.20603,
 					"peak_to_peak": 3.54256,
-					"frequency_hz": 0.85373,
-					"duty": 0.475398
+					"frequency_hz": 0.853766,
+					"duty": 0.475436
 				}
 			},
 			"leds": {
 				"D1": {
 					"max_a": 0.00949343,
-					"average_a": 0.00550649,
-					"on_fraction": 0.61468,
-					"frequency_hz": 0.853798
+					"average_a": 0.00550415,
+					"on_fraction": 0.614874,
+					"frequency_hz": 0.853767
 				},
 				"D2": {
 					"max_a": 0.00860425,
-					"average_a": 0.00358954,
-					"on_fraction": 0.442149,
-					"frequency_hz": 0.853733
+					"average_a": 0.00359168,
+					"on_fraction": 0.442016,
+					"frequency_hz": 0.85377
 				}
 			}
 		}
@@ -990,7 +990,7 @@
 		"tool": "edit_circuit",
 		"arguments": {
 			"file": "flasher.repath",
-			"revision": "40039f56f751",
+			"revision": "45ce8ccf154a",
 			"changes": {
 				"parts": {
 					"C1": {
@@ -1008,7 +1008,7 @@
 		},
 		"answer": {
 			"file": "flasher.repath",
-			"revision": "f5b4cbfabfcb",
+			"revision": "d93841560937",
 			"checks": []
 		},
 		"drawn": {
@@ -1131,7 +1131,7 @@
 						"id": "part-Q2",
 						"kind": "npn",
 						"name": "Q2",
-						"x": 412,
+						"x": 430,
 						"y": 300,
 						"rotation": 0,
 						"params": {
@@ -1312,7 +1312,7 @@
 						"id": "mark-14",
 						"kind": "label",
 						"name": "NET12",
-						"x": 382,
+						"x": 400,
 						"y": 300,
 						"rotation": 180,
 						"params": {
@@ -1323,7 +1323,7 @@
 						"id": "mark-15",
 						"kind": "label",
 						"name": "NET13",
-						"x": 422,
+						"x": 440,
 						"y": 270,
 						"rotation": 270,
 						"params": {
@@ -1334,7 +1334,7 @@
 						"id": "mark-16",
 						"kind": "ground",
 						"name": "GND3",
-						"x": 422,
+						"x": 440,
 						"y": 340,
 						"rotation": 0,
 						"params": {}
@@ -1491,34 +1491,34 @@
 		},
 		"answer": {
 			"file": "flasher.repath",
-			"revision": "f5b4cbfabfcb",
+			"revision": "d93841560937",
 			"analysis": "transient",
 			"simulated_s": 5,
 			"measured_from_s": 2,
 			"signals": {
 				"V(Q1.collector)": {
 					"unit": "V",
-					"min": 0.0116852,
-					"max": 3.55432,
-					"average": 1.64429,
-					"rms": 2.34982,
-					"peak_to_peak": 3.54263,
-					"frequency_hz": 1.8789,
-					"duty": 0.475518
+					"min": 0.0116856,
+					"max": 3.5543,
+					"average": 1.64375,
+					"rms": 2.34941,
+					"peak_to_peak": 3.54262,
+					"frequency_hz": 1.87868,
+					"duty": 0.475366
 				}
 			},
 			"leds": {
 				"D1": {
 					"max_a": 0.00949342,
-					"average_a": 0.00502318,
-					"on_fraction": 0.564079,
-					"frequency_hz": 1.87886
+					"average_a": 0.00502461,
+					"on_fraction": 0.563658,
+					"frequency_hz": 1.87876
 				},
 				"D2": {
-					"max_a": 0.00860424,
-					"average_a": 0.00402601,
-					"on_fraction": 0.493727,
-					"frequency_hz": 1.8789
+					"max_a": 0.00860425,
+					"average_a": 0.00402474,
+					"on_fraction": 0.493807,
+					"frequency_hz": 1.87868
 				}
 			}
 		}
@@ -1530,9 +1530,9 @@
 		},
 		"answer": {
 			"file": "flasher.repath",
-			"revision": "f5b4cbfabfcb",
-			"url": "https://repath-lake.vercel.app/#cztVXLbtswEPyXOa-N5UO2zGtS9GagRdGLYRQKQ7kqFMnVw2lg-N8LknJgR7YToCgEHcgdzs7OLqU9djCa0MEkhAJmtcKurfvGOhC-CxCHZ4_nbOfyunmCwaMFYZeVvQun6jxvXQfDhLxxv3tX2RcYwcyE7c-sdSH02HcvMDxNCJmF4cOaVmhcW7Rd3YDwVYDEgmmSMC18whjLKutglGJCV5euiWtB6Kw4spTuEYR7AVLiKNfWZd03MGhCsHjK_vjsrAjttvAcwEiCBMmESajLEviWiGpbgfBFgKRiUhxlPOQw0p8rWpjZdK7cRCTevDw4RLC_LIyaztxESEKX-wULNxF8S6gCJfPrXt0UesqjI8-1gt_3XIISwSTS-J74vmmcq246PzgmQVrI_-GYzbaZLWKpdwKkk9fpiJFYGE-ZmX2Soiq6Iit_7OqyyzZxbk8d4DGtBKn5mQH_Ql1mD64EYfnpW7h6E8Uk55628jcMO2tjaZum7ivfgc_L-4DUobC3JHK4U-kVmhOoioWcA5dihNOx429waoRLhhH9QOpZVCneQJdyhJwPF5TfJ01BWl0g1SPkYrgEHyAVDPLD6Yc1tvuqVOG_BDpSXrL0tIMyQtXlJgo_Y6kcJx2bLhRISzlOqsdJB-hr0jXh2X__fSuYZMrEa1rFsJZxpf1ucMuvwmhJDs3z69BveR73gj2HSMP5oQSdHneSGIsdCDuhwTOOjU6PvH7niFkTtl6p_7-UfQu_0cLsD4e_",
-			"characters": 790
+			"revision": "d93841560937",
+			"url": "https://repath-lake.vercel.app/#cztVVNb9pAEP0v7zyg2Q-D2WtS9YbUquoFocrZrKkrx6b-II0Q_73aXRNBDCRSVSEOu_P85s2bGXuPHYwmdDAJoYBZrbBr676xDoTvAsTht8dztnN53TzB4NGCsMvK3oWn6jxvXQfDhLxxv3tX2RcYwcyE7c-sdSH02HcvMDxNCJmF4cOaVmhcW7Rd3YDwVYDEgmmSMC18whjLKutglGJCV5euiWdB6Kw4spTuEYR7AVLiKNfWZd03MGhCsHjK_vjsrAjttvAcwEiCBMmESajLEviWiGpbgfBFgKRiUhxlPOQw0j9XtDCz6Vy5iUi8eXlwiGB_WRg1nbmJkIQu9wcWbiL4llAFSubXvbop9JRHR55rBb_vuQQlgkmk8X_i-6Zxrrrp_OCYBOn_45jNtpktYql3AqST1-mIkVgYT5mZfZKiKroiK3_s6rLLNnFuTx3gMa0EqfmZAf9CXWYPrgRh-elbWL2JYpJzT1v5DcPO2ljapqn7ynfg8_I-IHUo7C2JHHYqvUJzAlWxkHPgUoxwOnb8DU6NcMkwoh9IPYsqxRvoUo6Q82FB-X3SNI7ViFSPkIthCT5AKhjkh9MPa2z3VanCvwl0pLxk6WkHZYSqy00UfkMuJR2bLhRIX0qqx0kH6GvSNeHZv_99K5hkysRrWsWwlvGk_W1wy5_CaEkOzfPn0G95HveCPYdIw_NDCTo93iQxFjsQbkKDZxwbnR55_c0RsyZsvVL_fSn7Fv6ihdkfDn8B",
+			"characters": 786
 		}
 	}
 ]
