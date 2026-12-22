@@ -318,6 +318,11 @@ export class Pointers {
 			// and release it would have seen from a mouse.
 			const down = gesture.deferred;
 			gesture.deferred = null;
+			// A cancelled finger did not lift where it landed: no tap is owed.
+			if (event.type === 'pointercancel') {
+				this.gesture = null;
+				return;
+			}
 			this.owner.tool()?.pointerDown?.(this.toPointer(down, gesture.lastScreen), this.owner.context());
 		}
 		const pointer = this.toPointer(event, screen);
