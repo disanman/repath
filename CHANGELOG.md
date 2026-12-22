@@ -19,7 +19,7 @@ runs the circuit, throws its switches, turns its knobs, sees its scope, and
 opens it in repath to change it. It pauses when it is scrolled away, does not
 take the wheel or the finger from your page, and stores nothing. How it works
 and what it can be told: [docs/embed.md](docs/embed.md).
-([#PR](https://github.com/repath-sim/repath/pull/PR))
+([#148](https://github.com/repath-sim/repath/pull/148))
 
 ---
 
