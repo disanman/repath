@@ -20,5 +20,5 @@ const MOULDED: DiodeCase = { length: 5.2, radius: 1.35, body: BOARD_COLOURS.chip
 
 /** The case of a diode, by the part its preset is. */
 export function diodeCase(instance: Instance): DiodeCase {
-	return ['silicon', 'germanium'].includes(String(instance.params.model)) ? GLASS : MOULDED;
+	return ['silicon', 'germanium'].includes(String(instance.params.model ?? 'silicon')) ? GLASS : MOULDED;
 }
