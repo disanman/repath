@@ -5,6 +5,7 @@
  * canvas asks you to already know how to use it.
  */
 
+import { shelve } from './example-shelf';
 import type { Instance, Point, Rotation, Schematic } from './schematic/model';
 import { defaultParams, definitionOf } from './schematic/model';
 import { SEGMENTS } from './schematic/led';
@@ -2999,6 +3000,8 @@ export const EXAMPLES: Example[] = [
 export function exampleById(id: string): Example {
 	return EXAMPLES.find((e) => e.id === id) ?? EXAMPLES[0];
 }
+
+shelve(exampleById);
 
 export type ExampleDomain = 'Analog' | 'Logic' | 'Mixed signal';
 
