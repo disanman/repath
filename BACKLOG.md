@@ -154,13 +154,12 @@ because each step is what makes the next one worth having:
 
 ### Engine
 
-- [ ] **A slow diode across a coil that a transistor opens.** With a 1N4007
-      (`tt` 4.32 µs) over 70 Ω and 50 mH, an NPN that opens stops the run:
-      "time step became too small". With a motor's 12 Ω and 5 mH and its
-      back-EMF it runs, at 98,000 points for 50 ms of PWM where the same diode
-      with `tt` at 0 takes 4,300. A 1N4148 and a 1N5819 are right, and are what
-      the relay and motor examples have. A 1N4007 there is the most ordinary
-      flyback circuit there is.
+- [ ] **A slow diode across a winding that a transistor opens.** A 1N4007 (`tt`
+      4.32 µs) over a bare 12 Ω and 5 mH stops the run a few cycles in when an
+      NPN switches it at 490 Hz: "time step became too small". Over a relay's
+      70 Ω, or a motor, which has its back-EMF, it runs. *Also:* with no diode
+      at all the collector rings at megahertz with nothing to damp it, since no
+      transistor here breaks down, and 0.2 s of a motor on PWM fills the memory.
 - [x] **Subcircuits you draw** — turn a selection into a block, reuse it, nest it.
       `B` boxes the selection up, a port inside is a pin on the box, double-click
       edits the inside on its own canvas for every copy at once, `U` opens it

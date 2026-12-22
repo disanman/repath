@@ -2979,7 +2979,7 @@ export const EXAMPLES: Example[] = [
 		id: 'breadboard-uno-motor',
 		name: 'Uno motor on a breadboard',
 		description:
-			'The Fade sketch on a DC motor. Pin 9 switches an NPN through 270 Ω, 490 times a second, and the NPN switches the motor on a 6 V battery. The speed goes up and down with the duty. The fast diode takes the current of the winding when the NPN opens: take it out to see the spike. Turn the load on the motor while it runs.',
+			'The Fade sketch on a DC motor. Pin 9 switches an NPN through 270 Ω, 490 times a second, and the NPN switches the motor on a 6 V battery. The speed goes up and down with the duty. The fast diode takes the current of the winding when the NPN opens. Turn the load on the motor while it runs.',
 		stopTime: 4,
 		build: () =>
 			build(

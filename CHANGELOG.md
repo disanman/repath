@@ -20,8 +20,8 @@ part while it runs, and its speed is written beside it.
 
 **The motor and the relay lie beside the breadboard**, with jumpers to them. *Uno
 motor on a breadboard* and *Uno relay on a breadboard*, in the examples, drive
-each through a transistor. Take the diode out to see the spike. A relay's NO or NC
-left open no longer gives a warning.
+each through a transistor. Take out the relay's diode to see the spike of its
+coil. A relay's NO or NC left open no longer gives a warning.
 ([#175](https://github.com/repath-sim/repath/pull/175))
 
 ---
