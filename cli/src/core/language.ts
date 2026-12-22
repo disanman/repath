@@ -10,7 +10,8 @@
 import { z } from 'zod';
 import { choices, Refusal, type Fault } from './faults';
 
-const Value = z.union([z.string().max(200), z.number()]);
+/** A quantity: `"4k7"`, `"5 ms"`, or a number in the base unit. */
+export const Value = z.union([z.string().max(200), z.number()]);
 
 const Part = z.strictObject({
 	type: z.string().describe('Part type, from search_parts. Example: resistor, ic:ArduinoUno'),
@@ -79,7 +80,7 @@ export type PartSpec = z.infer<typeof Part>;
 
 /** Check `value` against a schema, turning everything wrong with it into faults. */
 export function readAs<T extends z.ZodType>(schema: T, value: unknown): z.infer<T> {
-	const read = schema.safeParse(value);
+	const read = schema.safeParse(value, { reportInput: true });
 	if (read.success) return read.data;
 	throw new Refusal(read.error.issues.flatMap((issue) => faultsOf(issue, schema)));
 }
@@ -95,7 +96,16 @@ function faultsOf(issue: z.core.$ZodIssue, schema: z.ZodType): Fault[] {
 			...choices(key, known)
 		}));
 	}
-	return [{ code: 'invalid_field', ...(at ? { at } : {}), message: `${issue.message}.` }];
+	const here = at ? { at } : {};
+	const name = String(issue.path.at(-1) ?? 'This');
+	if (issue.input === undefined) return [{ code: 'missing_field', ...here, message: `${name} is required.` }];
+	if (issue.code === 'invalid_value') {
+		const valid = issue.values.map(String);
+		return [{ code: 'invalid_field', ...here, message: `${name} cannot be that.`, ...choices(String(issue.input), valid) }];
+	}
+	// The one union there is.
+	if (issue.code === 'invalid_union') return [{ code: 'invalid_field', ...here, message: `${name} is a number or a short text.` }];
+	return [{ code: 'invalid_field', ...here, message: `${issue.message}.` }];
 }
 
 /** The fields an object in a schema has, at a path into a value of it. */

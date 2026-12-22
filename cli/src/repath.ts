@@ -8,6 +8,8 @@ import { Refusal, sentence, type Fault } from './core/faults';
 import { Description, readAs } from './core/language';
 import { simulateAc, simulateTransient, type AcAnswer, type TransientAnswer } from './core/simulate';
 import { loadEngine } from './host/engine';
+import { isRun, serveRun } from './host/runner';
+import { serve } from './mcp/server';
 
 const USAGE = `repath <command>
 
@@ -15,6 +17,7 @@ const USAGE = `repath <command>
   show <file>                  Print a circuit as its description
   build <description> <file>   Make a circuit from a description (- reads it from the input)
   run <file>                   Simulate a circuit and measure it
+  mcp --dir <folder>           Serve the circuits in a folder to an AI agent, over stdio
 
 Options for run
   -s, --signal <signal>        V(net), V(R1.a), V(a,b) or I(R1). Repeat for more
@@ -39,6 +42,7 @@ async function main(args: string[]): Promise<number> {
 			from: { type: 'string' },
 			ac: { type: 'boolean' },
 			json: { type: 'boolean' },
+			dir: { type: 'string' },
 			help: { type: 'boolean', short: 'h' }
 		}
 	});
@@ -94,6 +98,10 @@ async function main(args: string[]): Promise<number> {
 			console.log(values.json ? JSON.stringify(answer, null, 2) : table(answer));
 			return EXIT.fine;
 		}
+		case 'mcp':
+			if (!values.dir) throw new UsageError('Name the folder of circuits with --dir.');
+			serve(values.dir);
+			return EXIT.fine;
 		case undefined:
 			throw new UsageError('Name a command.');
 		default:
@@ -123,12 +131,16 @@ function table(answer: TransientAnswer | AcAnswer): string {
 	return lines.join('\n');
 }
 
-try {
-	process.exitCode = await main(process.argv.slice(2));
-} catch (cause) {
-	if (cause instanceof Refusal) for (const fault of cause.faults) console.error(`error: ${sentence(fault)}`);
-	else if (cause instanceof UsageError || (cause as { code?: string }).code?.startsWith('ERR_PARSE_ARGS')) {
-		console.error(`${(cause as Error).message}\n\n${USAGE}`);
-	} else console.error(`error: ${(cause as Error).message}`);
-	process.exitCode = cause instanceof Refusal || !(cause instanceof UsageError) ? EXIT.wrong : EXIT.usage;
+// A run is a thread of this same file. See host/runner.ts.
+if (isRun()) await serveRun();
+else {
+	try {
+		process.exitCode = await main(process.argv.slice(2));
+	} catch (cause) {
+		if (cause instanceof Refusal) for (const fault of cause.faults) console.error(`error: ${sentence(fault)}`);
+		else if (cause instanceof UsageError || (cause as { code?: string }).code?.startsWith('ERR_PARSE_ARGS')) {
+			console.error(`${(cause as Error).message}\n\n${USAGE}`);
+		} else console.error(`error: ${(cause as Error).message}`);
+		process.exitCode = cause instanceof Refusal || !(cause instanceof UsageError) ? EXIT.wrong : EXIT.usage;
+	}
 }
