@@ -965,6 +965,7 @@
 		"Usual causes: a program built for another chip, or a program that ran into erased flash.": "Causas habituales: un programa compilado para otro chip, o un programa que llegó a una zona borrada de la flash.",
 		"Values": "Valores",
 		"Variable capacitor": "Capacitor variable",
+		"Version {version}": "Versión {version}",
 		"View": "Vista",
 		"Voltage": "Voltaje",
 		"Voltage divider": "Divisor de voltaje",

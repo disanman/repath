@@ -9,9 +9,26 @@ requests; this file is the tour.
 Before 30 August 2026 the project had no pull requests, only commits, so the
 early entries point at those instead.
 
+The entries are grouped by version. Versions before 0.6.0 were assigned
+afterwards, to the entries by their dates; the project had no version until
+then. Each group's date is the day its last entry reached `main`.
+
 ---
 
-## 22 December 2026 — A page about repath that is a circuit
+## 0.6.0 — 22 December 2026
+
+### 22 December 2026 — repath has a version
+
+**repath is at 0.6.0, one number for the app, the command line, the MCP server
+and the engine.** The app shows it, with the commit it was built from, at the
+bottom of the language menu, where a bug report can quote it. The versions
+before it, 0.1.0 to 0.5.0, are the groups below, cut afterwards from the dates
+of the entries.
+([#177](https://github.com/repath-sim/repath/pull/177))
+
+---
+
+### 22 December 2026 — A page about repath that is a circuit
 
 **The project has a page, at `/about/`, and the page is a circuit.** Press its
 switch and the wire rings. A counter counts the ring as three presses, an
@@ -24,7 +41,7 @@ open in the app. The app stays where it was, and so does every link.
 
 ---
 
-## 22 December 2026 — A DC motor, and a relay on the breadboard
+### 22 December 2026 — A DC motor, and a relay on the breadboard
 
 **The DC motor** is in the palette, from four figures of its datasheet: rated
 voltage, no-load speed, no-load current and stall current. It spins up, runs on
@@ -42,7 +59,7 @@ second or more on screen it stopped with "the time step became too small".
 
 ---
 
-## 22 December 2026 — Diodes and transistors on the breadboard
+### 22 December 2026 — Diodes and transistors on the breadboard
 
 **The diode, the NPN, the PNP and the NMOS plug into the breadboard**, flat and
 in 3D. A diode is glass or black by its preset, with the band at its cathode. The
@@ -54,7 +71,7 @@ An embedded circuit no longer downloads the examples, which it never shows.
 
 ---
 
-## 22 December 2026 — A charged capacitor across a coil starts with no current
+### 22 December 2026 — A charged capacitor across a coil starts with no current
 
 **A capacitor's initial voltage no longer starts a current in the inductor
 across it.** 1 µF charged to 1 V, across 1 mH and 1 Ω, started with 1 A already
@@ -64,7 +81,7 @@ rest, and that circuit rings down from 1 V as it does on a bench.
 
 ---
 
-## 22 December 2026 — What follows an edge is drawn right
+### 22 December 2026 — What follows an edge is drawn right
 
 **A circuit that answers an edge in a few steps no longer reads low.** The
 first steps after an edge were as long as the run allows, whatever the circuit
@@ -80,7 +97,7 @@ gives a pulse of half the supply first.
 
 ---
 
-## 22 December 2026 — Build on the 3D board by finger
+### 22 December 2026 — Build on the 3D board by finger
 
 **One finger builds, two move the view.** A finger on a part, a leg or a jumper edits,
 as a mouse does, and a finger on a hole with the jumper tool in hand starts a jumper.
@@ -101,7 +118,7 @@ angle it hides the ones behind it too.
 
 ---
 
-## 22 December 2026 — An AI agent can work the circuit and hold it to a limit
+### 22 December 2026 — An AI agent can work the circuit and hold it to a limit
 
 **Ask an AI agent if the button works, and it presses it.** While a circuit
 runs, the agent can now press buttons, throw switches, turn a potentiometer and
@@ -123,7 +140,7 @@ signal whose cycles are not alike is given no frequency.
 
 ---
 
-## 22 December 2026 — An ultrasonic distance sensor
+### 22 December 2026 — An ultrasonic distance sensor
 
 **The HC-SR04** is in the palette, for the schematic and beside the breadboard.
 Pulse TRIG for 10 µs and ECHO is high for 58 µs for each centimetre. Turn the
@@ -134,7 +151,7 @@ examples, prints it on serial, and `pulseIn()` reads it in your own sketch.
 
 ---
 
-## 22 December 2026 — A servo, an LCD and an LED matrix beside the breadboard
+### 22 December 2026 — A servo, an LCD and an LED matrix beside the breadboard
 
 **The modules go on the breadboard's table.** The servo, the 16×2 LCD and the
 8×8 matrix lie over the board at their real size, each with its pins in a row,
@@ -145,7 +162,7 @@ breadboard*, in the examples, turns a servo with a knob.
 
 ---
 
-## 22 December 2026 — Build on the 3D board
+### 22 December 2026 — Build on the 3D board
 
 **A circuit can be built in 3D.** With the board shown in 3D the palette is on:
 drop a part on the hole it is over, move it by its body, bend a leg by its end,
@@ -174,7 +191,7 @@ A pointer the browser took away left a gesture half done.
 
 ---
 
-## 22 December 2026 — No frequency for a trace that has none
+### 22 December 2026 — No frequency for a trace that has none
 
 A ring that starts again on every edge of a square wave was given one frequency:
 the mean of the ring and of the waits between, which belonged to neither. A
@@ -184,7 +201,7 @@ run shorter, to read it.
 
 ---
 
-## 22 December 2026 — A temperature sensor
+### 22 December 2026 — A temperature sensor
 
 **The TMP36 and the LM35**, the three-legged sensors of a first Arduino kit, are
 in the palette, for the schematic and for the breadboard. Turn the temperature
@@ -196,7 +213,7 @@ examples, prints the temperature on serial.
 
 ---
 
-## 22 December 2026 — In eight languages
+### 22 December 2026 — In eight languages
 
 **repath speaks Spanish, Brazilian Portuguese, French, German, Japanese, Hindi and
 Arabic, besides English.** It starts in the language the browser asks for. The
@@ -214,7 +231,7 @@ engine and the Arduino compiler say is still in English.
 
 ---
 
-## 22 December 2026 — Take the drawing out as an SVG
+### 22 December 2026 — Take the drawing out as an SVG
 
 **File → Export as SVG** writes the schematic as a file that opens as a picture
 and reads as text: every part, wire, designator and value in it by name. The
@@ -229,7 +246,7 @@ by anything that can read a file.
 
 ---
 
-## 22 December 2026 — A live circuit in your own page
+### 22 December 2026 — A live circuit in your own page
 
 **A circuit can go in a web page, and run there.** Copy embed code, beside
 Share, makes an iframe to paste in a blog, a lesson or documentation. A reader
@@ -241,7 +258,7 @@ and what it can be told: [docs/embed.md](docs/embed.md).
 
 ---
 
-## 22 December 2026 — Currents at the pins of a pasted subcircuit
+### 22 December 2026 — Currents at the pins of a pasted subcircuit
 
 **A `.subckt` whose elements write a port in other capitals shows its current.**
 SPICE reads `in` and `IN` as one node, and the simulation did too, but the
@@ -250,7 +267,7 @@ drawing matched the letters: that pin was drawn as carrying nothing.
 
 ---
 
-## 22 December 2026 — A model card keeps its temperature parameters
+### 22 December 2026 — A model card keeps its temperature parameters
 
 **`EG`, `XTB` and `TNOM` on a `.model` card are used.** They were dropped without
 a word: a Schottky diode with `EG=0.69` followed silicon's 1.11 eV and read
@@ -262,7 +279,7 @@ unless its card says so, as in SPICE.
 
 ---
 
-## 22 December 2026 — Currents that agree at any voltage
+### 22 December 2026 — Currents that agree at any voltage
 
 **A diode, a MOSFET or a transistor carries the current of the parts in series
 with it, whatever the voltage.** A run could stop solving a step while a
@@ -274,7 +291,7 @@ out. They now agree to about a tenth of a percent.
 
 ---
 
-## 22 December 2026 — An AI agent can program the Uno
+### 22 December 2026 — An AI agent can program the Uno
 
 **"Blink an LED with an Uno" now works from start to finish.** An AI agent can
 write the sketch, compile it with the same compiler the app has, put it in the
@@ -285,7 +302,7 @@ changes nothing, and the agent gets the compiler's messages.
 
 ---
 
-## 22 December 2026 — The 4511 and the 7447 show what the real ones show
+### 22 December 2026 — The 4511 and the 7447 show what the real ones show
 
 **A 6 has no top bar and a 9 has no bottom one**, as the datasheets of both
 parts draw them. For the codes 10 to 15 the 4511 goes dark and the 7447 shows
@@ -298,7 +315,7 @@ stays so.
 
 ---
 
-## 22 December 2026 — Symbols you can tell apart
+### 22 December 2026 — Symbols you can tell apart
 
 **Every chip in the palette shows what it does.** Eighty of the eighty-one were
 the same empty box. Each now carries its gate, or a word such as CTR, MUX or
@@ -327,7 +344,7 @@ No pin moved: every saved drawing connects as it did.
 
 ---
 
-## 22 December 2026 — An AI agent can build a breadboard, and look at it
+### 22 December 2026 — An AI agent can build a breadboard, and look at it
 
 **Ask an AI agent for a circuit on a breadboard.** It says what is joined, and
 repath chooses the holes and the jumpers: parts along the current, 0 V and the
@@ -339,7 +356,7 @@ breadboard, as the app draws it. `repath draw` saves one from a terminal.
 
 ---
 
-## 21 December 2026 — The 3D preview looks like a real board
+### 21 December 2026 — The 3D preview looks like a real board
 
 **Parts look like the ones on your desk.** You can see into an LED: its die,
 its two posts, and which one is the cathode. Lit, it is the brightest thing on
@@ -355,7 +372,7 @@ with its opening, the jack, the chip in its socket, the crystal.
 
 ---
 
-## 21 December 2026 — Flip a part over
+### 21 December 2026 — Flip a part over
 
 **H flips the selection left to right, and Shift+H top to bottom**, from the
 drawing or the command palette. Turning a symbol reaches four of the eight ways
@@ -381,7 +398,7 @@ one part that cannot be flipped on its own yet; that limitation is in
 
 ---
 
-## 21 December 2026 — Circuits by an AI agent
+### 21 December 2026 — Circuits by an AI agent
 
 **An AI agent can make, check, run and share a circuit.** repath is now also an
 MCP server, for Claude, Cursor and others. The agent names the parts and what
@@ -394,7 +411,7 @@ It is run from a checkout, and works in one folder that you name. See the README
 
 ---
 
-## 21 December 2026 — repath from the command line
+### 21 December 2026 — repath from the command line
 
 **A circuit can be checked and run without the browser.** `repath check` lists
 what is wrong with a file, and `repath run` simulates it and prints levels,
@@ -411,7 +428,7 @@ parts says what the net is called, and no longer warns that it joins nothing.
 
 ---
 
-## 21 December 2026 — A capacitor that can start charged
+### 21 December 2026 — A capacitor that can start charged
 
 **A capacitor has an initial voltage, and an inductor an initial current.** Set
 either in the inspector and the run starts with that part in that state, as
@@ -429,7 +446,7 @@ the same netlist run headless and 212 Hz from ngspice.
 
 ---
 
-## 19 December 2026 — Hover and select in the 3D preview
+### 19 December 2026 — Hover and select in the 3D preview
 
 **The 3D preview answers the pointer.** A hole under the pointer says its
 name and what is connected to it, and every strip on its net is framed. A
@@ -439,7 +456,7 @@ moves the camera.
 
 ---
 
-## 19 December 2026 — Real parts in the 3D preview
+### 19 December 2026 — Real parts in the 3D preview
 
 **The 3D preview shows the parts as they are.** A resistor has its colour
 bands, an LED its flat side by the short leg, a push button its cap, a trimmer
@@ -453,7 +470,7 @@ end. No saved circuit changes: a battery's place was never stored.
 
 ---
 
-## 19 December 2026 — A first look at the breadboard in 3D
+### 19 December 2026 — A first look at the breadboard in 3D
 
 **A board can be looked at in 3D.** Over the canvas of a breadboard, 3D
 preview shows the board, the Uno, the parts and the jumpers as solids under a
@@ -465,7 +482,7 @@ shapes, and the board is built and run in Flat, which stays the default. The
 
 ---
 
-## 19 December 2026 — Open a breadboard as a schematic
+### 19 December 2026 — Open a breadboard as a schematic
 
 **Turn the schematic of a board into a drawing you can edit.** In the
 Schematic view of a breadboard, Open as schematic puts the drawing in place of
@@ -477,7 +494,7 @@ in the command palette, and it waits for the run to stop.
 
 ---
 
-## 19 December 2026 — See a breadboard as a schematic
+### 19 December 2026 — See a breadboard as a schematic
 
 **A circuit on a breadboard has a schematic view.** A Board / Schematic switch
 sits over the canvas. The schematic is drawn from the board: the parts in the
@@ -492,7 +509,9 @@ is not saved and is not a step to undo; a circuit opens on its board.
 
 ---
 
-## 13 December 2026 — Write and compile an Arduino sketch in the inspector
+## 0.5.0 — 18 December 2026
+
+### 13 December 2026 — Write and compile an Arduino sketch in the inspector
 
 **Select an Arduino Uno or an ATmega328P and write its sketch in the
 inspector.** A new chip's Sketch box starts with Blink. Compile builds it in
@@ -514,7 +533,7 @@ when building to load the compiler from another address than the site's own
 
 ---
 
-## 12 December 2026 — Net labels, and supplies that join by name
+### 12 December 2026 — Net labels, and supplies that join by name
 
 **Join two points with a name instead of a wire.** The palette has a net
 label. Put one on a pin, give it a name in the inspector, and every label of
@@ -552,7 +571,7 @@ its symbols.
 
 ---
 
-## 12 December 2026 — Circuits on a breadboard
+### 12 December 2026 — Circuits on a breadboard
 
 **Build a circuit on a breadboard, the way it goes together on the bench,
 and run it.** File, New breadboard gives an 830-hole board with its four
@@ -606,7 +625,7 @@ probes on a hole. Traces are named after nets until then.
 
 ---
 
-## 11 December 2026 — A MOSFET gate that charges like a real one
+### 11 December 2026 — A MOSFET gate that charges like a real one
 
 **A MOSFET whose `.model` card gives an oxide thickness now has a gate that
 follows the operating region.** With `TOX`, `W` and `L` on the card, the
@@ -628,7 +647,9 @@ it did; remove those parameters from the card to get the old result.
 
 ---
 
-## 21 November 2026 — Shorter, plainer interface text
+## 0.4.0 — 21 November 2026
+
+### 21 November 2026 — Shorter, plainer interface text
 
 **Every label, hint, toast and error now says what you need and stops.** Text
 that repeated what the screen already showed is gone; what is left keeps the
@@ -639,7 +660,7 @@ the circuit, a program), and errors still name the part and the reason.
 
 ---
 
-## 21 November 2026 — A run you can operate but not rearrange, and a knob for the pot
+### 21 November 2026 — A run you can operate but not rearrange, and a knob for the pot
 
 **While a circuit runs, the drawing holds still.** A drag no longer moves a
 part, the palette greys out, and a note at the foot of the drawing reads
@@ -658,7 +679,7 @@ where it is set. A variable capacitor turns the same way.
 
 ---
 
-## 21 November 2026 — A run stays smooth however often you press a button
+### 21 November 2026 — A run stays smooth however often you press a button
 
 **Pressing a button again and again during a run no longer makes it lag.**
 On the Arduino Uno blink example, every press of the button made each later
@@ -675,7 +696,7 @@ edge.
 
 ---
 
-## 21 November 2026 — Every control on the same component library
+### 21 November 2026 — Every control on the same component library
 
 **The buttons, boxes, tabs and folding headings are now all
 `@human-kit/ui`, at its first stable line, 1.5.3.** Nothing should look
@@ -691,7 +712,7 @@ rather than at the top of the page.
 
 ---
 
-## 21 November 2026 — Large circuits run in a fraction of the time
+### 21 November 2026 — Large circuits run in a fraction of the time
 
 **A circuit of hundreds of parts no longer slows to a crawl.** The engine used
 to solve every step as if each node in the drawing were wired to every other
@@ -710,7 +731,7 @@ large the circuit around them.
 
 ---
 
-## 21 November 2026 — Current-controlled sources
+### 21 November 2026 — Current-controlled sources
 
 **A vendor op-amp model that needs `F` and `H` now builds.** A `.subckt` can
 use SPICE's current-controlled current source (`F`) and current-controlled
@@ -736,7 +757,7 @@ inside a block each copy reads its own.
 
 ---
 
-## 21 November 2026 — A trigger, and the spectrum of a trace
+### 21 November 2026 — A trigger, and the spectrum of a trace
 
 **A repeating waveform holds still.** The scope has a trigger, beside the
 traces under *Trigger*. Auto holds the screen on each rising (or falling) edge
@@ -767,7 +788,7 @@ differently.
 
 ---
 
-## 21 November 2026 — One look, everywhere
+### 21 November 2026 — One look, everywhere
 
 **The whole app now follows a single design system.** Text comes in four
 sizes instead of nine, the smallest a little larger than before, and the dim
@@ -787,7 +808,7 @@ controls now agree on which layout they are in.
 
 ---
 
-## 21 November 2026 — Every change is now tried in a real browser
+### 21 November 2026 — Every change is now tried in a real browser
 
 **Before anything is published, a browser opens the site and uses it.** Every
 example is opened and run, and has to put traces on the scope without an
@@ -812,7 +833,7 @@ the browser checks hold the line there: narrow at 900, wide at 901.
 
 ---
 
-## 21 November 2026 — repath gets a face
+### 21 November 2026 — repath gets a face
 
 **repath has a logo: a lowercase r whose arm is a step response**, rising,
 overshooting, ringing and settling, in a stroke that runs from blue to green.
@@ -826,7 +847,7 @@ scripts that draw every file, is in the repository under `brand/`.
 
 ---
 
-## 21 November 2026 — A DC sweep, for I-V curves
+### 21 November 2026 — A DC sweep, for I-V curves
 
 **Run can now sweep a source instead of running in time.** Pick *DC sweep* as
 the analysis, choose which voltage source, current source, battery or supply
@@ -844,7 +865,7 @@ and drafts; a circuit that never used it saves no differently.
 
 ---
 
-## 21 November 2026 — Serial on the chip's own baud clock
+### 21 November 2026 — Serial on the chip's own baud clock
 
 **A byte goes out when the chip's baud clock says, not the instant it is
 written.** The ATmega328P's serial port runs off a baud-rate generator that
@@ -859,7 +880,7 @@ to back still follow each other with no gap.
 
 ---
 
-## 21 November 2026 — A step that turns out too long is taken again
+### 21 November 2026 — A step that turns out too long is taken again
 
 **A 555 blinks at the same rate every cycle.** Its capacitor now turns round
 within a millivolt of a third and two thirds of the supply, every time. Before,
@@ -889,7 +910,7 @@ accuracy. The 555 blinker takes 1.6 times as many steps, the Arduino blink
 
 ---
 
-## 21 November 2026 — A chip's supply legs carry its current
+### 21 November 2026 — A chip's supply legs carry its current
 
 **The VCC wire of a chip now carries what the chip takes.** A 74HC04 lighting
 an LED draws the LED's current in at its VCC leg, and an output sinking a load
@@ -908,7 +929,7 @@ selected, a lit LED matrix, an LCD's backlight — is listed in the backlog.
 
 ---
 
-## 21 November 2026 — One undo takes back everything an edit inside a block did
+### 21 November 2026 — One undo takes back everything an edit inside a block did
 
 **Undo reaches the levels underneath.** Leaving a block whose pins moved
 re-attaches the wires of its copies everywhere it is placed, the drawing
@@ -933,7 +954,7 @@ longer takes it with it.
 
 ---
 
-## 21 November 2026 — The chip's timers, pins and serial port, closer to the datasheet
+### 21 November 2026 — The chip's timers, pins and serial port, closer to the datasheet
 
 **Phase-correct PWM changes frequency cleanly.** Raising TOP in a phase-correct
 mode (Timer0 or Timer2 mode 5, Timer1 mode 11) used to let the counter keep
@@ -956,7 +977,7 @@ it keeps the newest bytes, as the serial monitor already did.
 
 ---
 
-## 21 November 2026 — Imported parts as their files describe them
+### 21 November 2026 — Imported parts as their files describe them
 
 **A pasted vendor model behaves like it does in SPICE.**
 - **P-channel transistors.** A P-channel MOSFET card writes its threshold as a negative number, the way SPICE does. Those parts used to come in as transistors that were always on. Now they turn on where the datasheet says.
@@ -983,7 +1004,7 @@ it keeps the newest bytes, as the serial monitor already did.
 
 ---
 
-## 21 November 2026 — Parts closer to their datasheets
+### 21 November 2026 — Parts closer to their datasheets
 
 **An LED lives on 21 mA.** An LED's default rating is now the 30 mA its
 absolute maximum allows, not the 20 mA its forward voltage is quoted at, so a
@@ -1018,7 +1039,7 @@ resistance comes out the right way round.
 
 ---
 
-## 21 November 2026 — The solver stops stealing energy
+### 21 November 2026 — The solver stops stealing energy
 
 **An oscillator keeps ringing next to a clock.** A tank, a crystal or an LC
 filter drawn beside a pulse source, a clock or a microcontroller used to die
@@ -1049,7 +1070,7 @@ solve is explained in a moment rather than freezing the tab first.
 
 ---
 
-## 21 November 2026 — Blocks, pastes and drafts that hold together
+### 21 November 2026 — Blocks, pastes and drafts that hold together
 
 **A block can no longer end up inside itself.** Pasting a box into its own
 inside, or placing a block inside one you came in through, used to be allowed
@@ -1091,7 +1112,7 @@ each level whole.
 
 ---
 
-## 21 November 2026 — Runs that stop when they are told to, and fields that keep their values
+### 21 November 2026 — Runs that stop when they are told to, and fields that keep their values
 
 **Switching to the frequency sweep stops the run.** It used to only say it had:
 the transient sweep kept solving behind the Bode plot, a buzzer kept sounding,
@@ -1127,7 +1148,7 @@ writes one step into "Copy the steps taken", not one per notch.
 
 ---
 
-## 21 November 2026 — A scope that fits what it shows, and a header that fits a phone
+### 21 November 2026 — A scope that fits what it shows, and a header that fits a phone
 
 **Every lane name reads whole.** The scope's left margin widens for long net
 names instead of cutting their first letters off, and a name too long even
@@ -1166,7 +1187,7 @@ scale, and the buzzer no longer clicks when a run stops.
 
 ---
 
-## 21 November 2026 — Symbols, currents and examples that read right
+### 21 November 2026 — Symbols, currents and examples that read right
 
 **Symbols say what the part does.** The PNP's arrow sits on its emitter, not
 its collector, and the MOSFET arrows point the right way for each channel. The
@@ -1198,7 +1219,9 @@ shelf, the probe a Measuring one. Warnings name pins as drawn (`V1.+`, not
 
 ---
 
-## 20 November 2026 — Saving from inside a block keeps the whole circuit
+## 0.3.0 — 20 November 2026
+
+### 20 November 2026 — Saving from inside a block keeps the whole circuit
 
 **Save and Share work wherever you are.** With a block open for editing, File
 → Save and Share used to write only what was on screen: the block's inside.
@@ -1212,7 +1235,7 @@ which block was open is not part of it.
 
 ---
 
-## 20 November 2026 — The watchdog bites
+### 20 November 2026 — The watchdog bites
 
 **The chip's watchdog works now.** A sketch that calls `wdt_enable()` and then
 stops calling `wdt_reset()` — because it hung, or because that is how it means
@@ -1237,7 +1260,7 @@ early in `setup()` — `MCUSR = 0; wdt_disable();` — or be reset again.
 
 ---
 
-## 20 November 2026 — When a circuit cannot be solved, it says where
+### 20 November 2026 — When a circuit cannot be solved, it says where
 
 **A failed run points at the circuit.** Two batteries straight across each
 other, a coil across a source, a source with a wire drawn across it, a diode or
@@ -1256,7 +1279,7 @@ exactly the same work as before.
 
 ---
 
-## 20 November 2026 — Turn a knob while the circuit runs
+### 20 November 2026 — Turn a knob while the circuit runs
 
 **Changing a value no longer starts the run over.** Set a potentiometer's
 wiper, a resistor, a capacitor, an inductor, a variable capacitor or a
@@ -1272,7 +1295,7 @@ temperature, or changing a source's frequency.
 
 ---
 
-## 20 November 2026 — A file format that says which version it is
+### 20 November 2026 — A file format that says which version it is
 
 **Saved circuits are `.repath` files now,** and they, share links and the draft
 a reload comes back to are one document that says which version of the format
@@ -1289,7 +1312,7 @@ to reload for the latest repath. Links are no longer than before.
 
 ---
 
-## 20 November 2026 — SPI on the wires, and an LED matrix to drive with it
+### 20 November 2026 — SPI on the wires, and an LED matrix to drive with it
 
 **The chip's SPI works now.** `SPI.transfer()` clocks the byte out on D13
 (SCK) and D11 (MOSI), bit by bit at the rate `SPISettings` asks for, in any of
@@ -1314,7 +1337,7 @@ say what happened rather than leaving the matrix dark with no reason given.
 
 ---
 
-## 20 November 2026 — A buzzer you can hear
+### 20 November 2026 — A buzzer you can hear
 
 **The piezo buzzer is in the palette,** under Passive, found by piezo, buzzer,
 tone or speaker. Its + leg goes to a pin, the other to ground, the way the
@@ -1337,7 +1360,7 @@ Star on pin 11.
 
 ---
 
-## 20 November 2026 — A servo for the sketch to turn
+### 20 November 2026 — A servo for the sketch to turn
 
 **A hobby servo is in the palette,** under Semiconductors beside the displays:
 the SG90 seen from above, its three wires GND, VCC and SIG, and a horn on the
@@ -1359,7 +1382,7 @@ potentiometer's wiper in its inspector and the horn swings to match.
 
 ---
 
-## 20 November 2026 — An Uno counting on a seven-segment digit
+### 20 November 2026 — An Uno counting on a seven-segment digit
 
 **A new example, Uno counting on a digit:** an Arduino Uno shifting 0 to 9
 into a 74HC595, a number every half second, and the 595 lighting a
@@ -1378,7 +1401,7 @@ chaining a second 595, so with one chip it is meant to be left unconnected.
 
 ---
 
-## 13 November 2026 — A 16×2 LCD for the microcontroller to talk to
+### 13 November 2026 — A 16×2 LCD for the microcontroller to talk to
 
 **The I²C character display is in the palette,** under Semiconductors with the
 other displays. It is the blue 16×2 module with the little board on its back,
@@ -1403,7 +1426,7 @@ reads that way too, rather than saying I²C is not simulated.
 
 ---
 
-## 13 November 2026 — Type to your sketch
+### 13 November 2026 — Type to your sketch
 
 **The chip hears serial now.** `Serial.read()` gets what arrives on RX (D0),
 read off the pin the way the real chip reads it, so a second chip's TX wired
@@ -1419,7 +1442,7 @@ on, the inspector says so.
 
 ---
 
-## 13 November 2026 — The whole Arduino Uno
+### 13 November 2026 — The whole Arduino Uno
 
 **An Arduino Uno is on the Microcontrollers shelf,** drawn as the board seen
 from above, USB on the left, with its headers where the real ones are and
@@ -1445,7 +1468,7 @@ held, and a second button resets it.
 
 ---
 
-## 13 November 2026 — `analogRead()` measures the circuit
+### 13 November 2026 — `analogRead()` measures the circuit
 
 **A sketch reads the voltage on A0 to A5.** A potentiometer, a divider or a
 sensor on one of the chip's analog pins is what `analogRead()` returns, from 0
@@ -1467,7 +1490,7 @@ says so when a sketch does. [#71](https://github.com/Agustin-Delgado/repath/pull
 
 ---
 
-## 12 November 2026 — An Arduino's chip, running your sketch
+### 12 November 2026 — An Arduino's chip, running your sketch
 
 **The ATmega328P is on a new Microcontrollers shelf.** It is the chip on an
 Arduino Uno, in its 28-pin package, and searching for arduino, uno, avr or
@@ -1498,7 +1521,9 @@ written for it.
 
 ---
 
-## 1 October 2026 — Editing and operating stop getting in each other's way
+## 0.2.0 — 11 November 2026
+
+### 1 October 2026 — Editing and operating stop getting in each other's way
 
 **Switches are worked only while a run is going.** Stopped, a click on a switch,
 toggle or push-button selects it and a drag moves it, like any other part —
@@ -1514,7 +1539,7 @@ a line that helps set it, or removed where the label already says it all.
 
 ---
 
-## 30 September 2026 — Labels you can move and type over
+### 30 September 2026 — Labels you can move and type over
 
 **A part's name and value can be dragged.** Pick up "R2" or "100 kΩ" on the
 drawing and put it where it does not sit on a wire; the part stays where it is.
@@ -1532,7 +1557,7 @@ what was typed never reached the part.
 
 ---
 
-## 29 September 2026 — A push-button, and Run under the drawing
+### 29 September 2026 — A push-button, and Run under the drawing
 
 **A push-button you hold down.** It is in the palette with the passive parts.
 While a run is playing, press it on the drawing and its contacts close — or
@@ -1545,14 +1570,14 @@ moment.
 bar under the drawing, first in line before Single and Reset. The top bar lost
 its tagline and the engine version on the way.
 
-## 25 September 2026 — Drag the playhead
+### 25 September 2026 — Drag the playhead
 
 **The playhead can be dragged.** With the sweep stopped, pick up the blue line
 in the scope and move it to walk through the run at whatever pace you like; a
 click only ever jumped it. The cursor turns into a left-right arrow over the
 line. Dragging anywhere else still slides the view along.
 
-## 23 September 2026 — A workspace you can arrange
+### 23 September 2026 — A workspace you can arrange
 
 **Examples live in the sidebar.** The left panel has two tabs, Components and
 Examples. The examples are filed as analog, logic and mixed signal, each says
@@ -1577,7 +1602,7 @@ scope a third at most, and Fit leaves a margin that suits a small screen.
 
 ---
 
-## 23 September 2026 — Heat that takes time, and EEPROMs that write like one
+### 23 September 2026 — Heat that takes time, and EEPROMs that write like one
 
 **Parts heat up and cool down the way real ones do.** An LED and a fuse each
 have a fast thermal mass and a slow one. A short still kills an LED in a third
@@ -1595,7 +1620,7 @@ part, a write needs OE high.
 
 ---
 
-## 23 September 2026 — Fuses, transformers and memory
+### 23 September 2026 — Fuses, transformers and memory
 
 **A fuse that blows.** It carries its rating for ever; past that it heats by
 the `I²t` its datasheet prints, opens, and stays open for the rest of the run,
@@ -1619,7 +1644,7 @@ display** example uses one as the lookup table for four digits showing 1 2 3 4.
 
 ---
 
-## 23 September 2026 — Parts that follow their supply
+### 23 September 2026 — Parts that follow their supply
 
 **A sagging supply sags the parts on it.** An op-amp package's output stops
 short of its supply as it is at that moment, not as it was when the run
@@ -1637,7 +1662,7 @@ the clamp diodes that give its back-EMF somewhere to go.
 
 ---
 
-## 23 September 2026 — Chips that are not all logic
+### 23 September 2026 — Chips that are not all logic
 
 **The 555.** Wire it astable and it blinks at the rate the datasheet formula
 gives; tie RESET low and it stops. There is a **555 blinker** example to start
@@ -1666,7 +1691,7 @@ there.
 
 ---
 
-## 23 September 2026 — Sixty chips, and the parts around them
+### 23 September 2026 — Sixty chips, and the parts around them
 
 **Chips.** Twenty-seven more, which makes sixty, each on the legs its
 datasheet gives it:
@@ -1698,7 +1723,7 @@ datasheet gives it:
 
 ---
 
-## 22 September 2026 — Finding things by name
+### 22 September 2026 — Finding things by name
 
 The catalog, the commands and the circuit itself all keep growing, and walking
 through shelves and lists to find something stops working long before they
@@ -1731,7 +1756,7 @@ stop growing. So everything can now be asked for by name.
 
 ---
 
-## 22 September 2026 — An audit, and what it fixed
+### 22 September 2026 — An audit, and what it fixed
 
 A read of the whole code base for wrong answers, crashes and what would not
 scale. What changed, from your side:
@@ -1782,7 +1807,7 @@ crossing a zoomed-in view keeps its live colour.
 
 ---
 
-## 22 September 2026 — Your work is kept as you go
+### 22 September 2026 — Your work is kept as you go
 
 **Nothing is lost to a reload, a closed tab or a power cut.** Every change is
 written to the browser as it happens, and the app opens where it was left:
@@ -1798,7 +1823,7 @@ everything else.
 
 ---
 
-## 21 September 2026 — A pasted box is a block of its own
+### 21 September 2026 — A pasted box is a block of its own
 
 **Copying a box copies the block.** Pasting or duplicating a box used to put
 down a second copy of the same block, so renaming or editing the copy changed
@@ -1812,7 +1837,7 @@ parts those.
 
 ---
 
-## 21 September 2026 — A copy of a box can be made a block of its own
+### 21 September 2026 — A copy of a box can be made a block of its own
 
 **Make its own block, in the inspector, gives one copy of a block a definition
 of its own.** A second copy of a box is the same block twice, the way two 7400s
@@ -1826,7 +1851,7 @@ renamed — and edited without the others following.
 
 ---
 
-## 21 September 2026 — A box on its side wears its name in the middle
+### 21 September 2026 — A box on its side wears its name in the middle
 
 **A block's name, and a chip's part number, sit in the middle of a body turned
 a quarter.** The name runs along the bottom edge, under the ports, and is
@@ -1845,7 +1870,7 @@ port on that pin is the join now, and the stub is dropped.
 
 ---
 
-## 20 September 2026 — Boxing up a part wired round its own outside
+### 20 September 2026 — Boxing up a part wired round its own outside
 
 **A box's pins are planted clear of a wire that loops round the parts.**
 Boxing up three flip-flops of a counter was refused with "would put PWR10.v
@@ -1862,7 +1887,7 @@ this, too — and is written up in the backlog.
 
 ---
 
-## 20 September 2026 — Ctrl-click picks parts one at a time
+### 20 September 2026 — Ctrl-click picks parts one at a time
 
 **`Ctrl`-click adds a part to the selection, and takes it out again.** Only
 `Shift` did that before, and `Ctrl` — the key every file browser uses for
@@ -1873,7 +1898,7 @@ on empty space leaves the selection as it is.
 
 ---
 
-## 19 September 2026 — Boxing up never rewires the circuit
+### 19 September 2026 — Boxing up never rewires the circuit
 
 **Boxing parts up keeps every net apart, and says so if it cannot.** The
 wires to a box's pins were routed against a page where the other wires to
@@ -1893,7 +1918,7 @@ had been plugged into the box. The first is routed out of the way; the
 second is left as it was drawn; and the same check refuses anything else.
 [#51](https://github.com/Agustin-Delgado/repath/pull/51)
 
-## 19 September 2026 — Arrange the pins on a box
+### 19 September 2026 — Arrange the pins on a box
 
 **A block's pins can be moved from the inspector.** Under each port of a
 selected block there are now three buttons: up and down move the pin a step
@@ -1904,7 +1929,7 @@ and the order set here wins over where they sit. The wires follow the pins,
 and every copy of the block follows.
 [#50](https://github.com/Agustin-Delgado/repath/pull/50)
 
-## 19 September 2026 — A longer name grows the box downward, and no wire runs under the outline
+### 19 September 2026 — A longer name grows the box downward, and no wire runs under the outline
 
 **A name on more lines grows the box downward only.** The extra lines go
 under the ports, so the top edge and the pins stay where they were: nothing
@@ -1917,7 +1942,7 @@ line just inside it as open — so a wire routed past the box could run right
 under its edge, drawn over the outline. That line is the box's now.
 [#49](https://github.com/Agustin-Delgado/repath/pull/49)
 
-## 19 September 2026 — The box stops growing
+### 19 September 2026 — The box stops growing
 
 **A long name goes on more lines, and the box has a widest.** A box grew as
 wide as whatever it was called, so a block with a sentence for a name was a
@@ -1928,7 +1953,7 @@ parts list. A port name is at most twenty characters, since it is printed on
 the pin's own line where there is no room to wrap it.
 [#48](https://github.com/Agustin-Delgado/repath/pull/48)
 
-## 19 September 2026 — Old drawings meet the wider box
+### 19 September 2026 — Old drawings meet the wider box
 
 **A drawing saved before the box grew opens with its wires on the pins.** The
 box that fits its name was wider than the one every earlier drawing was drawn
@@ -1944,7 +1969,7 @@ nothing to say which way to look; the same for a file. The view now goes to
 whatever arrives whole, as it already did for an example.
 [#47](https://github.com/Agustin-Delgado/repath/pull/47)
 
-## 19 September 2026 — A box that fits its name
+### 19 September 2026 — A box that fits its name
 
 **A block's box grows to fit its name, and its port names stay inside when it
 is turned.** "Frequency Divisor" on a box sized for CLK and OUT ran past both
@@ -1953,7 +1978,7 @@ edges too — the text stays upright, and its anchor had not turned with it.
 The inspector's port list also no longer runs off the side of the panel.
 [#46](https://github.com/Agustin-Delgado/repath/pull/46)
 
-## 18 September 2026 — Moving things never rewires them
+### 18 September 2026 — Moving things never rewires them
 
 **Turning or dragging a part cannot join two nets any more.** Turning a boxed
 block used to send its wires straight through a chip's row of pins — eight nets
@@ -1973,7 +1998,7 @@ that is gone goes too, back to the last junction still doing something, so a
 deletion never leaves a wire with an end in mid-air.
 [#45](https://github.com/Agustin-Delgado/repath/pull/45)
 
-## 18 September 2026 — Dots that stood still
+### 18 September 2026 — Dots that stood still
 
 **The current dots on a lamp no longer freeze for the rest of the run.** On a
 counter with six LEDs, the first lamp's dots stood still while the second's
@@ -1985,7 +2010,7 @@ looks like nothing moving. Parts that carry nothing no longer get a vote on the
 speed, and a wire can never be owed more than a fraction of a second of motion.
 [#44](https://github.com/Agustin-Delgado/repath/pull/44)
 
-## 16 September 2026 — Your own chips
+### 16 September 2026 — Your own chips
 
 **Box up a piece of the drawing and use it as a part.** Select the stage you
 have just got working, press `B`, and it becomes one box with a pin for every
@@ -2011,7 +2036,7 @@ block whose ports crowded onto the same rows could also quietly join two of them
 into one net; each port now keeps to its own.
 [#42](https://github.com/Agustin-Delgado/repath/pull/42)
 
-## 16 September 2026 — Groups, and symbols in your standard
+### 16 September 2026 — Groups, and symbols in your standard
 
 **Group parts under a name.** Select a handful of parts, press `G`, and they get
 a dashed frame with a label. Drag the label to move them together, double-click
@@ -2040,7 +2065,7 @@ submodule; a clone of the public repository still builds and type-checks, and th
 contributing guide says what CI checks with and without it.
 [#34](https://github.com/Agustin-Delgado/repath/pull/34)
 
-## 14–15 September 2026 — Fast counters in real time
+### 14–15 September 2026 — Fast counters in real time
 
 **A sixteen-stage counter now blinks its one-hertz LED once a second.** It used
 to take twenty. The digital side of the engine now runs ahead of the analog
@@ -2087,7 +2112,7 @@ the sample memory — the top of a sixteen-stage counter — keeps a history of 
 edges, so `measure` reports its 3.3 s period instead of nothing.
 [#27](https://github.com/Agustin-Delgado/repath/pull/27)
 
-## 12 September 2026 — Phones, arrow keys, and a scope you can turn
+### 12 September 2026 — Phones, arrow keys, and a scope you can turn
 
 **Usable on a phone.** The drawing takes the whole screen, the palette and the
 inspector slide in as drawers, and a row of buttons stands in for the keys. Two
@@ -2119,7 +2144,7 @@ about the pointer and a drag pans. Pinch does the same on a phone.
 empty, switches back where they are drawn.
 [#20](https://github.com/Agustin-Delgado/repath/pull/20)
 
-## 11 September 2026 — Pinouts checked against the datasheets
+### 11 September 2026 — Pinouts checked against the datasheets
 
 **Five chips had legs in the wrong place.** The CD4027 had its two halves
 swapped; the 4000-series two-input gates, the 4002/4012, the 4023/4025 and the
@@ -2137,7 +2162,7 @@ select the chip instead. A click now tests the chip's body, not its legs.
 **Junction dots stay visible during a run.** They were being painted under the
 coloured wires. [#19](https://github.com/Agustin-Delgado/repath/pull/19)
 
-## 2–4 September 2026 — The 74xx and 4000 families
+### 2–4 September 2026 — The 74xx and 4000 families
 
 **Real chips, with real pinouts.** Nobody builds with a loose NAND; they build
 with a 7400, four of them in fourteen legs with VCC on 14 and GND on 7. A new
@@ -2170,7 +2195,9 @@ it: their fine print is skipped at icon size, and the icons finally show the
 whole package rather than a clipped sliver.
 [#17](https://github.com/Agustin-Delgado/repath/pull/17)
 
-## 30–31 August 2026 — Flip-flops, a digit, and a site that deploys itself
+## 0.1.0 — 31 August 2026
+
+### 30–31 August 2026 — Flip-flops, a digit, and a site that deploys itself
 
 **Flip-flop examples.** `flip-flop` (a D flip-flop with a toggle and a clock —
 move the input mid-run and nothing happens until the next edge, which is the
@@ -2195,7 +2222,7 @@ pinned so a new compiler release cannot turn the repository red on its own.
 [#2](https://github.com/Agustin-Delgado/repath/pull/2) ·
 [#3](https://github.com/Agustin-Delgado/repath/pull/3)
 
-## 28 August 2026 — Adders
+### 28 August 2026 — Adders
 
 Three adder examples with one rule: every output drives something and every
 input is set by hand. `half-adder`, `adder-4bit` (ripple carry with propagate and
@@ -2206,7 +2233,7 @@ fix for the lamps that sat at half brightness for a second after you flipped an
 input mid-run.
 [`a153301`](https://github.com/Agustin-Delgado/repath/commit/a153301)
 
-## 14–15 August 2026 — A timeline that is an oscilloscope
+### 14–15 August 2026 — A timeline that is an oscilloscope
 
 **Click a switch mid-run and the waveform shows the step.** A click used to be
 written as the switch's resting position and the whole run re-solved from zero,
@@ -2248,7 +2275,7 @@ MOSFET's threshold drifts with temperature like the datasheet says
 every reactive element now asks the step controller for the resolution it needs
 [`f45311f`](https://github.com/Agustin-Delgado/repath/commit/f45311f).
 
-## 13 August 2026 — Switches, and somewhere to try it
+### 13 August 2026 — Switches, and somewhere to try it
 
 **A public site.** [repath-lake.vercel.app](https://repath-lake.vercel.app):
 nothing to install.
@@ -2273,7 +2300,7 @@ and chaining two-input ones costs a propagation delay that changes the answer.
 **The app opens on an empty sheet**, not on somebody else's circuit.
 [`335dbb4`](https://github.com/Agustin-Delgado/repath/commit/335dbb4)
 
-## 4 August 2026 — A scope with knobs, and parts you can buy
+### 4 August 2026 — A scope with knobs, and parts you can buy
 
 **Probes.** Drop one on a wire to measure from there, named after what you are
 trying to find out. And nets are named after what is attached to them, so a
@@ -2314,7 +2341,7 @@ you are going to be sent rather than the ones on the label, and see where every
 sample went. [`c536ff5`](https://github.com/Agustin-Delgado/repath/commit/c536ff5) ·
 [`837152b`](https://github.com/Agustin-Delgado/repath/commit/837152b)
 
-## 3 August 2026 — Parts that fail, and models worth checking against
+### 3 August 2026 — Parts that fail, and models worth checking against
 
 **An LED driven past its rating burns out during the run**, not after it, so the
 waveforms downstream describe the circuit that would actually exist.
@@ -2339,7 +2366,7 @@ time to turn off. [`aaae808`](https://github.com/Agustin-Delgado/repath/commit/a
 instead of disconnecting in silence.
 [`2d31ee7`](https://github.com/Agustin-Delgado/repath/commit/2d31ee7)
 
-## 2 August 2026 — Wires that behave
+### 2 August 2026 — Wires that behave
 
 A day of reports about wires, each fixed the same day: a wire goes straight when
 straight is available
@@ -2377,7 +2404,7 @@ Labels sit against their own symbol rather than floating at the height of the
 tallest part in the catalogue.
 [`8ba05d9`](https://github.com/Agustin-Delgado/repath/commit/8ba05d9)
 
-## 1 August 2026 — The first day
+### 1 August 2026 — The first day
 
 A mixed-signal circuit simulator in the browser: a Rust engine compiled to
 WebAssembly, a Svelte front end, nothing sent to any server.

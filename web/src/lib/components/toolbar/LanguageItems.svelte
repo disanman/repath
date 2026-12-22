@@ -5,6 +5,7 @@
 	import { locale } from '$lib/i18n/locale.svelte';
 	import { app } from '$lib/state.svelte';
 	import { MenuGroup, MenuItem } from '$lib/ui';
+	import { build } from '$lib/version';
 
 	const unreviewed = LANGUAGES.some((language) => !language.reviewed);
 </script>
@@ -22,3 +23,9 @@
 {#if unreviewed}
 	<p class="m-0 px-2 pt-1 pb-1.5 text-3xs text-muted">{t('* Not checked by a native speaker')}</p>
 {/if}
+
+<!-- Where a bug report finds it: the number, and the commit the build is of. -->
+<p class="m-0 px-2 pt-1 pb-1.5 text-3xs text-muted">
+	{t('Version {version}', { version: build.version })}
+	{#if build.commit}<span class="font-mono">{' '}{build.commit}</span>{/if}
+</p>
