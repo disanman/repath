@@ -4,9 +4,10 @@
 	 *
 	 * The geometry itself lives in `schematic/symbols.ts` so the canvas editor
 	 * draws exactly the same shapes. Keeping two copies in sync by hand is how
-	 * symbols end up subtly different between the palette and the schematic.
+	 * symbols end up subtly different between the palette and the schematic. The
+	 * few parts too dense for an icon carry a second drawing beside the first.
 	 */
-	import { shapeToPathData, symbolGeometry } from '$lib/schematic/symbols';
+	import { shapeToPathData, symbolIcon } from '$lib/schematic/symbols';
 	import { app } from '$lib/state.svelte';
 
 	interface Props {
@@ -18,26 +19,17 @@
 
 	// Read the standard so the palette redraws when it changes; the geometry
 	// itself takes it from the module, like the canvas does.
-	const geometry = $derived.by(() => {
+	const icon = $derived.by(() => {
 		void app.symbolStandard;
-		return symbolGeometry(kind, params);
+		return symbolIcon(kind, params);
 	});
-
-	/**
-	 * An icon here is 46x34 pixels for a symbol drawn 80 units wide, so everything
-	 * lands at about four tenths of its size. A chip's leg numbers and pin names
-	 * come out three pixels tall at that scale: nothing to read, and a thousand
-	 * text runs to rasterize on every scrolled frame once the palette holds a few
-	 * dozen chips. They are drawn on the schematic, where they are legible.
-	 */
-	const labels = $derived(geometry.labels.filter((label) => !label.fine));
 </script>
 
-{#each geometry.shapes as shape, i (i)}
+{#each icon.shapes as shape, i (i)}
 	<path d={shapeToPathData(shape)} class:filled={shape.fill} />
 {/each}
 
-{#each labels as label, i (i)}
+{#each icon.labels as label, i (i)}
 	<text
 		x={label.x}
 		y={label.y}
@@ -65,7 +57,7 @@
 		font-family: inherit;
 		fill: var(--symbol-stroke, var(--symbol));
 		stroke: none;
-		opacity: 0.75;
-		dominant-baseline: middle;
+		/* The middle the canvas sets a label by, so a mark sits the same in both. */
+		dominant-baseline: central;
 	}
 </style>
