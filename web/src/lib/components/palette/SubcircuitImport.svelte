@@ -27,7 +27,7 @@
 	<TextArea
 		rows={4}
 		spellcheck="false"
-		placeholder={t('.SUBCKT OPAMP1 1 2 3 RIN 1 2 2MEG E1 4 0 1 2 100K … .ENDS')}
+		placeholder={'.SUBCKT OPAMP1 1 2 3\nRIN 1 2 2MEG\nE1 4 0 1 2 100K\n…\n.ENDS'}
 		bind:value={source}
 		aria-label={t('SPICE subcircuit')}
 		class="w-full resize-y rounded-control border border-border bg-canvas px-2 py-1.5 font-mono text-3xs leading-normal text-fg outline-none field"

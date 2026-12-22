@@ -17,6 +17,7 @@
 import type { Schematic } from './schematic/model';
 import type { Breadboard } from './breadboard/lower';
 import { readBreadboard } from './breadboard/stored';
+import { t } from './i18n';
 import type { SpectrumSettings } from './spectrum';
 import type { TriggerSettings } from './trigger';
 
@@ -108,10 +109,7 @@ export interface RepathDocument {
 
 /** A document from a build newer than this one. */
 export class NewerFormatError extends Error {
-	constructor(
-		readonly found: number,
-		what: string
-	) {
+	constructor(readonly found: number) {
 		super(
 			t(
 				'This was made by a newer version of repath (format {found}). This version can read up to format {known}. Reload the page and open it again.',
@@ -232,7 +230,7 @@ export function migrate(raw: unknown, what = 'file'): RepathDocument {
 		throw notACircuit(what);
 	}
 	const found = versionOf(raw);
-	if (found > FORMAT_VERSION) throw new NewerFormatError(found, what);
+	if (found > FORMAT_VERSION) throw new NewerFormatError(found);
 	let doc = raw;
 	for (let v = found; v < FORMAT_VERSION; v++) doc = MIGRATIONS[v](doc);
 	const schematic = doc.schematic as Schematic | undefined;

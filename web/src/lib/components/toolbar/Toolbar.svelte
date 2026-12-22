@@ -1,6 +1,5 @@
 <script lang="ts">
 	import {
-	import { t } from '$lib/i18n';
 		Ellipsis,
 		Eraser,
 		FileDown,
@@ -13,6 +12,7 @@
 		Undo2,
 		Workflow
 	} from '@lucide/svelte';
+	import { t } from '$lib/i18n';
 	import { Button, Menu, MenuGroup, MenuItem, MenuSeparator, ToolbarSeparator } from '$lib/ui';
 	import { overflowHint } from '$lib/ui/overflow';
 	import { LANGUAGES } from '$lib/i18n/languages';
@@ -78,7 +78,7 @@
 				stroke-linejoin="round"
 			/>
 		</svg>
-		{t('repath')}
+		repath
 	</strong>
 
 	<div
@@ -96,7 +96,7 @@
 		>
 			<Search />
 			<span class="max-[1200px]:hidden">{t('Find…')}</span>
-			<kbd class="ml-auto font-mono text-3xs max-[1200px]:hidden">{t('Ctrl K')}</kbd>
+			<kbd class="ml-auto font-mono text-3xs max-[1200px]:hidden">Ctrl K</kbd>
 		</Button>
 		<span class="contents narrow:hidden"><ToolbarSeparator /></span>
 

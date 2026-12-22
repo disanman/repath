@@ -10,6 +10,7 @@ import { breadboardRefusal, rekeyBreadboard } from './breadboard/stored';
 import type { Breadboard } from './breadboard/lower';
 import { DEFAULT_DC_START, DEFAULT_DC_STEP, DEFAULT_DC_STOP } from './dc-sweep';
 import { isAnalysis, type Analysis, type CircuitSettings } from './format';
+import { t } from './i18n';
 import { interior, outgrownPins, registerBlocks, selfContained } from './schematic/blocks';
 import { DEFAULT_FAMILY, isLogicFamily } from './schematic/logic';
 import {

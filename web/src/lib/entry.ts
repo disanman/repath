@@ -9,6 +9,7 @@
  * five milliohms, the V read past as though it were not there.
  */
 
+import { t } from './i18n';
 import { joinValue, parseQuantity } from './units';
 
 /** A plain number, with nothing after it: in the decade the picker shows. */

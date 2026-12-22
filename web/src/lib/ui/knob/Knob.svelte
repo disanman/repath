@@ -1,7 +1,6 @@
 <script lang="ts">
 	import TextInput from '../field/TextInput.svelte';
 	import {
-	import { t } from '$lib/i18n';
 		angleOf,
 		arcPath,
 		dragTo,
@@ -13,6 +12,7 @@
 		wheelTo,
 		type KnobRange
 	} from './knob';
+	import { t } from '$lib/i18n';
 
 	/**
 	 * A rotary knob for a fraction: drag up or down, roll the wheel, use the
