@@ -19,7 +19,7 @@ a word: a Schottky diode with `EG=0.69` followed silicon's 1.11 eV and read
 are named as not modelled when they differ from the value the engine uses. A
 transistor in a pasted `.subckt` has a gain that does not move with temperature
 unless its card says so, as in SPICE.
-([#PR](https://github.com/repath-sim/repath/pull/PR))
+([#157](https://github.com/repath-sim/repath/pull/157))
 
 ---
 
