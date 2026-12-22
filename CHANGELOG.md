@@ -11,6 +11,18 @@ early entries point at those instead.
 
 ---
 
+## 22 December 2026 — Currents that agree at any voltage
+
+**A diode, a MOSFET or a transistor carries the current of the parts in series
+with it, whatever the voltage.** A run could stop solving a step while a
+junction was still some millivolts out, and the higher the supply, the further
+out: a diode between two resistors on 300 V read 7.7 mA in a loop of 1.5 mA, and
+a high-side switch at that voltage read 14 % low. At 5 V the diode was 0.6 %
+out. They now agree to about a tenth of a percent.
+([#151](https://github.com/repath-sim/repath/pull/151))
+
+---
+
 ## 22 December 2026 — An AI agent can program the Uno
 
 **"Blink an LED with an Uno" now works from start to finish.** An AI agent can

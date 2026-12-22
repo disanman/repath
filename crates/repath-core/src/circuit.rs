@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use crate::bridge::{AdcBridge, DacBridge, LogicFamily};
 use crate::complex::{C64, ComplexSystem};
 use crate::digital::{DigitalDevice, DigitalDomain, Logic, NetId};
-use crate::element::{AcCtx, Element, Integration, NodeId, StampCtx};
+use crate::element::{AcCtx, Element, Integration, NodeId, StampCtx, Tolerance};
 use crate::elements::{Capacitor, CurrentSource, Inductor, Resistor, VoltageSource, Waveform};
 use crate::linalg::LinearSystem;
 use serde::{Deserialize, Serialize};
@@ -264,6 +264,12 @@ impl Circuit {
             sys.add(Some(i), Some(i), ctx.gmin);
         }
         limited
+    }
+
+    /// Whether every device carries, at the solution `x`, the current it was
+    /// linearized at.
+    pub(crate) fn devices_settled(&self, x: &[f64], tol: &Tolerance) -> bool {
+        self.elements.iter().all(|e| e.settled(x, tol))
     }
 
     /// Stamp every element's small-signal contribution at one frequency.
