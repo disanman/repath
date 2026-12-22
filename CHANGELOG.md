@@ -29,7 +29,7 @@ in [cli/README.md](cli/README.md).
 
 Also, on a schematic, a net name on one pin alone is now kept, and a logic
 signal whose cycles are not alike is given no frequency.
-([#NUMBER](https://github.com/repath-sim/repath/pull/NUMBER))
+([#171](https://github.com/repath-sim/repath/pull/171))
 
 ---
 
