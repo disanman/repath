@@ -65,7 +65,9 @@ export function resolveType(text: string, at: string, faults: Fault[]): string |
 	if (isKnownKind(text) && !BUILT_IN.some((entry) => entry.kind === text)) return text;
 
 	const similar = searchParts(PARTS, text).slice(0, 5).map((entry) => entry.kind);
-	const near = nearest(text, PARTS.map((entry) => entry.kind)) ?? similar[0];
+	// What the words find says more than how they are spelt: a transistor is not a resistor.
+	const near =
+		similar.length === 1 ? similar[0] : nearest(text, similar.length > 0 ? similar : PARTS.map((entry) => entry.kind));
 	faults.push({
 		code: 'unknown_type',
 		at,
