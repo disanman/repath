@@ -20,6 +20,8 @@
  * the link says: the changes are newer, and they are yours.
  */
 
+import { t } from './i18n';
+
 /** One draft as stored. `doc` is the serialised editor, kept as text so a save can be skipped when nothing changed. */
 export interface DraftRecord {
 	id: string;
@@ -195,8 +197,7 @@ export async function heldDrafts(): Promise<Set<string>> {
  * What to tell someone whose work is not being kept: the browser refused the
  * store, or refused a write to it. A reload would lose it, and a file would not.
  */
-export const UNSAVED_NOTICE =
-	'This browser cannot save your work. A reload loses it. Save to file.';
+export const unsavedNotice = (): string => t('This browser cannot save your work. A reload loses it. Save to file.');
 
 export const newDraftId = () =>
 	`d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;

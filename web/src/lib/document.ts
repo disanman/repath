@@ -1,3 +1,4 @@
+import { t, tn } from '$lib/i18n';
 import type { App } from '$lib/state.svelte';
 import { toasts } from '$lib/ui/toast/toasts.svelte';
 import { linkWarning } from '$lib/share';
@@ -61,7 +62,7 @@ export function openFromFile(app: App): void {
 export async function copySteps(app: App): Promise<number | null> {
 	const text = app.trace.toText();
 	if (!text) {
-		app.notice = 'No edit steps to copy.';
+		app.notice = t('No edit steps to copy.');
 		return null;
 	}
 	try {
@@ -85,14 +86,16 @@ export async function shareAndReport(app: App, share: () => Promise<string>): Pr
 	try {
 		url = await share();
 	} catch (cause) {
-		app.notice = `Could not make the link. ${cause instanceof Error ? cause.message : String(cause)}`;
+		app.notice = t('Could not make the link. {reason}', {
+			reason: cause instanceof Error ? cause.message : String(cause)
+		});
 		return;
 	}
 	const warning = linkWarning(url);
 	try {
 		await navigator.clipboard.writeText(url);
-		if (warning) app.notice = `Link copied. ${warning}`;
-		else toasts.show('Link copied');
+		if (warning) app.notice = `${t('Link copied.')} ${warning}`;
+		else toasts.show(t('Link copied'));
 	} catch {
 		// Clipboard access can be refused. The link goes where it can be copied
 		// by hand, since it is no longer put in the address bar.
@@ -103,22 +106,22 @@ export async function shareAndReport(app: App, share: () => Promise<string>): Pr
 /** Empty the drawing, and say how to get it back. */
 export function clearAndReport(app: App): void {
 	app.clear();
-	toasts.show('Circuit cleared. Ctrl+Z to undo.');
+	toasts.show(t('Circuit cleared. Ctrl+Z to undo.'));
 }
 
 /** Start again on an empty breadboard, as one step. */
 export function newBreadboardAndReport(app: App): void {
 	const refused = app.newBreadboard();
-	toasts.show(refused ?? 'New breadboard. Ctrl+Z to undo.');
+	toasts.show(refused ?? t('New breadboard. Ctrl+Z to undo.'));
 }
 
 /** Put the board's schematic in place of the board, as one step. */
 export function openAsSchematicAndReport(app: App): void {
 	const refused = app.openAsSchematic();
-	toasts.show(refused ?? 'Opened as a schematic. Ctrl+Z to undo.');
+	toasts.show(refused ?? t('Opened as a schematic. Ctrl+Z to undo.'));
 }
 
 export async function copyStepsAndReport(app: App): Promise<void> {
 	const count = await copySteps(app);
-	if (count !== null) toasts.show(`Copied ${count} step${count === 1 ? '' : 's'}`);
+	if (count !== null) toasts.show(tn(count, 'Copied {count} step', 'Copied {count} steps'));
 }
