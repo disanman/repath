@@ -513,6 +513,8 @@ pub struct Running {
     sized: Vec<usize>,
     /// Which parts of the circuit a corner in another part can reach.
     coupling: Coupling,
+    /// Which bridges the elements were last told are being averaged.
+    averaged: Vec<bool>,
 }
 
 /// Which unknowns can affect which, and what each element and bridge touches:
@@ -556,6 +558,24 @@ fn corner_at_latest(circuit: &mut Circuit, run: &mut Running, origins: &[Origin]
             *damp = (*damp).max(now);
             *sized = (*sized).max(now);
         }
+    }
+}
+
+/// Tell every element whether a bridge that reaches it is being averaged over the
+/// step ahead. Asked of the coupling only when the bridges that are have changed.
+fn average_what_follows(circuit: &mut Circuit, run: &mut Running) {
+    let averaged = |p: &Pacing| p.averaging || p.ahead.iter().any(|c| !c.resolve);
+    let bridges = run.ledger.pacing.iter().map(averaged);
+    if bridges.clone().eq(run.averaged.iter().copied()) {
+        return;
+    }
+    run.averaged = bridges.collect();
+    let origins: Vec<Origin> =
+        (0..run.averaged.len()).filter(|&d| run.averaged[d]).map(Origin::Dac).collect();
+    let mut reached = vec![0; circuit.elements().len()];
+    run.coupling.damp(&origins, 1, &mut reached);
+    for (element, reached) in circuit.elements_mut().iter_mut().zip(reached) {
+        element.average(reached > 0);
     }
 }
 
@@ -946,6 +966,20 @@ fn step_floor(min_step: f64, t: f64) -> f64 {
 /// long, which the next one, sized from the new history, makes good on anyway.
 const STEP_REJECTION: f64 = 0.9;
 
+/// How long a run's start holds the windings, as the conductance `dt/L` of the
+/// largest: a thousand times the gmin on every node, so that it is the
+/// inductances that say where a node between two windings stands, and little
+/// enough that nothing else is moved.
+const HELD_CONDUCTANCE: f64 = 1e-9;
+
+/// The most conductance a far smaller winding beside it is given.
+const HELD_CONDUCTANCE_LIMIT: f64 = 1e-6;
+
+/// How much shorter the moment is made, and the gmin with it, once a start has
+/// been found. A winding a thousand times smaller than the largest is otherwise
+/// a microsiemens, which halves a voltage that comes through a megohm.
+const HELD_REFINEMENT: f64 = 1e-3;
+
 /// Damped steps taken after landing on a corner.
 ///
 /// Two is enough to stop the step itself from ringing, and not enough to cover
@@ -955,6 +989,12 @@ const STEP_REJECTION: f64 = 0.9;
 /// covers the tail of an ordinary edge. They are first order, so each is sized
 /// by that rule's own error.
 const CORNER_DAMPING: usize = 8;
+
+/// Damped steps taken where a junction ran out of stored charge: the step that
+/// it happens in, and those after, as after a corner. The one that follows
+/// would otherwise start from the mean current of the first as though it were
+/// still flowing, and hand the error on with its sign changed.
+const RUN_OUT_DAMPING: usize = CORNER_DAMPING;
 
 /// The loop of logic that failed to settle, if one has, as the error it is.
 fn unsettled(circuit: &mut Circuit) -> Result<(), SimError> {
@@ -1358,17 +1398,24 @@ impl Simulator {
     /// and only then is the point solved with the voltages held. In one solve,
     /// the inductor is a short across the held voltage: 1 µF at 1 V into 1 mH
     /// and 1 Ω began with 1 A already flowing, and swung to 31 V.
+    ///
+    /// Held for a moment rather than outright: see [`Element::hold_current`].
     fn solve_start(&mut self, circuit: &mut Circuit, stats: &mut Stats) -> Result<(), SimError> {
         if circuit.elements().iter().any(|e| e.starts_charged()) {
-            let mut windings = false;
-            for element in circuit.elements_mut() {
-                windings |= element.hold_current(None);
-            }
-            if windings {
+            let windings = circuit
+                .elements()
+                .iter()
+                .filter_map(|e| e.held_inductance())
+                .reduce(|a, b| (a.0.max(b.0), a.1.min(b.1)));
+            if let Some((largest, smallest)) = windings {
+                let moment = (HELD_CONDUCTANCE * largest).min(HELD_CONDUCTANCE_LIMIT * smallest);
                 for element in circuit.elements_mut() {
                     element.discharge(true);
                 }
                 let rest = self.solve_operating_point(circuit, stats);
+                // The currents to hold, as exactly: what gmin takes from a node
+                // between two windings is a difference between theirs.
+                let refined = rest.is_ok() && self.refine_operating_point(circuit, stats);
                 for element in circuit.elements_mut() {
                     element.discharge(false);
                 }
@@ -1376,10 +1423,22 @@ impl Simulator {
                 if rest.is_ok() {
                     let x = self.x.clone();
                     for element in circuit.elements_mut() {
-                        element.hold_current(Some(&x));
+                        element.hold_current(Some((&x, moment)));
                     }
-                    let started = self.solve_operating_point(circuit, stats);
+                    let mut started = self.solve_operating_point(circuit, stats);
+                    if refined && started.is_ok() {
+                        for element in circuit.elements_mut() {
+                            element.hold_current(Some((&x, moment * HELD_REFINEMENT)));
+                        }
+                        if !self.refine_operating_point(circuit, stats) {
+                            for element in circuit.elements_mut() {
+                                element.hold_current(Some((&x, moment)));
+                            }
+                            started = self.solve_operating_point(circuit, stats);
+                        }
+                    }
                     for element in circuit.elements_mut() {
+                        element.restore_held(&mut self.x);
                         element.hold_current(None);
                     }
                     if started.is_ok() {
@@ -1390,6 +1449,27 @@ impl Simulator {
             }
         }
         self.solve_operating_point(circuit, stats)
+    }
+
+    /// Solve again from the operating point just found, with a thousandth of the
+    /// gmin. Returns whether it could be; the solution is left as it was if not.
+    fn refine_operating_point(&mut self, circuit: &mut Circuit, stats: &mut Stats) -> bool {
+        let found = self.x.clone();
+        let refined = self.newton(
+            circuit,
+            Mode::OperatingPoint,
+            Integration::BackwardEuler,
+            0.0,
+            0.0,
+            self.config.gmin * HELD_REFINEMENT,
+            1.0,
+            self.config.dc_max_iterations,
+            stats,
+        );
+        if refined.is_err() {
+            self.x = found;
+        }
+        refined.is_ok()
     }
 
     fn solve_operating_point(
@@ -1843,6 +1923,7 @@ impl Simulator {
             damp: vec![0; circuit.elements().len()],
             sized: vec![0; circuit.elements().len()],
             coupling,
+            averaged: Vec::new(),
         };
         self.damped.clear();
         self.damped.resize(circuit.elements().len(), false);
@@ -1886,6 +1967,7 @@ impl Simulator {
             run.damp = vec![0; elements];
             run.sized = vec![0; elements];
             run.coupling = Coupling::learn(circuit, self.config.gmin);
+            run.averaged.clear();
         }
         self.damped.resize(elements, false);
         self.sized.resize(elements, false);
@@ -2014,6 +2096,8 @@ impl Simulator {
                 *flag = euler_steps > 0 || owed > 0;
             }
 
+            average_what_follows(circuit, run);
+
             let mut step = proposal
                 .min(self.element_step_limit(circuit, t))
                 .min(self.dac_step_limit(circuit, t));
@@ -2124,6 +2208,20 @@ impl Simulator {
                         if allowed < STEP_REJECTION * attempt && attempt > floor {
                             stats.rejected_steps += 1;
                             attempt = allowed.max(floor);
+                            continue;
+                        }
+                        // Nor is one the trapezoidal rule was the wrong rule for.
+                        let ran_out = self.ran_out(circuit, t + attempt, attempt, integration);
+                        if !ran_out.is_empty() {
+                            stats.rejected_steps += 1;
+                            run.coupling.damp(&ran_out, RUN_OUT_DAMPING, &mut run.damp);
+                            run.coupling.damp(&ran_out, RUN_OUT_DAMPING, &mut run.sized);
+                            for (flag, &owed) in self.damped.iter_mut().zip(&run.damp) {
+                                *flag |= owed > 0;
+                            }
+                            for (flag, &owed) in self.sized.iter_mut().zip(&run.sized) {
+                                *flag |= owed > 0;
+                            }
                             continue;
                         }
                         break;
@@ -2329,6 +2427,27 @@ impl Simulator {
                 e.trial_timestep(if sized { &euler } else { &trapezoidal })
             })
             .fold(f64::INFINITY, f64::min)
+    }
+
+    /// The elements the trapezoidal step just solved ran out of stored charge.
+    fn ran_out(
+        &self,
+        circuit: &Circuit,
+        time: f64,
+        dt: f64,
+        integration: Integration,
+    ) -> Vec<Origin> {
+        if integration == Integration::BackwardEuler {
+            return Vec::new();
+        }
+        let ctx = AcceptCtx { mode: Mode::Transient, integration, time, dt, x: &self.x };
+        circuit
+            .elements()
+            .iter()
+            .enumerate()
+            .filter(|(k, e)| !self.damped.get(*k).copied().unwrap_or(false) && e.ran_out(&ctx))
+            .map(|(k, _)| Origin::Element(k))
+            .collect()
     }
 
     fn dac_step_limit(&self, circuit: &Circuit, t: f64) -> f64 {

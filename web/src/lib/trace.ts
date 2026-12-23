@@ -48,7 +48,10 @@
 
 import type { MirrorAxis, Point, Rotation } from './schematic/model';
 
-/** A wire, as a trace refers to it: the two ends it had at the time. */
+/**
+ * A wire, as a trace refers to it: the two ends it had at the time, and `#2`
+ * for the second in the drawing that had the same two.
+ */
 export type WireRef = string;
 
 export const wireRef = (points: ReadonlyArray<Point>): WireRef =>
@@ -73,6 +76,11 @@ export type Step =
 	| { op: 'move'; parts: string[]; wires: WireRef[]; dx: number; dy: number }
 	| { op: 'segment'; wire: WireRef; index: number; dx: number; dy: number }
 	| { op: 'delete'; parts: string[]; wires: WireRef[]; jumpers?: JumperRef[] }
+	| { op: 'copy'; parts: string[]; wires: WireRef[] }
+	// What is on the clipboard, as JSON, when the drawing it was copied from is not in the trace.
+	| { op: 'clipboard'; holds: string }
+	// Clear of the original where no place is given.
+	| { op: 'paste'; at?: Point }
 	| { op: 'rotate'; parts: string[]; wires: WireRef[] }
 	| { op: 'mirror'; axis: MirrorAxis; parts: string[]; wires: WireRef[] }
 	| { op: 'param'; part: string; key: string; value: number | string }
@@ -169,6 +177,11 @@ export class Trace {
 		this.record(step);
 	}
 
+	/** Whether a step is still among those kept: a new drawing or the limit can have dropped it. */
+	has(step: Step): boolean {
+		return this.steps.includes(step);
+	}
+
 	get truncated(): number {
 		return this.dropped;
 	}
@@ -254,6 +267,13 @@ function format(step: Step): string {
 		case 'delete':
 			// Jumpers only when there are some, so a schematic's delete reads as it always did.
 			return `delete ${list(step.parts)} ${wireList(step.wires)}${step.jumpers?.length ? ` ${step.jumpers.join(';')}` : ''}`;
+		case 'copy':
+			return `copy ${list(step.parts)} ${wireList(step.wires)}`;
+		case 'clipboard':
+			// White space only ever stands inside its strings, where JSON can escape it: a reader splits on it.
+			return `clipboard ${step.holds.replace(/\s/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)}`;
+		case 'paste':
+			return step.at ? `paste ${step.at.x} ${step.at.y}` : 'paste';
 		case 'rotate':
 			return `rotate ${list(step.parts)} ${wireList(step.wires)}`;
 		case 'mirror':
@@ -412,8 +432,14 @@ function read(op: string, rest: string[]): Step {
 				wires: wireNames(rest[1]),
 				...(rest[2] ? { jumpers: rest[2].split(';') } : {})
 			};
+		case 'copy':
 		case 'rotate':
 			return { op, parts: names(rest[0]), wires: wireNames(rest[1]) };
+		case 'clipboard':
+			// As this writes it, whoever wrote it: only then is all its white space inside strings.
+			return { op, holds: JSON.stringify(JSON.parse(rest.join(' '))) };
+		case 'paste':
+			return rest.length ? { op, at: { x: number(rest[0]), y: number(rest[1]) } } : { op };
 		case 'mirror':
 			return {
 				op,

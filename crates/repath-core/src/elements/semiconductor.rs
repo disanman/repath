@@ -143,6 +143,14 @@ const FORWARD_CAP_LIMIT: f64 = 0.5;
 /// curve first lifts off the axis.
 const BREAKDOWN_KNEE: f64 = 1e-3;
 
+/// How many times smaller a junction's capacitance has to come out of a step
+/// for the step to have run its stored charge out.
+///
+/// A conducting junction's capacitance falls by e for every `n·Vt`, so a
+/// turn-off that is followed step by step stays under this; one that is not
+/// falls by thousands.
+const RUN_OUT: f64 = 4.0;
+
 /// Voltage of a node in a solution, ground being zero.
 fn volts(x: &[f64], node: NodeId) -> f64 {
     node_index(node).map_or(0.0, |i| x[i])
@@ -197,13 +205,47 @@ fn depletion_capacitance(cj0: f64, vj: f64, grading: f64, v: f64) -> f64 {
     }
 }
 
+/// Charge behind [`depletion_capacitance`]: its integral from zero bias to `v`.
+fn depletion_charge(cj0: f64, vj: f64, grading: f64, v: f64) -> f64 {
+    if cj0 <= 0.0 {
+        return 0.0;
+    }
+    let vj = vj.max(1e-3);
+    let below = |v: f64| {
+        let left = 1.0 - v / vj;
+        let order = 1.0 - grading;
+        if order.abs() < 1e-9 {
+            -cj0 * vj * left.ln()
+        } else {
+            cj0 * vj * (1.0 - left.powf(order)) / order
+        }
+    };
+    let limit = FORWARD_CAP_LIMIT * vj;
+    if v < limit {
+        below(v)
+    } else {
+        // The capacitance is a straight line from here, so its mean is exact.
+        let ends = depletion_capacitance(cj0, vj, grading, limit)
+            + depletion_capacitance(cj0, vj, grading, v);
+        below(limit) + 0.5 * ends * (v - limit)
+    }
+}
+
 /// One charge-storing branch of a nonlinear device.
 ///
 /// A transistor is several capacitors at once, each across a different pair of
 /// terminals and each with a capacitance that depends on the bias. The
 /// integration rule is the same for all of them, and the same as a plain
-/// capacitor's, so it lives here once: hand it this step's capacitance and get
-/// back a conductance and a history current to stamp.
+/// capacitor's, so it lives here once: hand it the charge at this iterate and
+/// how fast it moves with the voltage, and get back a conductance and a history
+/// current to stamp.
+///
+/// The charge itself, and not a capacitance times the change in voltage. A
+/// conducting junction's capacitance is an exponential, so `C(v)·Δv` is not the
+/// charge between two voltages, and is not even monotonic in the second one: on
+/// the way out of conduction it peaks at the stored charge over e. A step that
+/// had to take out more than that had no solution at any length, and a coil
+/// opened by a transistor stopped the run there.
 #[derive(Debug, Clone, Default)]
 struct ChargeBranch {
     /// Voltage and capacitive current at the last accepted timepoint.
@@ -214,18 +256,15 @@ struct ChargeBranch {
     ring: RingDetector,
     /// Capacitance at the operating point, kept for AC analysis.
     c_op: f64,
-    /// Charge carried so far, and the history of it the step controller reads.
-    ///
-    /// Accumulated as `C·dv` rather than taken as `C·v`, because the capacitance
-    /// moves with the bias: the product is not the charge, and the curvature of
-    /// the product is not the curvature of the charge. It is also exactly the
-    /// integral of the current this branch reports, so the two cannot disagree
-    /// about how much went past.
+    /// Charge at the last accepted timepoint, and the history of it the step
+    /// controller reads.
     q: f64,
     charge: Trace,
-    /// Capacitance at the last accepted timepoint, for a branch that integrates
-    /// with the mean of both ends. `None` until one has been accepted.
+    /// Capacitance at the last accepted timepoint. `None` until one has been
+    /// accepted.
     c_last: Option<f64>,
+    /// See [`Element::average`].
+    averaged: bool,
 }
 
 impl ChargeBranch {
@@ -250,27 +289,25 @@ impl ChargeBranch {
         self.c_last = Some(c);
     }
 
-    fn terms(&self, c: f64, integration: Integration, dt: f64) -> (f64, f64) {
+    /// The branch at a trial charge: the current into it, and the conductance
+    /// that current moves with, given the capacitance `c` there.
+    fn terms(&self, q: f64, c: f64, integration: Integration, dt: f64) -> (f64, f64) {
         match integration {
-            Integration::BackwardEuler => {
-                let g = c / dt;
-                (g, g * self.v_prev)
-            }
-            Integration::Trapezoidal => {
-                let g = 2.0 * c / dt;
-                (g, g * self.v_prev + self.i_prev)
-            }
+            Integration::BackwardEuler => ((q - self.q) / dt, c / dt),
+            Integration::Trapezoidal => (2.0 * (q - self.q) / dt - self.i_prev, 2.0 * c / dt),
         }
     }
 
-    /// Companion conductance and history current for this step.
+    /// Companion conductance and history current for this step, linearized at
+    /// `v`, where the branch holds `q` and has the capacitance `c`.
     ///
     /// Zero outside the time domain: an operating point is where nothing is
     /// changing, and a capacitance has nothing to say about it.
-    fn companion(&mut self, c: f64, ctx: &StampCtx) -> (f64, f64) {
+    fn companion(&mut self, v: f64, q: f64, c: f64, ctx: &StampCtx) -> (f64, f64) {
         self.c_op = c;
         if ctx.mode == Mode::Transient && ctx.dt > 0.0 {
-            self.terms(c, ctx.integration, ctx.dt)
+            let (i, g) = self.terms(q, c, ctx.integration, ctx.dt);
+            (g, g * v - i)
         } else {
             (0.0, 0.0)
         }
@@ -278,7 +315,7 @@ impl ChargeBranch {
 
     /// What this branch carried over the step just taken.
     ///
-    /// The mean, `C·Δv/Δt`, and not the companion model's endpoint value — which
+    /// The mean, `Δq/Δt`, and not the companion model's endpoint value — which
     /// is the same number the stamp uses and is useless to look at. With the
     /// voltage settled, the trapezoidal rule gives `i = −i_prev`: an oscillation
     /// that alternates every timestep and never damps, because nothing is
@@ -299,23 +336,27 @@ impl ChargeBranch {
         self.ring.ringing()
     }
 
-    /// Roll the branch forward past a converged timepoint.
-    fn accept(&mut self, v: f64, c: f64, ctx: &AcceptCtx) {
+    /// Whether the capacitance fell away across a step that ends at `c`.
+    fn ran_out(&self, c: f64) -> bool {
+        self.c_last.is_some_and(|last| last > RUN_OUT * c)
+    }
+
+    /// Roll the branch forward past a converged timepoint, where it holds `q`.
+    fn accept(&mut self, v: f64, q: f64, ctx: &AcceptCtx) {
         if ctx.mode == Mode::Transient && ctx.dt > 0.0 {
-            let (g, ieq) = self.terms(c, ctx.integration, ctx.dt);
-            self.i_prev = g * v - ieq;
-            self.i_mean = c * (v - self.v_prev) / ctx.dt;
+            self.i_mean = (q - self.q) / ctx.dt;
+            self.i_prev = self.terms(q, 0.0, ctx.integration, ctx.dt).0;
             self.ring.push(self.v_prev, v, ctx.scale());
         } else {
             self.i_mean = 0.0;
         }
-        self.q = self.charge_at(v, c);
+        self.q = q;
         self.v_prev = v;
-        self.charge.push(ctx.time, self.q);
+        self.charge.push(ctx.time, q);
     }
 
-    /// The charge this branch would hold at voltage `v` with capacitance `c`,
-    /// accumulated from the last accepted point.
+    /// The charge at voltage `v` for a branch with no charge function of its
+    /// own: accumulated from the last accepted point with the capacitance `c`.
     fn charge_at(&self, v: f64, c: f64) -> f64 {
         self.q + c * (v - self.v_prev)
     }
@@ -323,13 +364,19 @@ impl ChargeBranch {
     /// Largest step this branch will take before its own truncation error is
     /// worth more than the tolerance. `INFINITY` while it has nothing to say.
     fn max_timestep(&self, integration: Integration) -> f64 {
+        if self.averaged {
+            return f64::INFINITY;
+        }
         self.charge.suggested_step_for(integration)
     }
 
-    /// The same, judged with the solved point `(v, c)` at `ctx.time` counted as
+    /// The same, judged with the solved charge `q` at `ctx.time` counted as
     /// accepted, and nothing recorded.
-    fn trial_timestep(&self, v: f64, c: f64, ctx: &AcceptCtx) -> f64 {
-        self.charge.suggested_step_after(ctx.time, self.charge_at(v, c), ctx.integration)
+    fn trial_timestep(&self, q: f64, ctx: &AcceptCtx) -> f64 {
+        if self.averaged {
+            return f64::INFINITY;
+        }
+        self.charge.suggested_step_after(ctx.time, q, ctx.integration)
     }
 
     fn reset(&mut self) {
@@ -641,11 +688,10 @@ impl Diode {
         depletion_capacitance(m.cj0, m.vj, m.m, vd) + m.tt * gd
     }
 
-    /// The capacitance the junction's charge is rolled forward with at `vd`,
-    /// both when a timepoint is accepted and when a solved one is judged.
-    fn junction_capacitance(&self, vd: f64) -> f64 {
-        let (_, gd) = self.evaluate(vd);
-        self.capacitance(vd, gd + 1e-12)
+    /// The charge that capacitance is the slope of, passing `id` at `vd`.
+    fn stored(&self, vd: f64, id: f64) -> f64 {
+        let m = &self.model;
+        depletion_charge(m.cj0, m.vj, m.m, vd) + m.tt * id
     }
 
     /// Damp a step in whichever direction it is heading.
@@ -709,14 +755,13 @@ impl Diode {
     /// the series resistance, before anything is stamped.
     fn junction(&self, vd: f64, ctx: &StampCtx) -> (f64, f64) {
         let (id, gd) = self.evaluate(vd);
-        let gd = gd + ctx.gmin;
-        let c = self.capacitance(vd, gd);
-        let (gc, ic_eq) = if ctx.mode == Mode::Transient && ctx.dt > 0.0 {
-            self.charge.terms(c, ctx.integration, ctx.dt)
+        let (ic, gc) = if ctx.mode == Mode::Transient && ctx.dt > 0.0 {
+            let (q, c) = (self.stored(vd, id), self.capacitance(vd, gd));
+            self.charge.terms(q, c, ctx.integration, ctx.dt)
         } else {
             (0.0, 0.0)
         };
-        (id + gc * vd - ic_eq, gd + gc)
+        (id + ic, gd + ctx.gmin + gc)
     }
 
     /// Saturation current at the temperature this part is actually running at.
@@ -815,10 +860,10 @@ impl Element for Diode {
         self.v_prev_iter = vd;
 
         let (id, gd) = self.evaluate(vd);
+        let (q, c) = (self.stored(vd, id), self.capacitance(vd, gd));
+        let (gc, ic_eq) = self.charge.companion(vd, q, c, ctx);
         let gd = gd + ctx.gmin;
         self.gd_op = gd;
-
-        let (gc, ic_eq) = self.charge.companion(self.capacitance(vd, gd), ctx);
 
         // The junction and its charge as one branch, then the bulk resistance in
         // series with it. Linearised at the terminals: a conductance the series
@@ -906,16 +951,27 @@ impl Element for Diode {
         // ground its timestep down to nothing trying to reconcile the two.
         let vd = self.v_prev_iter;
         self.v_accepted = vd;
-        self.charge.accept(vd, self.junction_capacitance(vd), ctx);
+        let (id, gd) = self.evaluate(vd);
+        self.charge.accept(vd, self.stored(vd, id), ctx);
+        self.charge.settle(self.capacitance(vd, gd));
     }
 
     fn corner(&mut self) {
         self.charge.corner();
     }
 
+    fn average(&mut self, averaged: bool) {
+        self.charge.averaged = averaged;
+    }
+
+    fn ran_out(&self, _: &AcceptCtx) -> bool {
+        let vd = self.v_prev_iter;
+        self.charge.ran_out(self.capacitance(vd, self.evaluate(vd).1))
+    }
+
     fn trial_timestep(&self, ctx: &AcceptCtx) -> f64 {
         let vd = self.v_prev_iter;
-        self.charge.trial_timestep(vd, self.junction_capacitance(vd), ctx)
+        self.charge.trial_timestep(self.stored(vd, self.evaluate(vd).0), ctx)
     }
 
     fn rewind(&mut self) {
@@ -1474,7 +1530,8 @@ impl Element for Mosfet {
         for (branch, &(p, n, c)) in
             [&mut self.q_gs, &mut self.q_gd, &mut self.q_ds].into_iter().zip(pairs.iter())
         {
-            let (geq, ieq) = branch.companion(branch.mean(c, transient), ctx);
+            let (v, c) = (ctx.voltage(p) - ctx.voltage(n), branch.mean(c, transient));
+            let (geq, ieq) = branch.companion(v, branch.charge_at(v, c), c, ctx);
             sys.add_conductance(node_index(p), node_index(n), geq);
             sys.add_current(node_index(p), node_index(n), -ieq);
         }
@@ -1502,7 +1559,8 @@ impl Element for Mosfet {
         for (branch, &(p, n, c)) in
             [&mut self.q_gs, &mut self.q_gd, &mut self.q_ds].into_iter().zip(pairs.iter())
         {
-            branch.accept(ctx.voltage(p) - ctx.voltage(n), branch.mean(c, transient), ctx);
+            let v = ctx.voltage(p) - ctx.voltage(n);
+            branch.accept(v, branch.charge_at(v, branch.mean(c, transient)), ctx);
             branch.settle(c);
         }
         self.body.accept(ctx);
@@ -1593,7 +1651,7 @@ impl Element for Mosfet {
             .zip(self.capacitances_in(|n| ctx.voltage(n)))
             .map(|(branch, (p, n, c))| {
                 let c = branch.mean(c, ctx.mode == Mode::Transient && ctx.dt > 0.0);
-                branch.trial_timestep(ctx.voltage(p) - ctx.voltage(n), c, ctx)
+                branch.trial_timestep(branch.charge_at(ctx.voltage(p) - ctx.voltage(n), c), ctx)
             })
             .fold(self.body.trial_timestep(ctx), f64::min)
     }
@@ -1797,6 +1855,30 @@ impl Bjt {
         )
     }
 
+    /// The charges those capacitances are the slopes of, with `i_f` and `i_r`
+    /// crossing the junctions.
+    fn stored(&self, vbe: f64, vbc: f64, i_f: f64, i_r: f64) -> (f64, f64) {
+        let m = &self.model;
+        (
+            depletion_charge(m.cje, m.vje, m.mje, vbe) + m.tf * i_f,
+            depletion_charge(m.cjc, m.vjc, m.mjc, vbc) + m.tr * i_r,
+        )
+    }
+
+    /// The charges at the solution a context holds.
+    fn stored_in(&self, ctx: &AcceptCtx) -> (f64, f64) {
+        let (vbe, vbc) = self.junction_voltages(ctx);
+        let op = self.operate(vbe, vbc);
+        self.stored(vbe, vbc, op.i_f, op.i_r)
+    }
+
+    /// The capacitances at the solution a context holds.
+    fn capacitances_in(&self, ctx: &AcceptCtx) -> (f64, f64) {
+        let (vbe, vbc) = self.junction_voltages(ctx);
+        let op = self.operate(vbe, vbc);
+        self.capacitances(vbe, vbc, op.gif_j, op.gir_j)
+    }
+
     /// The junction voltages in the polarity-normalized frame, for `accept`.
     fn junction_voltages(&self, ctx: &AcceptCtx) -> (f64, f64) {
         let sign = self.model.polarity.sign();
@@ -1816,14 +1898,6 @@ impl Bjt {
         let m = &self.model;
         let ratio = (m.temp.max(1.0) / m.tnom.max(1.0)).max(1e-9);
         (saturation_current(m.is, 1.0, BANDGAP, m.temp, m.tnom), m.bf * ratio.powf(m.xtb))
-    }
-
-    /// Junction conductances at a pair of junction voltages.
-    fn junction_conductances(&self, vbe: f64, vbc: f64) -> (f64, f64) {
-        let m = &self.model;
-        let vt = thermal_voltage(m.temp);
-        let is = self.at_temperature().0;
-        (is * safe_exp(vbe / vt) / vt, is * safe_exp(vbc / vt) / vt)
     }
 
     /// What the device is doing at a pair of junction voltages, in the
@@ -2035,8 +2109,9 @@ impl Element for Bjt {
         // capacitance is the same either way round, so only the history term picks
         // up the polarity sign: the branch keeps its state in the normalized frame,
         // where a forward-biased junction is always positive.
-        let (gc_be, ic_be) = self.q_be.companion(cbe, ctx);
-        let (gc_bc, ic_bc) = self.q_bc.companion(cbc, ctx);
+        let (qbe, qbc) = self.stored(vbe, vbc, i_f, i_r);
+        let (gc_be, ic_be) = self.q_be.companion(vbe, qbe, cbe, ctx);
+        let (gc_bc, ic_bc) = self.q_bc.companion(vbc, qbc, cbc, ctx);
         sys.add_conductance(bn, en, gc_be);
         sys.add_current(bn, en, -ic_be * sign);
         sys.add_conductance(bn, cn, gc_bc);
@@ -2093,10 +2168,17 @@ impl Element for Bjt {
     fn accept(&mut self, ctx: &AcceptCtx) {
         let (vbe, vbc) = self.junction_voltages(ctx);
         (self.vbe_accepted, self.vbc_accepted) = (vbe, vbc);
-        let (gif, gir) = self.junction_conductances(vbe, vbc);
-        let (cbe, cbc) = self.capacitances(vbe, vbc, gif, gir);
-        self.q_be.accept(vbe, cbe, ctx);
-        self.q_bc.accept(vbc, cbc, ctx);
+        let (qbe, qbc) = self.stored_in(ctx);
+        self.q_be.accept(vbe, qbe, ctx);
+        self.q_bc.accept(vbc, qbc, ctx);
+        let (cbe, cbc) = self.capacitances_in(ctx);
+        self.q_be.settle(cbe);
+        self.q_bc.settle(cbc);
+    }
+
+    fn ran_out(&self, ctx: &AcceptCtx) -> bool {
+        let (cbe, cbc) = self.capacitances_in(ctx);
+        self.q_be.ran_out(cbe) || self.q_bc.ran_out(cbc)
     }
 
     fn rewind(&mut self) {
@@ -2141,11 +2223,14 @@ impl Element for Bjt {
         self.q_bc.corner();
     }
 
+    fn average(&mut self, averaged: bool) {
+        self.q_be.averaged = averaged;
+        self.q_bc.averaged = averaged;
+    }
+
     fn trial_timestep(&self, ctx: &AcceptCtx) -> f64 {
-        let (vbe, vbc) = self.junction_voltages(ctx);
-        let (gif, gir) = self.junction_conductances(vbe, vbc);
-        let (cbe, cbc) = self.capacitances(vbe, vbc, gif, gir);
-        self.q_be.trial_timestep(vbe, cbe, ctx).min(self.q_bc.trial_timestep(vbc, cbc, ctx))
+        let (qbe, qbc) = self.stored_in(ctx);
+        self.q_be.trial_timestep(qbe, ctx).min(self.q_bc.trial_timestep(qbc, ctx))
     }
 
     fn terminal_names(&self) -> &'static [&'static str] {

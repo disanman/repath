@@ -360,10 +360,23 @@ pub trait Element: std::fmt::Debug + Send + AsAny {
     /// at what they are in the solution `x`; `None` lets them go. A part with
     /// an initial current of its own keeps that one.
     ///
-    /// Returns whether there was a current to hold.
-    fn hold_current(&mut self, x: Option<&[f64]>) -> bool {
+    /// Held for the time given, and not outright: two windings in series that
+    /// each insist on their current say nothing of the voltage between them,
+    /// and what decides it is the inductance of each.
+    fn hold_current(&mut self, held: Option<(&[f64], f64)>) {
+        let _ = held;
+    }
+
+    /// Put the currents held back into a solution that let them move for that
+    /// moment.
+    fn restore_held(&self, x: &mut [f64]) {
         let _ = x;
-        false
+    }
+
+    /// The largest inductance this part puts a held winding behind, and the
+    /// smallest; `None` where there is no current for a start to hold.
+    fn held_inductance(&self) -> Option<(f64, f64)> {
+        None
     }
 
     /// Throw away whatever a failed attempt at a timepoint left behind, and go
@@ -392,6 +405,18 @@ pub trait Element: std::fmt::Debug + Send + AsAny {
     /// that point describes a different curve, and is to be forgotten: all but
     /// the rate at which what it stores was changing there.
     fn corner(&mut self) {}
+
+    /// What drives this part is being held at its average over each step, or no
+    /// longer is.
+    ///
+    /// The level then jumps from step to step by whatever part of a cycle each
+    /// one happens to cover, and following a jump is following an edge the
+    /// averaging is there to leave out. A junction's charge follows its drive
+    /// within nanoseconds, so there is nothing else in it to size a step by. A
+    /// part that stores for longer, a filter's capacitor, goes on sizing its own.
+    fn average(&mut self, averaged: bool) {
+        let _ = averaged;
+    }
 
     /// The same estimate as [`Element::max_timestep`], but taken with the
     /// timepoint just solved in `ctx` counted as though it had been accepted,
@@ -425,6 +450,17 @@ pub trait Element: std::fmt::Debug + Send + AsAny {
     /// trapezoidal rule ringing rather than the circuit doing anything. The
     /// transient loop answers it by taking a damped step.
     fn is_ringing(&self) -> bool {
+        false
+    }
+
+    /// Whether the step just solved in `ctx` ran out what this element stores
+    /// partway: a junction that began it conducting and ended it cut off.
+    ///
+    /// The trapezoidal rule takes the current for a straight line across the
+    /// step, and hands back at its end the reverse of what flowed at its start.
+    /// The transient loop takes such a step again, damped. Must change nothing.
+    fn ran_out(&self, ctx: &AcceptCtx) -> bool {
+        let _ = ctx;
         false
     }
 

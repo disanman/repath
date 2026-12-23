@@ -15,6 +15,40 @@ then. Each group's date is the day its last entry reached `main`.
 
 ---
 
+## 0.6.1 — 22 December 2026
+
+### 22 December 2026 — Relays, motors and coils let go cleanly
+
+**A transistor can switch a coil with a diode across it for as long as you
+like.** The relay on a breadboard, left running, showed 14 V at the collector on
+some releases and stopped the run within twenty seconds: "time step became too
+small". A slow 1N4007 across a bare coil stopped it at once. A diode or a
+transistor turned off now gives back exactly the charge it stored, so the
+collector stays one diode above the supply. The base of a transistor no longer
+dips below zero for one sample as it turns off. The motor on a breadboard takes
+less than half the work it did, and its winding has the losses of a real one.
+([#178](https://github.com/repath-sim/repath/pull/178))
+
+**Also fixed:**
+
+- **A 555 keeps time at high frequency.** At 48 kHz it ran 12 % slow and now runs
+  4 % slow, which is about the delay of the real part. An LM393 or an LM339
+  answers in the time its datasheet gives.
+- **Starting repath never deletes a saved circuit it cannot open.** It said it had
+  left one from a newer version where it was, and then deleted it if twenty newer
+  drafts were kept.
+- **A battery on the 3D board has its own voltage printed on it**, not always 9V.
+- **Two coils in series across a charged capacitor share its voltage from the
+  first instant.** The point between them started at 0 V.
+- **An Arduino timer whose count is written equal to its top runs on to the end**,
+  as the datasheet says, where the top is a register.
+- **A recorded editing session with copy, paste or duplicate in it plays back
+  exactly.**
+
+([#178](https://github.com/repath-sim/repath/pull/178))
+
+---
+
 ## 0.6.0 — 22 December 2026
 
 ### 22 December 2026 — repath has a version

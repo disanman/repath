@@ -66,6 +66,9 @@ pub struct Timer {
     oc: [bool; 2],
     /// A write to TCNTn blocks any compare match on the next timer clock.
     blocked: bool,
+    /// A dual-slope mode went past TOP on a blocked match: it climbs to MAX
+    /// rather than turning at once.
+    missed_top: bool,
     /// The cycle up to which the count is current.
     synced: u64,
 }
@@ -98,6 +101,7 @@ impl Timer {
             down: false,
             oc: [false; 2],
             blocked: false,
+            missed_top: false,
             synced: 0,
         }
     }
@@ -242,10 +246,16 @@ impl Timer {
         let max = self.max();
         let old = self.count;
         let blocked = std::mem::take(&mut self.blocked);
+        // A TOP held in a register is a compare match like any other, so the
+        // block covers it: the datasheet has TCNT1 written equal to such a TOP
+        // "continue to 0xFFFF".
+        let variable = !matches!(mode.top, Top::Fixed(_));
+        let missed = blocked && variable && old == top && top != max;
+        let at_top = old == top && !missed;
         match mode.kind {
             Kind::Normal | Kind::Ctc | Kind::Fast => {
-                // A count written above TOP runs on to MAX and wraps there.
-                let wrap = old == top || old == max;
+                // A count above TOP runs on to MAX and wraps there.
+                let wrap = at_top || old == max;
                 self.count = if wrap { 0 } else { old + 1 };
                 if !blocked {
                     for ch in 0..2 {
@@ -255,13 +265,13 @@ impl Timer {
                     }
                 }
                 let overflow = match mode.kind {
-                    Kind::Fast => old == top,
+                    Kind::Fast => at_top,
                     _ => old == max,
                 };
                 if overflow {
                     self.flags |= TOV;
                 }
-                if matches!(mode.top, Top::Icr) && old == top {
+                if matches!(mode.top, Top::Icr) && at_top {
                     self.flags |= ICF;
                 }
                 if mode.kind == Kind::Fast && wrap {
@@ -274,8 +284,12 @@ impl Timer {
             Kind::PhaseCorrect | Kind::PhaseFrequency => {
                 // Leaving TOP: the turn is decided by the TOP in force, before
                 // any new compare value is taken over at it.
-                let turning = top != 0 && !self.down && old >= top;
-                let next = if top == 0 {
+                let climbing = !self.down && (missed || self.missed_top && old > top && old != max);
+                self.missed_top = climbing;
+                let turning = top != 0 && !self.down && !climbing && old >= top;
+                let next = if climbing {
+                    old + 1
+                } else if top == 0 {
                     self.down = false;
                     0
                 } else if !self.down {
@@ -305,7 +319,7 @@ impl Timer {
                 if self.down && next == 0 {
                     self.flags |= TOV;
                 }
-                if matches!(mode.top, Top::Icr) && old == top {
+                if matches!(mode.top, Top::Icr) && at_top {
                     self.flags |= ICF;
                 }
                 // Phase correct takes the buffer over at TOP, and does it on
@@ -398,6 +412,7 @@ impl Timer {
         }
         if !matches!(mode.kind, Kind::PhaseCorrect | Kind::PhaseFrequency) {
             self.down = false;
+            self.missed_top = false;
         }
     }
 
@@ -636,20 +651,63 @@ mod tests {
     #[test]
     fn writing_the_count_blocks_the_next_compare() {
         // CTC to 10: writing 10 into TCNT0 must not raise OCF0A on the clock
-        // that leaves it, so the first flag is a whole period later. Whether
-        // the blocked clock still clears the counter the datasheet does not
-        // say; here it does, since TOP is the counter's business and the
-        // blocking is the compare unit's.
+        // that leaves it. In CTC the match is also what clears the counter, and
+        // one that is missed leaves it to "count to its maximum value (0xFF)
+        // and wrap around starting at 0x00 before the compare match can occur".
         let mut t = Timer::timer0();
         t.set_control_a(0x02);
         t.set_compare_value(0, 10);
         t.set_control_b(1);
         t.set_count(10);
         let (flags, _) = trace(&mut t, 300);
-        // Leaves 10 unmatched at clock 1 and matches leaving it again eleven
-        // clocks later.
+        // 246 clocks from 10 through 255 to 0, and eleven to leave 10 again.
         let first = flags.iter().find(|(_, f)| f & OCFA != 0).map(|(c, _)| *c);
-        assert_eq!(first, Some(12));
+        assert_eq!(first, Some(246 + 11));
+    }
+
+    #[test]
+    fn a_count_written_equal_to_a_variable_top_runs_on_to_max() {
+        // ATmega328P datasheet, 15.7.3: "Do not write the TCNT1 equal to TOP in
+        // PWM modes with variable TOP values. The compare match for the TOP
+        // will be ignored and the counter will continue to 0xFFFF."
+        for wgm in [4u8, 8, 9, 10, 11, 12, 14, 15] {
+            let mut t = Timer::timer1();
+            t.set_capture(1_000);
+            t.set_compare_value(0, 1_000);
+            t.set_control_a(wgm & 3);
+            t.set_control_b((wgm & 0x0C) << 1);
+            // Taken over by the PWM modes at their next update, so let one pass.
+            t.ocr = [1_000, 0];
+            t.set_count(1_000);
+            t.set_control_b(((wgm & 0x0C) << 1) | 1);
+            t.sync(64_535);
+            assert_eq!(t.count(), 0xFFFF, "WGM1 = {wgm}");
+            assert_eq!(t.flags() & (TOV | OCFA | ICF), 0, "WGM1 = {wgm}");
+            // And it finds TOP again once it has come round.
+            t.sync(4 * 65_536 + 5_000);
+            assert!(t.count() <= 1_000, "WGM1 = {wgm}: {}", t.count());
+        }
+        // A fixed TOP has no register to write equal to; the text does not
+        // name those modes, and they wrap as they did.
+        let mut t = Timer::timer1();
+        t.set_control_a(1);
+        t.set_control_b(0x08 | 1);
+        t.set_count(0xFF);
+        t.sync(1);
+        assert_eq!(t.count(), 0);
+    }
+
+    #[test]
+    fn a_top_set_after_the_count_is_still_found() {
+        // The usual set-up order: the clock already runs in mode 8 with ICR1
+        // still zero when TCNT1 is written with zero, and ICR1 comes after.
+        let mut t = Timer::timer1();
+        t.set_control_b(0x10 | 1);
+        t.set_count(0);
+        t.sync(3);
+        t.set_capture(100);
+        t.sync(300);
+        assert!(t.count() <= 100, "{}", t.count());
     }
     #[test]
     fn phase_correct_turns_at_the_old_top_when_top_is_raised() {
