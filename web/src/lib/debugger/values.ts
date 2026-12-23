@@ -541,16 +541,12 @@ const isText = (program: Program, type: Die | undefined) => {
 	return !!real && real.tag === TAG.base && textOf(real, AT.name) === 'char';
 };
 
-/** A number, a character, a truth value or an address. */
-/** The number an enumerator stands for, whatever its size. */
-function wholeOf(die: Die): bigint | undefined {
+/** The bits of an enumerator, as many as its enumeration has. */
+function bitsOf(die: Die, bits: number): bigint | undefined {
 	const constant = die.attributes.get(AT.constValue);
-	if (constant?.kind === 'number') return BigInt(constant.value);
+	if (constant?.kind === 'number') return BigInt.asUintN(bits, BigInt(constant.value));
 	if (constant?.kind !== 'block') return undefined;
-	const whole = [...constant.value].reduceRight((value, byte) => value * 256n + BigInt(byte), 0n);
-	// One below zero is one of several signed numbers.
-	const signed = die.parent?.children.some((other) => (numberOf(other, AT.constValue) ?? 0) < 0);
-	return signed ? BigInt.asIntN(64, whole) : whole;
+	return BigInt.asUintN(bits, [...constant.value].reduceRight((value, byte) => value * 256n + BigInt(byte), 0n));
 }
 
 /** Puts a number into words; a pointer to text with the text, given the memory it is in. */
@@ -560,11 +556,11 @@ function scalar(program: Program, type: Die, bytes: number[], snapshot: Snapshot
 	const signed = () => (bytes.at(-1)! & 0x80 ? unsigned() - 256 ** bytes.length : unsigned());
 	if (type.tag === TAG.enumeration) {
 		const whole = bytes.reduceRight((value, byte) => value * 256n + BigInt(byte), 0n);
-		const named = type.children.find((c) => {
-			const value = wholeOf(c);
-			return value !== undefined && BigInt.asUintN(bytes.length * 8, value) === whole;
-		});
-		return named ? `${textOf(named, AT.name)} (${wholeOf(named)})` : String(whole);
+		const bits = bytes.length * 8;
+		const named = type.children.find((c) => bitsOf(c, bits) === whole);
+		// 5 and 6 are the signed encodings, as below.
+		const value = [5, 6].includes(numberOf(type, AT.encoding) ?? 0) ? BigInt.asIntN(bits, whole) : whole;
+		return named ? `${textOf(named, AT.name)} (${value})` : String(value);
 	}
 	if (type.tag === TAG.pointer) {
 		const at = unsigned();
