@@ -219,6 +219,8 @@ export class Capture {
 	 * back, and leaves what a run with no stop in it would have.
 	 */
 	private hold(stopped: NonNullable<Chunk['stopped']>): void {
+		// Not solved there: what is shown is the last sample there is, at its own time.
+		if (stopped.solution.length < this.signals.length) return;
 		this.times.append(Float64Array.of(stopped.time));
 		this.signals.forEach((signal, k) => signal.append(Float64Array.of(stopped.solution[k] ?? 0)));
 		this.currentChannels.forEach((current, k) => current.append(Float64Array.of(stopped.currents[k] ?? 0)));

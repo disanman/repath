@@ -426,7 +426,9 @@ pub struct TransientResult {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Stopped {
     pub time: f64,
-    /// Every unknown and every element's current, as in a row of the result.
+    /// Every unknown and every element's current, as in a row of the result. Both
+    /// are empty when no step to this instant converged: the last row of the result
+    /// is then the last that is known.
     pub solution: Vec<f64>,
     pub currents: Vec<f64>,
     /// The nets that changed after the last piece's digital record ends: when
@@ -2712,6 +2714,7 @@ impl Simulator {
         let mut solution = self.x_accepted.clone();
         let mut currents = Vec::new();
         let floor = step_floor(run.min_step, t);
+        let mut reached = t;
         if at - t > floor {
             // A solve leaves behind the order it eliminated in, which the next one
             // starts from: that would change the last digits of the run.
@@ -2725,9 +2728,9 @@ impl Simulator {
             // What charges a capacitance is known once a step is accepted, and one
             // that does not converge is taken in shorter ones, as the run would.
             circuit.on_copies(|circuit| {
-                let mut from = t;
                 let mut reach = at - t;
-                while at - from > floor && reach > floor {
+                while at - reached > floor && reach > floor {
+                    let from = reached;
                     let to = if from + reach < at - floor { from + reach } else { at };
                     self.x.copy_from_slice(&solution);
                     for element in circuit.elements_mut() {
@@ -2752,14 +2755,17 @@ impl Simulator {
                     self.accept_timepoint(circuit, Mode::Transient, integration, to, to - from);
                     solution.copy_from_slice(&self.x);
                     circuit.collect_currents(&solution, to, &mut currents);
-                    from = to;
+                    reached = to;
                     reach *= 2.0;
                 }
             });
             self.sys = sys;
             self.attempt = attempt;
         }
-        if currents.is_empty() {
+        if at - reached > floor {
+            solution.clear();
+            currents.clear();
+        } else if currents.is_empty() {
             circuit.collect_currents(&solution, at, &mut currents);
         }
         self.x.copy_from_slice(&self.x_accepted);
