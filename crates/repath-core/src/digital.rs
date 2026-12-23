@@ -208,6 +208,16 @@ impl EvalCtx<'_> {
         let time = self.now + delay.max(0.0);
         self.queue.push(time, DriverId(self.driver_base + output_index), net, state);
     }
+
+    /// Drive one of this device's outputs at `time`, or now if that has passed.
+    ///
+    /// The change is at exactly that instant whenever it is asked for, where a
+    /// delay added to `now` can round differently from one `now` to another: for
+    /// a device that knows when it does things by a clock of its own.
+    pub fn drive_at(&mut self, output_index: usize, net: NetId, state: Logic, time: f64) {
+        let driver = DriverId(self.driver_base + output_index);
+        self.queue.push(time.max(self.now), driver, net, state);
+    }
 }
 
 /// A device in the digital domain.
@@ -256,6 +266,16 @@ pub trait DigitalDevice: std::fmt::Debug + Send + AsAny {
     /// The voltages of `analog_nodes`, in their order, at the instant
     /// `sample_due` gave.
     fn take_sample(&mut self, _voltages: &[f64]) {}
+
+    /// The instant a debugger has this device stopped at. The domain is not run
+    /// past it until [`DigitalDomain::resume`], so that everything else in the
+    /// circuit is stopped at that instant with it.
+    fn stopped_at(&self) -> Option<f64> {
+        None
+    }
+
+    /// Go on from `stopped_at`, which `ctx` stands at.
+    fn resume(&mut self, _ctx: &mut EvalCtx) {}
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1025,6 +1045,8 @@ pub struct DigitalDomain {
     /// since the log was last taken.
     tapped: Vec<bool>,
     driver_log: Vec<DriverChange>,
+    /// Whether a debugger may stop a device.
+    debugged: bool,
 }
 
 /// A tapped driver starting or stopping driving its net.
@@ -1058,6 +1080,10 @@ pub enum Halt {
     /// stands there, with every event due at it applied and nothing later,
     /// until [`DigitalDomain::deliver_samples`] has been called for it.
     Sample,
+    /// A debugger stopped a device at this instant: the domain stands there,
+    /// with every event due at it applied and nothing later, until
+    /// [`DigitalDomain::resume`].
+    Stopped,
 }
 
 /// Where a settle stopped, and why.
@@ -1128,6 +1154,36 @@ impl DigitalDomain {
     /// The earliest instant a device needs analog nodes measured at.
     pub fn next_sample_due(&self) -> Option<f64> {
         self.samplers.iter().filter_map(|&d| self.devices[d].sample_due()).reduce(f64::min)
+    }
+
+    /// Whether a debugger may stop a device of this circuit. Nothing is asked of
+    /// the devices while it may not, which is nearly always.
+    pub fn set_debugged(&mut self, debugged: bool) {
+        self.debugged = debugged;
+    }
+
+    pub fn is_debugged(&self) -> bool {
+        self.debugged
+    }
+
+    /// The earliest instant a debugger has a device stopped at.
+    pub fn stopped_at(&self) -> Option<f64> {
+        self.devices.iter().filter_map(|d| d.stopped_at()).reduce(f64::min)
+    }
+
+    /// Let every stopped device go on, each from where it was stopped.
+    pub fn resume(&mut self) {
+        for index in 0..self.devices.len() {
+            let Some(at) = self.devices[index].stopped_at() else { continue };
+            let mut ctx = EvalCtx {
+                now: at,
+                resolved: &self.resolved,
+                queue: &mut self.queue,
+                driver_base: self.driver_base[index],
+                effort: 0,
+            };
+            self.devices[index].resume(&mut ctx);
+        }
     }
 
     /// Hand every device whose sample is due by `until` the voltages of its
@@ -1203,11 +1259,32 @@ impl DigitalDomain {
         at: f64,
         act: impl FnOnce(&mut T, &mut EvalCtx) -> R,
     ) -> Option<R> {
+        self.act_at(name, at.max(self.now), act)
+    }
+
+    /// Let a debugger set where a device of type `T`, found by name, stops. As
+    /// [`Self::act_on`], but with the clock at the instant the devices are
+    /// stopped at, which can be behind what the domain had run.
+    pub fn debug<T: DigitalDevice, R>(
+        &mut self,
+        name: &str,
+        act: impl FnOnce(&mut T, &mut EvalCtx) -> R,
+    ) -> Option<R> {
+        let at = self.stopped_at().map_or(self.now, |at| at.min(self.now));
+        self.act_at(name, at, act)
+    }
+
+    fn act_at<T: DigitalDevice, R>(
+        &mut self,
+        name: &str,
+        now: f64,
+        act: impl FnOnce(&mut T, &mut EvalCtx) -> R,
+    ) -> Option<R> {
         let index = self.devices.iter().position(|d| d.name() == name)?;
         // Through the box: the box is `Any` too, and would be what came back.
         let device = self.devices[index].as_mut().as_any_mut().downcast_mut::<T>()?;
         let mut ctx = EvalCtx {
-            now: at.max(self.now),
+            now,
             resolved: &self.resolved,
             queue: &mut self.queue,
             driver_base: self.driver_base[index],
@@ -1266,6 +1343,11 @@ impl DigitalDomain {
     /// The loop that failed to settle, once, if one has.
     pub fn take_unsettled(&mut self) -> Option<Unsettled> {
         self.unsettled.take()
+    }
+
+    /// The level changes nobody has taken yet, oldest first.
+    pub fn log(&self) -> &[Transition] {
+        &self.log
     }
 
     /// Every level change since this was last called, oldest first.
@@ -1341,24 +1423,32 @@ impl DigitalDomain {
     /// events in the order they happen and measures its delay from the event,
     /// not from wherever the caller happened to stop.
     ///
-    /// Three things cut the span short. With `stop_at_watched`, the first
+    /// Four things cut the span short. With `stop_at_watched`, the first
     /// instant at which a watched net changes is the last one done, so the
     /// caller can bring the analog side up to exactly there before going on.
     /// A call is never allowed more than `budget` events, so a fast clock
     /// cannot hold the caller for as long as its span is wide. And it never
     /// goes past an instant a device needs a measurement at — which may be
     /// one a device asked for along the way — since what the device does
-    /// after it depends on the answer.
+    /// after it depends on the answer. Nor past one a debugger stopped a device
+    /// at.
     pub fn settle_until(&mut self, time: f64, stop_at_watched: bool, budget: usize) -> Settled {
         let mut events = 0;
         loop {
-            let (limit, halt) = match self.next_sample_due() {
+            let (mut limit, mut halt) = match self.next_sample_due() {
                 Some(due) if due < time => (due, Halt::Sample),
                 _ => (time, Halt::Reached),
             };
+            if self.debugged
+                && let Some(at) = self.stopped_at()
+                && at <= limit
+            {
+                (limit, halt) = (at, Halt::Stopped);
+            }
             let Some(instant) = self.queue.next_time().filter(|t| *t <= limit) else {
                 self.now = self.now.max(limit);
-                return Settled { time: self.now, halt, events };
+                let time = if halt == Halt::Stopped { limit } else { self.now };
+                return Settled { time, halt, events };
             };
             if events >= budget {
                 return Settled { time: self.now, halt: Halt::Budget, events };

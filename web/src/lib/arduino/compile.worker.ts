@@ -34,13 +34,17 @@ interface BuildResult {
 	libraries: string[];
 }
 
+interface Toolchain {
+	run(argv: string[], options: { files?: Map<string, Uint8Array> }): unknown;
+}
+
 interface ToolchainRuntime {
-	toolchain: unknown;
+	toolchain: Toolchain;
 	arduino: Map<string, Uint8Array>;
 	libraries: Map<string, Uint8Array>;
 	uno: Board;
 	buildSketch: (
-		toolchain: unknown,
+		toolchain: Toolchain,
 		options: {
 			sketch: string;
 			arduino: Map<string, Uint8Array>;
@@ -136,7 +140,7 @@ function loadRuntime(): Promise<ToolchainRuntime> {
 		const { version, libraries: libraryPaths = [], tools: renamed = {} } = await loadManifest();
 		const [toolchainMod, tarMod, arduinoMod] = await Promise.all([
 			loadModule<{
-				createToolchain: (options: { tools: Record<string, unknown>; install: Map<string, Uint8Array> }) => unknown;
+				createToolchain: (options: { tools: Record<string, unknown>; install: Map<string, Uint8Array> }) => Toolchain;
 				PREFIX: string;
 				TOOLS: string[];
 			}>('runtime/toolchain.mjs', version),
@@ -205,7 +209,16 @@ async function compile({ source, fCpu }: CompileRequest, progress: (stage: 'down
 	progress('compile');
 
 	const board: Board = { ...loaded.uno, fCpu: `${fCpu}L` };
-	const result = loaded.buildSketch(loaded.toolchain, {
+	// The build hands back the .hex alone. The last tool it runs makes that from the ELF
+	// file, which also says what line of the sketch each instruction is from.
+	let elf: Uint8Array | undefined;
+	const toolchain: Toolchain = {
+		run(argv, options) {
+			if (argv[0] === 'avr-objcopy') elf = options.files?.get(argv.find((arg) => arg.endsWith('.elf')) ?? '');
+			return loaded.toolchain.run(argv, options);
+		}
+	};
+	const result = loaded.buildSketch(toolchain, {
 		sketch: source,
 		arduino: loaded.arduino,
 		libraries: loaded.libraries,
@@ -215,7 +228,7 @@ async function compile({ source, fCpu }: CompileRequest, progress: (stage: 'down
 	if (!result.ok || !result.hex) {
 		throw new Error(tooBig(result.log) ?? (result.log.trim() || 'Compiling failed.'));
 	}
-	return { hex: result.hex, diagnostics: result.log };
+	return { hex: result.hex, elf, diagnostics: result.log };
 }
 
 /** Forgets the version held, so the next Compile reads the manifest and fetches afresh. */

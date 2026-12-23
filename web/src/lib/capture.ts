@@ -71,6 +71,11 @@ class Channel {
 		this.length += values.length;
 	}
 
+	/** Take the newest sample back. */
+	drop(): void {
+		this.length = Math.max(0, this.length - 1);
+	}
+
 	/** Slide the newest `depth` samples to the front and forget the rest. */
 	private compact(): void {
 		const keep = Math.min(this.length, this.depth);
@@ -120,6 +125,8 @@ export class Capture {
 	/** Level each net was at before the oldest transition in `history`. */
 	private readonly beforeHistory: LogicState[];
 	private cached: TransientRun | null = null;
+	/** The nets whose newest transition belongs to `hold`, or null with nothing held. */
+	private held: number[] | null = null;
 	/**
 	 * Wall-clock time spent solving, over every piece added. The footer read a
 	 * hard-coded 0 ms for every live run before this was kept.
@@ -158,6 +165,7 @@ export class Capture {
 	}
 
 	add(chunk: Chunk): void {
+		this.release();
 		this.times.append(chunk.time);
 		for (let i = 0; i < this.signals.length; i++) {
 			this.signals[i].append(chunk.signalsByIndex[i] ?? new Float64Array(0));
@@ -202,6 +210,35 @@ export class Capture {
 		this.elapsedMs += chunk.elapsedMs ?? 0;
 		this.forget(this.earliest);
 		this.cached = null;
+		if (chunk.stopped) this.hold(chunk.stopped);
+	}
+
+	/**
+	 * Show the circuit where a debugger stopped it. That instant is inside a step the
+	 * engine has still to finish, and no sample of the run: the next piece takes it
+	 * back, and leaves what a run with no stop in it would have.
+	 */
+	private hold(stopped: NonNullable<Chunk['stopped']>): void {
+		// Not solved there: what is shown is the last sample there is, at its own time.
+		if (stopped.solution.length < this.signals.length) return;
+		this.times.append(Float64Array.of(stopped.time));
+		this.signals.forEach((signal, k) => signal.append(Float64Array.of(stopped.solution[k] ?? 0)));
+		this.currentChannels.forEach((current, k) => current.append(Float64Array.of(stopped.currents[k] ?? 0)));
+		this.held = stopped.digital.map(({ net, time, state }) => {
+			this.digital[net].push({ time, state });
+			this.history[net].push({ time, state });
+			return net;
+		});
+	}
+
+	private release(): void {
+		if (!this.held) return;
+		for (const channel of [this.times, ...this.signals, ...this.currentChannels]) channel.drop();
+		for (const net of this.held) {
+			this.digital[net].pop();
+			this.history[net].pop();
+		}
+		this.held = null;
 	}
 
 	/**

@@ -15,9 +15,16 @@ export interface CompileRequest {
 	fCpu: number;
 }
 
+export interface CompiledSketch {
+	hex: string;
+	/** The program with its debug information, when the build lets it be had. */
+	elf?: Uint8Array;
+	diagnostics: string;
+}
+
 export type CompileReply =
 	| { id: number; stage: 'download' | 'compile' }
-	| { id: number; ok: true; hex: string; diagnostics: string }
+	| ({ id: number; ok: true } & CompiledSketch)
 	| { id: number; ok: false; error: string };
 
 /** The pinned toolchain release (and its corresponding source). */
@@ -78,7 +85,7 @@ function stop() {
 
 /**
  * Compiles `sketch` for an ATmega328P at `fCpu` Hz and resolves with its Intel
- * HEX, or rejects with the compiler's messages. `onStage` hears 'download' when
+ * HEX and what the debugger needs, or rejects with the compiler's messages. `onStage` hears 'download' when
  * this Compile is the one fetching the compiler, and 'compile' once it is
  * building. A job still waiting its turn when `signal` aborts is dropped, so a
  * Compile left behind by selecting another chip does not hold up the next one.
@@ -88,13 +95,13 @@ export function compileSketch(
 	onStage?: (stage: 'download' | 'compile') => void,
 	signal?: AbortSignal,
 	fCpu = 16_000_000
-): Promise<{ hex: string; diagnostics: string }> {
+): Promise<CompiledSketch> {
 	const includes = sketchIncludes(sketch);
 	const source = prepareArduinoSketch(sketch);
 	const clock = Number.isFinite(fCpu) && fCpu > 0 ? Math.round(fCpu) : 16_000_000;
 	const job = queue.then(
 		() =>
-			new Promise<{ hex: string; diagnostics: string }>((resolve, reject) => {
+			new Promise<CompiledSketch>((resolve, reject) => {
 				if (signal?.aborted) {
 					reject(new Error(later('Compile cancelled.')));
 					return;
@@ -133,7 +140,7 @@ export function compileSketch(
 					// the 'compile' stage, whatever the sketch then did.
 					if (data.ok) {
 						loaded = true;
-						resolve({ hex: data.hex, diagnostics: data.diagnostics });
+						resolve({ hex: data.hex, elf: data.elf, diagnostics: data.diagnostics });
 					} else {
 						reject(new Error(explain(data.error, includes)));
 					}

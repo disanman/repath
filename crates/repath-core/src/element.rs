@@ -261,8 +261,20 @@ impl<T: 'static> AsAny for T {
     }
 }
 
+/// Lets a `Box<dyn Element>` be copied, history and all, for a solution that is
+/// to be looked at and not kept.
+pub trait Duplicate {
+    fn duplicate(&self) -> Box<dyn Element>;
+}
+
+impl<T: Element + Clone> Duplicate for T {
+    fn duplicate(&self) -> Box<dyn Element> {
+        Box::new(self.clone())
+    }
+}
+
 /// An analog circuit element.
-pub trait Element: std::fmt::Debug + Send + AsAny {
+pub trait Element: std::fmt::Debug + Send + AsAny + Duplicate {
     /// Short type tag, e.g. `"resistor"`. Used for diagnostics and probing.
     fn kind(&self) -> &'static str;
 

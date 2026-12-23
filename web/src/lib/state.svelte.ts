@@ -24,7 +24,7 @@ import { locateFailure, type LocatedFailure } from './schematic/culprits';
 import { exampleFor } from './example-shelf';
 import { sampleIndexAt } from './schematic/flow';
 import { contactControlFrom, isHighAt, keptOperations } from './schematic/contacts';
-import { Acquisition } from './acquire';
+import { Acquisition, type DebugListener } from './acquire';
 import { liveChanges, type RetuneAt } from './retune';
 import { valueAt } from './measure';
 import { nameRefusal } from './entry';
@@ -700,6 +700,8 @@ class AppState {
 	capture = $state<Capture | null>(null);
 	/** The sweep itself, or null when nothing has been started. */
 	acquiring = $state<Acquisition | null>(null);
+	/** Follows the runs once somebody has opened it on a sketch; it is loaded then. */
+	debugger = $state.raw<DebugListener | null>(null);
 	/**
 	 * When each part was operated by hand during this run, by instance id.
 	 *
@@ -1044,6 +1046,7 @@ class AppState {
 		this.playing = false;
 		this.acquiring?.stop();
 		this.hush();
+		this.debugger?.rest();
 	}
 
 	/**
@@ -1095,6 +1098,7 @@ class AppState {
 			void this.run();
 			return;
 		}
+		if (this.debugger?.stays()) return;
 		this.playing = true;
 		this.putDownTool();
 		// Edits follow a resumed sweep again, whatever stopped following them.
@@ -5701,6 +5705,7 @@ class AppState {
 				this.held = null;
 				this.absorb();
 				if (this.probes.length === 0) this.autoProbe();
+				this.debugger?.begin(acquiring);
 				this.playing = true;
 				this.putDownTool();
 				if (options.single) acquiring.startSingle(this.stopTime);
@@ -5745,11 +5750,15 @@ class AppState {
 		this.hush();
 		const ended = this.playing;
 		this.playing = false;
+		if (ended) {
+			this.playbackTime = capture.now;
+			this.debugger?.rest();
+		}
 		// A single sweep that has finished is a window with two ends, which is the
 		// only shape a tolerance band fits: every sample of it can be put beside the
 		// same instant of another run. A sweep that is still rolling has no such
 		// axis to compare against.
-		if (ended && acquiring.single && this.sweepCount > 0) void this.sweepTolerances();
+		if (ended && !acquiring.halted && acquiring.single && this.sweepCount > 0) void this.sweepTolerances();
 	}
 
 	/**
@@ -5887,6 +5896,7 @@ class AppState {
 		this.buzzerTracks = new Map();
 		this.acquiring?.close();
 		this.acquiring = null;
+		this.debugger?.end();
 		this.capture = null;
 		this.result = null;
 		this.operations = new Map();

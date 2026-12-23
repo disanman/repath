@@ -2,9 +2,10 @@
 
 use std::collections::HashMap;
 
+use crate::avr::{Mcu, Snapshot, Step};
 use crate::bridge::{AdcBridge, DacBridge, LogicFamily};
 use crate::complex::{C64, ComplexSystem};
-use crate::digital::{DigitalDevice, DigitalDomain, Logic, NetId};
+use crate::digital::{DigitalDevice, DigitalDomain, EvalCtx, Logic, NetId};
 use crate::element::{AcCtx, Element, Integration, NodeId, StampCtx, Tolerance};
 use crate::elements::{
     Capacitor, CurrentSource, Inductor, Resistor, SupplyCurrent, VoltageSource, Waveform,
@@ -321,6 +322,18 @@ impl Circuit {
         names
     }
 
+    /// Do something to copies of the elements and the DACs, which are then dropped:
+    /// what is here comes out of it as it was.
+    pub(crate) fn on_copies<T>(&mut self, act: impl FnOnce(&mut Self) -> T) -> T {
+        let elements = self.elements.iter().map(|element| element.duplicate()).collect();
+        let elements = std::mem::replace(&mut self.elements, elements);
+        let dacs = self.dacs.clone();
+        let done = act(self);
+        self.elements = elements;
+        self.dacs = dacs;
+        done
+    }
+
     /// Current through every element, in element order, then each bridge's
     /// supply legs, at the solution `x` solved for the instant `t`.
     ///
@@ -509,6 +522,45 @@ impl Circuit {
     pub fn send_serial(&mut self, name: &str, bytes: &[u8], baud: u32, at: f64) -> Option<f64> {
         self.digital
             .act_on(name, at, |port: &mut crate::avr::UsbSerial, ctx| port.send(ctx, bytes, baud))
+    }
+
+    /// Stop a microcontroller, and with it the circuit, before each of these
+    /// instructions, by word address: a debugger's breakpoints, in place of the
+    /// ones it had. Returns whether there is such a microcontroller.
+    pub fn set_breakpoints(&mut self, name: &str, words: Vec<u16>) -> bool {
+        self.debug(name, |mcu, ctx| mcu.set_breakpoints(ctx, words))
+    }
+
+    /// Stop a microcontroller at the end of `step`, or give up the one under
+    /// way. Returns whether there is such a microcontroller.
+    pub fn set_step(&mut self, name: &str, step: Option<Step>) -> bool {
+        self.debug(name, |mcu, ctx| mcu.set_step(ctx, step))
+    }
+
+    /// Give up every step under way: one chip has stopped, and the steps of the
+    /// others were for a run that ended there.
+    pub fn end_steps(&mut self) {
+        let names: Vec<String> = self.mcus().map(|mcu| mcu.name.clone()).collect();
+        for name in names {
+            self.set_step(&name, None);
+        }
+    }
+
+    fn debug(&mut self, name: &str, act: impl FnOnce(&mut Mcu, &mut EvalCtx)) -> bool {
+        let found = self.digital.debug(name, act).is_some();
+        let debugged = self.mcus().any(Mcu::is_debugged);
+        self.digital.set_debugged(debugged);
+        found
+    }
+
+    /// The registers and memory of a microcontroller at `time`, an instant the
+    /// digital side stands at.
+    pub fn snapshot(&self, name: &str, time: f64) -> Option<Snapshot> {
+        self.mcus().find(|mcu| mcu.name == name).map(|mcu| mcu.snapshot(time))
+    }
+
+    fn mcus(&self) -> impl Iterator<Item = &Mcu> {
+        self.digital.devices().filter_map(|d| d.as_any().downcast_ref::<Mcu>())
     }
 }
 

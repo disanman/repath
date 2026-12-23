@@ -4,7 +4,7 @@
 //! A 20 000-point run has millions of numbers in it, and serializing those to
 //! JSON and back is slower than the simulation that produced them.
 
-use repath_core::avr::Mcu;
+use repath_core::avr::{Mcu, Step};
 use repath_core::circuit::Retune;
 use repath_core::digital::Logic;
 use repath_core::prelude::*;
@@ -28,6 +28,27 @@ struct RunMeta {
     bursts: Vec<Vec<BurstOut>>,
     failures: Vec<PartFailure>,
     stats: RunStats,
+    /// Where a debugger stopped the run, if that is what ended this piece.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    stopped: Option<StoppedOut>,
+}
+
+/// The circuit at the instant a debugger stopped it: to be shown until the run
+/// goes on, and then forgotten, since the next piece carries on from before it.
+#[derive(Serialize)]
+struct StoppedOut {
+    time: f64,
+    solution: Vec<f64>,
+    currents: Vec<f64>,
+    /// Where each net has got to that this piece's record does not say.
+    digital: Vec<NetChange>,
+}
+
+#[derive(Serialize)]
+struct NetChange {
+    net: usize,
+    time: f64,
+    state: &'static str,
 }
 
 /// A part that did not survive the run. Reported, not raised: the run continued
@@ -235,6 +256,9 @@ impl Simulation {
     ///
     /// Only the samples solved during this call are kept: the caller holds the
     /// history, and a run that never ends cannot keep all of it here.
+    ///
+    /// A run that a debugger stops on the way comes back short, with `stopped`
+    /// saying where. The next call lets it go on.
     pub fn advance(&mut self, until: f64) -> Result<String, JsError> {
         let Some(run) = self.running.as_mut() else {
             return Err(JsError::new("no live run has been started"));
@@ -387,6 +411,59 @@ impl Simulation {
             listening: mcu.listening(),
         });
         serde_json::to_string(&state).map_err(to_js_error)
+    }
+
+    /// Stop the run before each of these instructions of a microcontroller, given
+    /// by word address, in place of the ones it had. Returns whether there is
+    /// such a microcontroller.
+    #[wasm_bindgen(js_name = setBreakpoints)]
+    pub fn set_breakpoints(&mut self, name: &str, words: &[u16]) -> bool {
+        self.circuit.set_breakpoints(name, words.to_vec())
+    }
+
+    /// Stop the run once, at the first of `targets` a microcontroller reaches:
+    /// word addresses, each followed by the lowest stack pointer to stop there
+    /// with. With `interrupts`, also in an interrupt handler run on the way. Any
+    /// stop ends it. Returns whether there is such a microcontroller.
+    #[wasm_bindgen(js_name = setStep)]
+    pub fn set_step(&mut self, name: &str, targets: &[u16], interrupts: bool) -> bool {
+        let targets = targets.as_chunks().0.iter().map(|&[word, floor]| (word, floor)).collect();
+        self.circuit.set_step(name, Some(Step { targets, interrupts }))
+    }
+
+    /// Give up the step under way, if there is one.
+    #[wasm_bindgen(js_name = clearStep)]
+    pub fn clear_step(&mut self, name: &str) -> bool {
+        self.circuit.set_step(name, None)
+    }
+
+    /// A microcontroller's registers and memory at the instant the run stands at,
+    /// as JSON, or `null` if there is none by that name: `{ time, pc, sp, sreg,
+    /// data, stopped }`.
+    ///
+    /// `pc` is a word address. `data` is the 2304 bytes of the data space as the
+    /// program reads it: r0 to r31, the I/O registers, RAM. `stopped` is whether
+    /// this is the chip a debugger stopped.
+    #[wasm_bindgen(js_name = mcuSnapshot)]
+    pub fn mcu_snapshot(&self, name: &str) -> Result<String, JsError> {
+        #[derive(Serialize)]
+        struct Out {
+            time: f64,
+            pc: u16,
+            sp: u16,
+            sreg: u8,
+            data: Vec<u8>,
+            stopped: bool,
+        }
+        let out = self.circuit.snapshot(name, self.live_time()).map(|s| Out {
+            time: s.time,
+            pc: s.pc,
+            sp: s.sp,
+            sreg: s.sreg,
+            data: s.data,
+            stopped: s.stopped,
+        });
+        serde_json::to_string(&out).map_err(to_js_error)
     }
 
     /// What an I2C LCD module shows, as JSON, or `null` if there is none by
@@ -611,6 +688,16 @@ fn meta_of(result: &TransientResult, with_names: bool) -> RunMeta {
             digital_events: result.stats.digital_events,
             work: result.stats.work(),
         },
+        stopped: result.stopped.as_ref().map(|stop| StoppedOut {
+            time: stop.time,
+            solution: stop.solution.clone(),
+            currents: stop.currents.clone(),
+            digital: stop
+                .digital
+                .iter()
+                .map(|&(net, time, state)| NetChange { net, time, state: logic_name(state) })
+                .collect(),
+        }),
     }
 }
 

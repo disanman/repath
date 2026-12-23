@@ -58,6 +58,7 @@ mod adc;
 mod asm;
 mod baud;
 mod cpu;
+mod debug;
 mod eeprom;
 pub mod hex;
 mod machine;
@@ -74,6 +75,8 @@ use crate::digital::{DigitalDevice, EvalCtx, Logic, NetId};
 use crate::element::NodeId;
 use crate::i2c::Bus;
 use adc::AnalogLevels;
+use debug::Traps;
+pub use debug::{Snapshot, Step};
 pub use machine::{FLASH_BYTES, Fault, Peripheral};
 use machine::{Machine, PinLevels, PinOutputs, Stop, Watch, flash_words};
 pub use usb_serial::UsbSerial;
@@ -204,14 +207,21 @@ impl Samples {
         self.taken.retain(|(c, _)| *c >= keep);
     }
 
-    /// [`Machine::run`], giving a conversion what it sampled whenever that is
+    /// [`Machine::run_until`], giving a conversion what it sampled whenever that is
     /// known. Stopped where one is due to end, it stays stopped only while
     /// the end is ahead of `now`: the domain is never run past an instant
     /// owed a sample, so one still unknown by the end of its conversion means
     /// there is no analog side to measure it, and it reads 0 V.
-    fn run(&self, machine: &mut Machine, limit: u64, watch: &Watch, now: u64) -> Stop {
+    fn run(
+        &self,
+        machine: &mut Machine,
+        limit: u64,
+        watch: &Watch,
+        now: u64,
+        traps: Option<&Traps>,
+    ) -> Stop {
         loop {
-            match machine.run(limit, watch) {
+            match machine.run_until(limit, watch, traps) {
                 Stop::Sample(at) => {
                     let cycle = machine.adc_sample_needed().unwrap_or(at);
                     let levels = match self.get(cycle) {
@@ -250,6 +260,25 @@ struct Speculation {
     stop: u64,
     /// Whether it stopped at the horizon rather than at an event.
     horizon: bool,
+    /// Whether it stopped before an instruction a debugger stops at.
+    trapped: bool,
+}
+
+impl Speculation {
+    fn new(machine: Machine, stop: Stop) -> Self {
+        let at = match stop {
+            // Waiting for a sample is woken where the conversion ends, by when
+            // the sample has been taken.
+            Stop::Changed(at) | Stop::Fault(at) | Stop::Sample(at) | Stop::Trap(at) => at,
+            Stop::Limit | Stop::Idle => machine.cycle,
+        };
+        Self {
+            machine,
+            stop: at,
+            horizon: stop == Stop::Limit,
+            trapped: matches!(stop, Stop::Trap(_)),
+        }
+    }
 }
 
 /// An ATmega328P as a digital device.
@@ -292,6 +321,11 @@ pub struct Mcu {
     i2c: Bus,
     /// Whether an Uno's bootloader runs before the program.
     optiboot: bool,
+    /// Where a debugger stops the program, if one does.
+    traps: Option<Box<Traps>>,
+    /// The cycle a debugger has it stopped at. The committed machine stands
+    /// there, and nothing is speculated past it.
+    stopped: Option<u64>,
 }
 
 impl std::fmt::Debug for Mcu {
@@ -372,6 +406,8 @@ impl Mcu {
             samples: Samples::default(),
             i2c: Bus::default(),
             optiboot: false,
+            traps: None,
+            stopped: None,
         }
     }
 
@@ -476,6 +512,7 @@ impl Mcu {
         self.notices.clear();
         self.fault = None;
         self.samples.taken.clear();
+        self.stopped = None;
     }
 
     /// The cycle an instant falls in. A wake-up meant for cycle n arrives as
@@ -514,7 +551,7 @@ impl Mcu {
     /// Drive every output that differs from what was last driven, as of `at`.
     fn publish(&mut self, ctx: &mut EvalCtx, at: u64) {
         let out = if self.in_reset { PinOutputs::default() } else { self.committed.outputs() };
-        let delay = (self.time_of(at) - ctx.now).max(0.0);
+        let time = self.time_of(at);
         let Self { drives, pullups, published, outputs, .. } = self;
         let drive_levels = drives.iter().map(|&(slot, bit)| {
             let level = if out.driven >> bit & 1 == 0 {
@@ -529,15 +566,15 @@ impl Mcu {
         for (slot, level) in drive_levels.chain(pullup_levels) {
             if published[slot] != level {
                 published[slot] = level;
-                ctx.drive(slot, outputs[slot], level, delay);
+                ctx.drive_at(slot, outputs[slot], level, time);
             }
         }
     }
 
     fn wake_at(&self, ctx: &mut EvalCtx, cycle: u64) {
-        let delay = (self.time_of(cycle) - ctx.now).max(0.0);
-        ctx.drive(self.wake_slot, self.wake, Logic::High, delay);
-        ctx.drive(self.wake_slot, self.wake, Logic::Low, delay + WAKE_PULSE);
+        let time = self.time_of(cycle).max(ctx.now);
+        ctx.drive_at(self.wake_slot, self.wake, Logic::High, time);
+        ctx.drive_at(self.wake_slot, self.wake, Logic::Low, time + WAKE_PULSE);
     }
 
     /// Take over what the committed machine sent, what it used that is not
@@ -576,6 +613,9 @@ impl Mcu {
         if speculation.horizon {
             self.chunk = (self.chunk * 2).min(self.max_chunk);
         }
+        if speculation.trapped {
+            self.stopped = Some(speculation.stop);
+        }
     }
 
     /// Run a copy ahead from the committed machine and schedule waking at
@@ -586,29 +626,26 @@ impl Mcu {
             machine.begin_speculation();
             let before = machine.progress();
             let limit = machine.cycle.max(now) + self.chunk;
-            let stop = self.samples.run(&mut machine, limit, &self.watch, now);
+            let stop =
+                self.samples.run(&mut machine, limit, &self.watch, now, self.traps.as_deref());
             ctx.spend(
                 (machine.progress().saturating_sub(before) / INSTRUCTIONS_PER_EVENT) as usize,
             );
-            let (stop, horizon) = match stop {
-                // Waiting for a sample is woken where the conversion ends,
-                // by when the sample has been taken.
-                Stop::Changed(at) | Stop::Fault(at) | Stop::Sample(at) => (at, false),
-                Stop::Limit => (machine.cycle, true),
-                // Asleep for good with nothing to wake it: only an input can
-                // change that, and an input re-evaluates the device anyway.
-                Stop::Idle if machine.progress() == before => {
-                    self.speculation = None;
+            // Asleep for good with nothing to wake it: only an input can change
+            // that, and an input re-evaluates the device anyway.
+            if stop == Stop::Idle && machine.progress() == before {
+                self.speculation = None;
+                return;
+            }
+            let speculation = Speculation::new(machine, stop);
+            if speculation.stop <= now {
+                self.adopt(ctx, speculation);
+                if self.stopped.is_some() {
                     return;
                 }
-                Stop::Idle => (machine.cycle, false),
-            };
-            let speculation = Speculation { machine, stop, horizon };
-            if stop <= now {
-                self.adopt(ctx, speculation);
                 continue;
             }
-            self.wake_at(ctx, stop);
+            self.wake_at(ctx, speculation.stop);
             self.speculation = Some(speculation);
             return;
         }
@@ -620,9 +657,11 @@ impl Mcu {
     fn run_committed(&mut self, ctx: &mut EvalCtx, until: u64) {
         let before = self.committed.progress();
         loop {
-            match self.samples.run(&mut self.committed, until, &self.watch, until) {
+            // With no check for where a debugger stops: this is a stretch a
+            // speculation has been through, or one from before it was asked to.
+            match self.samples.run(&mut self.committed, until, &self.watch, until, None) {
                 Stop::Changed(at) => self.publish(ctx, at),
-                Stop::Fault(_) => {}
+                Stop::Fault(_) | Stop::Trap(_) => {}
                 // Only past `until`, which the instruction under way ran over.
                 Stop::Limit | Stop::Sample(_) => break,
                 Stop::Idle => {
@@ -646,6 +685,93 @@ impl Mcu {
         }
         self.run_committed(ctx, now);
         self.samples.prune(&self.committed);
+    }
+
+    /// Stop where `traps` say from now on.
+    ///
+    /// Nothing the program did or will do depends on it. What was run ahead is run
+    /// again from the committed machine, which stays where it was: moved up to
+    /// now, it could not take back what an input change still on its way from the
+    /// analog side should have come before.
+    fn set_traps(&mut self, ctx: &mut EvalCtx, traps: Option<Traps>) {
+        self.traps = traps.map(Box::new);
+        if self.speculation.take().is_none() {
+            return;
+        }
+        let now = self.cycle_at(ctx.now);
+        let mut machine = self.committed.clone();
+        machine.begin_speculation();
+        // Up to now with nowhere to stop: that much has happened.
+        let replay = self.pending.iter().map(|&(at, levels)| (at, Some(levels)));
+        let mut ended = None;
+        for (until, levels) in replay.chain([(now, None)]) {
+            if ended.is_none() {
+                let stop = self.samples.run(&mut machine, until, &self.watch, until, None);
+                ended = Some(stop).filter(|stop| !matches!(stop, Stop::Limit | Stop::Idle));
+            }
+            if let Some(levels) = levels {
+                machine.set_inputs(levels, until);
+            }
+        }
+        let limit = machine.cycle.max(now) + self.chunk;
+        let stop = ended.unwrap_or_else(|| {
+            self.samples.run(&mut machine, limit, &self.watch, now, self.traps.as_deref())
+        });
+        let speculation = Speculation::new(machine, stop);
+        self.wake_at(ctx, speculation.stop);
+        self.speculation = Some(speculation);
+    }
+
+    /// Stop before each of these instructions, given by word address.
+    pub fn set_breakpoints(&mut self, ctx: &mut EvalCtx, breakpoints: Vec<u16>) {
+        let step = self.traps.as_ref().and_then(|traps| traps.step().cloned());
+        self.set_traps(ctx, Traps::new(breakpoints, step));
+    }
+
+    /// Stop at the end of `step`, or give up the step under way.
+    pub fn set_step(&mut self, ctx: &mut EvalCtx, step: Option<Step>) {
+        let stepping = self.traps.as_ref().is_some_and(|traps| traps.step().is_some());
+        if step.is_none() && !stepping {
+            return;
+        }
+        self.committed.begin_step();
+        let breakpoints =
+            self.traps.as_ref().map_or_else(Vec::new, |traps| traps.breakpoints().to_vec());
+        self.set_traps(ctx, Traps::new(breakpoints, step));
+    }
+
+    /// Whether a debugger has anything to stop this chip at, or has stopped it.
+    pub fn is_debugged(&self) -> bool {
+        self.traps.is_some() || self.stopped.is_some()
+    }
+
+    /// The chip as it is at `time`: where a debugger has it stopped, or, when it
+    /// is another chip that was stopped, wherever this one is by then.
+    pub fn snapshot(&self, time: f64) -> Snapshot {
+        let mut machine = self.committed.clone();
+        if self.stopped.is_none() {
+            let now = self.cycle_at(time);
+            let run = |machine: &mut Machine, until| {
+                while matches!(
+                    self.samples.run(machine, until, &self.watch, until, None),
+                    Stop::Changed(_)
+                ) {}
+            };
+            for &(at, levels) in self.pending.iter().filter(|(at, _)| *at <= now) {
+                run(&mut machine, at);
+                machine.set_inputs(levels, at);
+            }
+            run(&mut machine, now);
+        }
+        let (pc, sp, sreg) = machine.registers();
+        Snapshot {
+            time: self.time_of(machine.cycle),
+            pc,
+            sp,
+            sreg,
+            data: machine.into_data(),
+            stopped: self.stopped.is_some(),
+        }
     }
 
     /// The sample-and-hold cycle the converter is owed a measurement for.
@@ -696,6 +822,7 @@ impl DigitalDevice for Mcu {
                 self.speculation = None;
                 self.catch_up(ctx, now);
                 self.in_reset = true;
+                self.stopped = None;
                 self.publish(ctx, now);
             }
             self.sampled = Some(levels);
@@ -737,13 +864,25 @@ impl DigitalDevice for Mcu {
             }
             self.sampled = Some(levels);
         }
-        if self.speculation.is_none() {
+        if self.speculation.is_none() && self.stopped.is_none() {
             self.speculate(ctx, now);
         }
     }
 
     fn reset(&mut self) {
         self.restart();
+    }
+
+    fn stopped_at(&self) -> Option<f64> {
+        self.stopped.map(|cycle| self.time_of(cycle))
+    }
+
+    fn resume(&mut self, ctx: &mut EvalCtx) {
+        if self.stopped.take().is_some() {
+            self.committed.release();
+            let now = self.cycle_at(ctx.now);
+            self.speculate(ctx, now);
+        }
     }
 
     fn analog_nodes(&self) -> &[usize] {
