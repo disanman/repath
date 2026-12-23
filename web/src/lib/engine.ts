@@ -69,6 +69,7 @@ interface RunMeta {
 	bursts: Burst[][];
 	failures: PartFailure[];
 	stats: RunStats;
+	stopped?: { time: number; solution: number[]; currents: number[]; digital: ({ net: number } & DigitalTransition)[] };
 }
 
 export interface TransientRun {
@@ -294,6 +295,21 @@ export interface Chunk {
 	stats: RunStats;
 	/** Wall-clock milliseconds the engine spent solving this piece. */
 	elapsedMs?: number;
+	/** The circuit where a debugger stopped it, if that is what ended this piece. */
+	stopped?: RunMeta['stopped'];
+}
+
+/** A microcontroller's registers and memory at the instant the run stands at. */
+export interface McuSnapshot {
+	time: number;
+	/** Word address of the instruction it runs next. */
+	pc: number;
+	sp: number;
+	sreg: number;
+	/** The data space: r0 to r31, the I/O registers, RAM. */
+	data: number[];
+	/** Whether it is this chip that a debugger stopped. */
+	stopped: boolean;
 }
 
 /**
@@ -486,6 +502,26 @@ export class LiveRun {
 		return JSON.parse(this.simulation.servoState(device)) as ServoFrame | null;
 	}
 
+	/** Stop the run before each of these instructions of a chip, by word address. */
+	setBreakpoints(name: string, words: Uint16Array): void {
+		if (!this.freed) this.simulation.setBreakpoints(name, words);
+	}
+
+	/**
+	 * Stop the run once, at the first of `targets` a chip gets to: word addresses, each
+	 * followed by the lowest stack pointer to stop there with. Null gives the step up.
+	 */
+	setStep(name: string, targets: Uint16Array | null, interrupts = false): void {
+		if (this.freed) return;
+		if (targets) this.simulation.setStep(name, targets, interrupts);
+		else this.simulation.clearStep(name);
+	}
+
+	mcuSnapshot(name: string): McuSnapshot | null {
+		if (this.freed) return null;
+		return JSON.parse(this.simulation.mcuSnapshot(name)) as McuSnapshot | null;
+	}
+
 	/**
 	 * Most solver steps one `advance` may take before handing back what it has.
 	 *
@@ -517,7 +553,8 @@ export class LiveRun {
 			digital: meta.digital,
 			bursts: meta.bursts ?? meta.digital.map(() => []),
 			failures: meta.failures ?? [],
-			stats: meta.stats
+			stats: meta.stats,
+			stopped: meta.stopped
 		};
 	}
 }

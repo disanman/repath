@@ -130,7 +130,9 @@
 			</span>
 		{:else if started && !app.playing}
 			<span class="whitespace-nowrap text-muted narrow:hidden">
-				{t('stopped · drag the scope to pan')}
+				{app.debugger?.line
+					? t('stopped at line {line}', { line: app.debugger.line })
+					: t('stopped · drag the scope to pan')}
 			</span>
 		{/if}
 

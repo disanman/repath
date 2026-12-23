@@ -94,6 +94,10 @@
 		void app.arrivals;
 		panel = null;
 	});
+	// A sketch stopped by the debugger is shown in the details, which can be put away.
+	$effect(() => {
+		if (app.debugger?.stops) panel = 'details';
+	});
 
 	/** The name of this tab's draft, kept where a reload of the same tab finds it. */
 	const TAB_DRAFT_KEY = 'repath.draft';

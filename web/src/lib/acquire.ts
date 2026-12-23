@@ -18,6 +18,7 @@ import {
 	EngineError,
 	LiveRun,
 	type LogicState,
+	type McuSnapshot,
 	type McuState,
 	type Retune,
 	type SolveFailure
@@ -37,6 +38,24 @@ export interface AcquisitionHost {
 	onError(message: string, failure?: SolveFailure | null): void;
 	/** Simulated seconds per second of wall clock. */
 	rate(): number;
+}
+
+/**
+ * What a debugger hears of the runs. It is only told: the run goes on being the
+ * page's, and the page works with no debugger there. See lib/debugger.
+ */
+export interface DebugListener {
+	/** A run has been set up and has not moved yet. */
+	begin(run: Acquisition): void;
+	/** The run is about to go on. True to have it stay: there is more to see where it is. */
+	stays(): boolean;
+	/** The run has come to rest, at a stop of the debugger's or for any other reason. */
+	rest(): void;
+	end(): void;
+	/** The line of a sketch the run is stopped at, or 0. */
+	readonly line: number;
+	/** How many times it has stopped a run. */
+	readonly stops: number;
 }
 
 /**
@@ -120,6 +139,14 @@ export class Acquisition {
 	private workSoFar = 0;
 	/** The step ceiling across a window: what the screen resolves. */
 	private fine: number;
+	/**
+	 * The slice a debugger stopped the run inside, to be finished before any other: the
+	 * engine's results depend on where the slices end, and with this one finished they
+	 * are those of a run with no stop.
+	 */
+	private unfinished: { until: number; maxStep: number } | null = null;
+	/** Whether the sweep is at rest because a debugger stopped it. */
+	halted = false;
 
 	constructor(
 		netlist: unknown,
@@ -149,7 +176,9 @@ export class Acquisition {
 
 	start(): void {
 		if (this.frame !== null) return;
-		this.single = false;
+		// Going on from a debugger's stop, a single shot is still one.
+		if (this.limit === null) this.single = false;
+		this.halted = false;
 		this.lastWall = performance.now();
 		this.frame = requestAnimationFrame(this.step);
 	}
@@ -198,6 +227,21 @@ export class Acquisition {
 		return this.run.mcuState(name, from);
 	}
 
+	/** A microcontroller's registers and memory right now. */
+	mcuSnapshot(name: string): McuSnapshot | null {
+		return this.run.mcuSnapshot(name);
+	}
+
+	/** Stop the sweep before each of these instructions of a microcontroller. */
+	setBreakpoints(name: string, words: Uint16Array): void {
+		this.run.setBreakpoints(name, words);
+	}
+
+	/** Stop the sweep once, at one of `targets`; see `LiveRun.setStep`. */
+	setStep(name: string, targets: Uint16Array | null, interrupts = false): void {
+		this.run.setStep(name, targets, interrupts);
+	}
+
 	/** What an I2C LCD module shows right now. */
 	lcdState(name: string): LcdFrame | null {
 		return this.run.lcdState(name);
@@ -230,6 +274,22 @@ export class Acquisition {
 		this.run.setMaxStep(step);
 	}
 
+	/** Carry the run to `until`, or to where a debugger stops it on the way. */
+	private advance(until: number, maxStep: number) {
+		this.unfinished = null;
+		this.run.setMaxStep(maxStep);
+		const chunk = this.run.advance(until);
+		this.capture.add(chunk);
+		if (chunk.stopped) {
+			this.unfinished = { until, maxStep };
+			this.halted = true;
+			// The limit stays, for the sweep to end at once it goes on.
+			if (this.frame !== null) cancelAnimationFrame(this.frame);
+			this.frame = null;
+		}
+		return chunk;
+	}
+
 	private step = (now: number) => {
 		const wall = Math.min((now - this.lastWall) / 1000, MAX_FRAME);
 		this.lastWall = now;
@@ -249,25 +309,22 @@ export class Acquisition {
 			const window = this.fine * SAMPLES_PER_WINDOW;
 			const opens = until - window;
 			let work = this.workSoFar;
-			if (opens > from + this.fine) {
-				this.run.setMaxStep(Math.max(this.fine, (opens - from) / SAMPLES_BETWEEN_WINDOWS));
-				const coarse = this.run.advance(opens);
-				this.capture.add(coarse);
-				work = coarse.stats.work;
+			if (this.unfinished) {
+				work = this.advance(this.unfinished.until, this.unfinished.maxStep).stats.work;
+				this.run.setMaxStep(this.fine);
+				until = this.run.time;
+			} else if (opens > from + this.fine) {
+				work = this.advance(opens, Math.max(this.fine, (opens - from) / SAMPLES_BETWEEN_WINDOWS)).stats.work;
 				this.run.setMaxStep(this.fine);
 				// What is left of the frame's share, if it got there at all.
 				const remaining = budget - (work - this.workSoFar);
-				if (this.run.time < opens - this.fine || remaining < LEAST_BUDGET) {
+				if (this.halted || this.run.time < opens - this.fine || remaining < LEAST_BUDGET) {
 					until = this.run.time;
 				} else {
 					this.run.setFrameBudget(remaining);
 				}
 			}
-			if (until > this.run.time) {
-				const chunk = this.run.advance(until);
-				this.capture.add(chunk);
-				work = chunk.stats.work;
-			}
+			if (until > this.run.time) work = this.advance(until, this.fine).stats.work;
 			// Work is counted from the start of the run; the frame's share is the
 			// difference. Timed around the whole call, since the samples coming back
 			// across the boundary are part of what the frame paid for.
@@ -307,7 +364,7 @@ export class Acquisition {
 			return;
 		}
 
-		if (this.limit !== null && this.run.time >= this.limit - 1e-15) {
+		if (!this.halted && this.limit !== null && this.run.time >= this.limit - 1e-15) {
 			this.stop();
 			this.host.onChunk();
 			return;
