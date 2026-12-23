@@ -109,13 +109,19 @@ of them.
    left alone: the step it was about to take is taken on Continue, with the
    length it would have had. To show the circuit *at* the stop, the solution
    there is worked out on the side, from the last timepoint, as a rejected
-   attempt at a step is, and thrown away.
+   attempt at a step is, and thrown away. What charges a capacitance is known only
+   once a step is accepted: copies of the elements accept it.
 
 The one other case is a breakpoint in an interrupt set off by an analog signal.
 The solver finds the crossing in a step it has already taken, so the stop is
 inside that step. The rest of the exchange with the digital side is then owed,
 and is finished on Continue; the voltages shown are the two ends of the step
-joined by a line.
+joined by a line. Another chip may have gone through that step already. It cannot
+be taken back, and shows where it has got to, with its own time.
+
+The page asks for a run in slices, and where they end is part of the result: a
+step is never longer than what is left of one. What a stop leaves of a frame's
+slices is finished before anything else on Continue.
 
 Nothing in the run is rounded, moved or added, so the results are the same bit
 for bit, and a test compares them that way. The sample shown at a stop is not
@@ -183,12 +189,16 @@ statement has not, the memory is not shown. It errs on the side of not showing: 
 write the two branches of an `if` share is on one line only, and until it has run
 both are in doubt.
 
+A constant in the flash (`PROGMEM`) is read from the program and not from RAM,
+where the same address holds something else. A pointer kept there is shown as a
+number alone: nothing says which of the two memories it is an address of.
+
 An expression DWARF gives from the very first address of a line that assigns to
 the variable is the value the line *will* give, worked out by the compiler, so it
 is not shown there either.
 
 **How that is checked.** `tests/web/debugger/values.svelte.test.ts` has a model of
-four sketches, written from their text, that gives the lines in order and every
+five sketches, written from their text, that gives the lines in order and every
 variable at each. The debugger steps through the compiled programs beside it. It
 may not have a value; any value it shows has to be the model's.
 
