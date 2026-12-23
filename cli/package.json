@@ -1,7 +1,7 @@
 {
 	"name": "repath-cli",
 	"private": true,
-	"version": "0.6.0",
+	"version": "0.6.1",
 	"description": "repath without a browser: check and run circuits from a terminal",
 	"license": "MIT",
 	"type": "module",
