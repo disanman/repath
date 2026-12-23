@@ -975,6 +975,11 @@ const HELD_CONDUCTANCE: f64 = 1e-9;
 /// The most conductance a far smaller winding beside it is given.
 const HELD_CONDUCTANCE_LIMIT: f64 = 1e-6;
 
+/// How much shorter the moment is made, and the gmin with it, once a start has
+/// been found. A winding a thousand times smaller than the largest is otherwise
+/// a microsiemens, which halves a voltage that comes through a megohm.
+const HELD_REFINEMENT: f64 = 1e-3;
+
 /// Damped steps taken after landing on a corner.
 ///
 /// Two is enough to stop the step itself from ringing, and not enough to cover
@@ -1408,6 +1413,9 @@ impl Simulator {
                     element.discharge(true);
                 }
                 let rest = self.solve_operating_point(circuit, stats);
+                // The currents to hold, as exactly: what gmin takes from a node
+                // between two windings is a difference between theirs.
+                let refined = rest.is_ok() && self.refine_operating_point(circuit, stats);
                 for element in circuit.elements_mut() {
                     element.discharge(false);
                 }
@@ -1417,7 +1425,18 @@ impl Simulator {
                     for element in circuit.elements_mut() {
                         element.hold_current(Some((&x, moment)));
                     }
-                    let started = self.solve_operating_point(circuit, stats);
+                    let mut started = self.solve_operating_point(circuit, stats);
+                    if refined && started.is_ok() {
+                        for element in circuit.elements_mut() {
+                            element.hold_current(Some((&x, moment * HELD_REFINEMENT)));
+                        }
+                        if !self.refine_operating_point(circuit, stats) {
+                            for element in circuit.elements_mut() {
+                                element.hold_current(Some((&x, moment)));
+                            }
+                            started = self.solve_operating_point(circuit, stats);
+                        }
+                    }
                     for element in circuit.elements_mut() {
                         element.restore_held(&mut self.x);
                         element.hold_current(None);
@@ -1430,6 +1449,27 @@ impl Simulator {
             }
         }
         self.solve_operating_point(circuit, stats)
+    }
+
+    /// Solve again from the operating point just found, with a thousandth of the
+    /// gmin. Returns whether it could be; the solution is left as it was if not.
+    fn refine_operating_point(&mut self, circuit: &mut Circuit, stats: &mut Stats) -> bool {
+        let found = self.x.clone();
+        let refined = self.newton(
+            circuit,
+            Mode::OperatingPoint,
+            Integration::BackwardEuler,
+            0.0,
+            0.0,
+            self.config.gmin * HELD_REFINEMENT,
+            1.0,
+            self.config.dc_max_iterations,
+            stats,
+        );
+        if refined.is_err() {
+            self.x = found;
+        }
+        refined.is_ok()
     }
 
     fn solve_operating_point(
@@ -2175,7 +2215,11 @@ impl Simulator {
                         if !ran_out.is_empty() {
                             stats.rejected_steps += 1;
                             run.coupling.damp(&ran_out, RUN_OUT_DAMPING, &mut run.damp);
+                            run.coupling.damp(&ran_out, RUN_OUT_DAMPING, &mut run.sized);
                             for (flag, &owed) in self.damped.iter_mut().zip(&run.damp) {
+                                *flag |= owed > 0;
+                            }
+                            for (flag, &owed) in self.sized.iter_mut().zip(&run.sized) {
                                 *flag |= owed > 0;
                             }
                             continue;

@@ -442,8 +442,11 @@ impl Element for Inductor {
                     _ => None,
                 };
                 if let Some((i0, g)) = pinned {
-                    sys.add(k, p, -1.0 - g);
-                    sys.add(k, m, 1.0 + g);
+                    // Apart, or `g` is rounded away in the sum.
+                    sys.add(k, p, -1.0);
+                    sys.add(k, m, 1.0);
+                    sys.add(k, p, -g);
+                    sys.add(k, m, g);
                     sys.add(k, k, 1.0);
                     sys.add_rhs(k, i0);
                 }
