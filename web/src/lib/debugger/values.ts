@@ -542,15 +542,29 @@ const isText = (program: Program, type: Die | undefined) => {
 };
 
 /** A number, a character, a truth value or an address. */
+/** The number an enumerator stands for, whatever its size. */
+function wholeOf(die: Die): bigint | undefined {
+	const constant = die.attributes.get(AT.constValue);
+	if (constant?.kind === 'number') return BigInt(constant.value);
+	if (constant?.kind !== 'block') return undefined;
+	const whole = [...constant.value].reduceRight((value, byte) => value * 256n + BigInt(byte), 0n);
+	// One below zero is one of several signed numbers.
+	const signed = die.parent?.children.some((other) => (numberOf(other, AT.constValue) ?? 0) < 0);
+	return signed ? BigInt.asIntN(64, whole) : whole;
+}
+
 /** Puts a number into words; a pointer to text with the text, given the memory it is in. */
 function scalar(program: Program, type: Die, bytes: number[], snapshot: Snapshot | null): string | undefined {
 	const view = new DataView(new Uint8Array(bytes).buffer);
 	const unsigned = () => bytes.reduceRight((value, byte) => value * 256 + byte, 0);
 	const signed = () => (bytes.at(-1)! & 0x80 ? unsigned() - 256 ** bytes.length : unsigned());
 	if (type.tag === TAG.enumeration) {
-		const [plus, less] = [unsigned(), signed()];
-		const named = type.children.find((c) => [plus, less].includes(numberOf(c, AT.constValue) ?? NaN));
-		return named ? `${textOf(named, AT.name)} (${numberOf(named, AT.constValue)})` : String(plus);
+		const whole = bytes.reduceRight((value, byte) => value * 256n + BigInt(byte), 0n);
+		const named = type.children.find((c) => {
+			const value = wholeOf(c);
+			return value !== undefined && BigInt.asUintN(bytes.length * 8, value) === whole;
+		});
+		return named ? `${textOf(named, AT.name)} (${wholeOf(named)})` : String(whole);
 	}
 	if (type.tag === TAG.pointer) {
 		const at = unsigned();
