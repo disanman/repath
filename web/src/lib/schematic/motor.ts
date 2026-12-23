@@ -25,6 +25,13 @@ export const SPEED_PER_VOLT = 4;
 /** The resistor on the speed node that the drawing reads the speed from, in ohms. */
 const SPEED_SENSE = 1e9;
 
+/**
+ * Where the losses in the iron overtake the winding's inductance, in hertz. High
+ * for a small motor, so the loss is on the low side; without any, a winding whose
+ * current has stopped rings against its diode for hundreds of cycles.
+ */
+const LOSS_CORNER = 300e3;
+
 const RPM = 60 / (2 * Math.PI);
 
 /** Whether an unknown of a run is a motor's speed, which is no voltage of the circuit's. */
@@ -66,6 +73,7 @@ export function motorComponents(name: string, plus: string, minus: string, ratin
 	return [
 		{ type: 'resistor', name, a: plus, b: wound, resistance },
 		{ type: 'inductor', name: `${name}:l`, a: wound, b: turning, inductance: rating.inductance },
+		{ type: 'resistor', name: `${name}:iron`, a: wound, b: turning, resistance: 2 * Math.PI * LOSS_CORNER * rating.inductance },
 		{
 			type: 'vcvs',
 			name: `${name}:emf`,

@@ -354,7 +354,7 @@ pub struct Inductor {
     pub ic: Option<f64>,
     /// The current an operating point is to be solved around, where no initial
     /// one is given. See [`Element::hold_current`].
-    held: Option<f64>,
+    held: Option<(f64, f64)>,
     branch: usize,
     i_prev: f64,
     v_prev: f64,
@@ -433,16 +433,17 @@ impl Element for Inductor {
             Mode::OperatingPoint | Mode::InitialConditions => {
                 // At the operating point an inductor is a short, which the
                 // coupling stamped above already expresses. When the current is
-                // pinned instead, replace that equation with `i = i0`.
-                let pinned = match (ctx.mode, self.ic) {
-                    (_, Some(i0)) => Some(i0),
-                    (Mode::OperatingPoint, None) => self.held,
-                    (Mode::InitialConditions, None) => Some(0.0),
+                // pinned instead, replace that equation with `i = i0`; held
+                // for a moment, with `i = i0 + v·dt/L`.
+                let pinned = match (self.held, self.ic, ctx.mode) {
+                    (Some((i, dt)), ..) => Some((i, dt / self.l)),
+                    (None, Some(i0), _) => Some((i0, 0.0)),
+                    (None, None, Mode::InitialConditions) => Some((0.0, 0.0)),
                     _ => None,
                 };
-                if let Some(i0) = pinned {
-                    sys.add(k, p, -1.0);
-                    sys.add(k, m, 1.0);
+                if let Some((i0, g)) = pinned {
+                    sys.add(k, p, -1.0 - g);
+                    sys.add(k, m, 1.0 + g);
                     sys.add(k, k, 1.0);
                     sys.add_rhs(k, i0);
                 }
@@ -503,9 +504,18 @@ impl Element for Inductor {
         self.flux.restart(self.v_prev);
     }
 
-    fn hold_current(&mut self, x: Option<&[f64]>) -> bool {
-        self.held = x.map(|x| x[self.branch]);
-        self.ic.is_none()
+    fn hold_current(&mut self, held: Option<(&[f64], f64)>) {
+        self.held = held.map(|(x, dt)| (self.ic.unwrap_or(x[self.branch]), dt));
+    }
+
+    fn restore_held(&self, x: &mut [f64]) {
+        if let Some((i, _)) = self.held {
+            x[self.branch] = i;
+        }
+    }
+
+    fn held_inductance(&self) -> Option<(f64, f64)> {
+        self.ic.is_none().then_some((self.l, self.l))
     }
 
     fn ac_stamp(&self, sys: &mut ComplexSystem, ctx: &AcCtx) {
@@ -768,7 +778,7 @@ pub struct Transformer {
     pub r1: f64,
     pub r2: f64,
     /// See [`Element::hold_current`].
-    held: Option<[f64; 2]>,
+    held: Option<([f64; 2], f64)>,
     branch: usize,
     i_prev: [f64; 2],
     v_prev: [f64; 2],
@@ -859,9 +869,18 @@ impl Element for Transformer {
             sys.add(p, k, 1.0);
             sys.add(m, k, -1.0);
             match ctx.mode {
-                Mode::OperatingPoint if self.held.is_some() => {
-                    sys.add(k, k, 1.0);
-                    sys.add_rhs(k, self.held.map_or(0.0, |held| held[w]));
+                // Held for a moment: the equation of that moment, over the
+                // winding's own `L/dt`.
+                Mode::OperatingPoint if let Some((held, dt)) = self.held => {
+                    let g = dt / l[w][w];
+                    sys.add(k, p, -g);
+                    sys.add(k, m, g);
+                    sys.add(k, k, g * r[w]);
+                    for (j, &(_, _, kj)) in windings.iter().enumerate() {
+                        let share = l[w][j] / l[w][w];
+                        sys.add(k, Some(kj), share);
+                        sys.add_rhs(k, share * held[j]);
+                    }
                 }
                 // At DC the windings are their resistances and nothing more.
                 Mode::OperatingPoint => {
@@ -925,9 +944,20 @@ impl Element for Transformer {
         self.flux.restart(self.v_prev[0] - self.r1 * self.i_prev[0]);
     }
 
-    fn hold_current(&mut self, x: Option<&[f64]>) -> bool {
-        self.held = x.map(|x| [x[self.branch], x[self.branch + 1]]);
-        true
+    fn hold_current(&mut self, held: Option<(&[f64], f64)>) {
+        self.held = held.map(|(x, dt)| ([x[self.branch], x[self.branch + 1]], dt));
+    }
+
+    fn restore_held(&self, x: &mut [f64]) {
+        if let Some((i, _)) = self.held {
+            x[self.branch..self.branch + 2].copy_from_slice(&i);
+        }
+    }
+
+    fn held_inductance(&self) -> Option<(f64, f64)> {
+        // What stands between the two windings is only what does not link them.
+        let leaked = 1.0 - self.k * self.k;
+        Some((self.l1.max(self.l2), self.l1.min(self.l2) * leaked))
     }
 
     fn ac_stamp(&self, sys: &mut ComplexSystem, ctx: &AcCtx) {
