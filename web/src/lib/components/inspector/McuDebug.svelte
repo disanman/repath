@@ -247,7 +247,8 @@
 					aria-current={current && !running ? 'step' : undefined}
 				>
 					<Pressable
-						class="sticky start-0 flex w-9 shrink-0 cursor-pointer items-center justify-between border-0 bg-canvas p-0 ps-1 pe-1.5 font-mono text-3xs leading-normal text-muted outline-none hover:text-fg focus-visible:focus-ring"
+						class="sticky start-0 flex shrink-0 cursor-pointer items-center justify-between border-0 bg-canvas p-0 ps-1 pe-1.5 font-mono text-3xs leading-normal text-muted outline-none hover:text-fg focus-visible:focus-ring"
+						style="width: calc({String(lines.length).length}ch + 1.35rem)"
 						tabindex={line === focused ? 0 : -1}
 						aria-pressed={stops}
 						aria-label={t('Stop at line {line}', { line })}
