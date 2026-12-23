@@ -110,7 +110,8 @@ of them.
    length it would have had. To show the circuit *at* the stop, the solution
    there is worked out on the side, from the last timepoint, as a rejected
    attempt at a step is, and thrown away. What charges a capacitance is known only
-   once a step is accepted: copies of the elements accept it.
+   once a step is accepted: copies of the elements accept it. A step the solver
+   refuses is taken in shorter ones, on those copies.
 
 The one other case is a breakpoint in an interrupt set off by an analog signal.
 The solver finds the crossing in a step it has already taken, so the stop is

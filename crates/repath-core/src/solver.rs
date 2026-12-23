@@ -2709,10 +2709,10 @@ impl Simulator {
         at: f64,
         damped: bool,
     ) -> Stopped {
-        let step = at - t;
         let mut solution = self.x_accepted.clone();
         let mut currents = Vec::new();
-        if step > step_floor(run.min_step, t) {
+        let floor = step_floor(run.min_step, t);
+        if at - t > floor {
             // A solve leaves behind the order it eliminated in, which the next one
             // starts from: that would change the last digits of the run.
             let sys = self.sys.clone();
@@ -2722,30 +2722,40 @@ impl Simulator {
             }
             let integration =
                 if damped { Integration::BackwardEuler } else { Integration::Trapezoidal };
-            self.x.copy_from_slice(&self.x_accepted);
-            for element in circuit.elements_mut() {
-                element.rewind();
-            }
-            self.hold_averages(circuit, &run.ledger.pacing, t, step);
-            let solved = self.newton(
-                circuit,
-                Mode::Transient,
-                integration,
-                at,
-                step,
-                self.config.gmin,
-                1.0,
-                self.config.transient_max_iterations,
-                &mut Stats::default(),
-            );
-            if solved.is_ok() {
-                solution.copy_from_slice(&self.x);
-                // What charges a capacitance is known once the step is accepted.
-                circuit.on_copies(|circuit| {
-                    self.accept_timepoint(circuit, Mode::Transient, integration, at, step);
-                    circuit.collect_currents(&solution, at, &mut currents);
-                });
-            }
+            // What charges a capacitance is known once a step is accepted, and one
+            // that does not converge is taken in shorter ones, as the run would.
+            circuit.on_copies(|circuit| {
+                let mut from = t;
+                let mut reach = at - t;
+                while at - from > floor && reach > floor {
+                    let to = if from + reach < at - floor { from + reach } else { at };
+                    self.x.copy_from_slice(&solution);
+                    for element in circuit.elements_mut() {
+                        element.rewind();
+                    }
+                    self.hold_averages(circuit, &run.ledger.pacing, from, to - from);
+                    let solved = self.newton(
+                        circuit,
+                        Mode::Transient,
+                        integration,
+                        to,
+                        to - from,
+                        self.config.gmin,
+                        1.0,
+                        self.config.transient_max_iterations,
+                        &mut Stats::default(),
+                    );
+                    if solved.is_err() {
+                        reach *= 0.25;
+                        continue;
+                    }
+                    self.accept_timepoint(circuit, Mode::Transient, integration, to, to - from);
+                    solution.copy_from_slice(&self.x);
+                    circuit.collect_currents(&solution, to, &mut currents);
+                    from = to;
+                    reach *= 2.0;
+                }
+            });
             self.sys = sys;
             self.attempt = attempt;
         }
