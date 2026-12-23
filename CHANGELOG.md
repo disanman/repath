@@ -15,6 +15,22 @@ then. Each group's date is the day its last entry reached `main`.
 
 ---
 
+### 23 December 2026 — A debugger for the sketch
+
+**Stop an Arduino sketch at a line, and the whole circuit stops with it.** After
+a Compile, **Debug** shows the sketch as it was compiled. Click a line number to
+stop there; go on by one line, into a function, or out of it; or pause wherever
+the program is. The LEDs, the scope and every voltage stay at that instant, and
+when the run goes on it gives the same results as a run that never stopped.
+
+**See what the variables hold.** The global ones, the ones of the function it is
+in, structures and arrays, who called whom, the pins and the registers. The
+compiler removes some variables and keeps others only for a moment: those say so,
+and do not show an old value.
+([#179](https://github.com/repath-sim/repath/pull/179))
+
+---
+
 ## 0.6.1 — 22 December 2026
 
 ### 22 December 2026 — Relays, motors and coils let go cleanly
