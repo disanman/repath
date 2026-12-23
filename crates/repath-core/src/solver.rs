@@ -2013,7 +2013,10 @@ impl Simulator {
             restore(run, t, dt, euler_steps, stats);
             return Err(e);
         }
-        if circuit.digital.is_debugged() && run.before.is_none() {
+        if !circuit.digital.is_debugged() {
+            // Not kept up to date while there is nothing to stop at.
+            run.before = None;
+        } else if run.before.is_none() {
             let mut currents = Vec::new();
             circuit.collect_currents(&self.x_accepted, t, &mut currents);
             run.before = Some((t, self.x_accepted.clone(), currents));
@@ -2654,7 +2657,7 @@ impl Simulator {
                     time: at,
                     solution: between(&x, &solution),
                     currents: between(&i, &currents),
-                    digital: unrecorded(circuit, &run.ledger),
+                    digital: unrecorded(circuit, &run.ledger, at),
                 };
                 run.unfinished = Some(Unfinished { solution, currents, reached });
                 return Some(stopped);
@@ -2708,6 +2711,7 @@ impl Simulator {
     ) -> Stopped {
         let step = at - t;
         let mut solution = self.x_accepted.clone();
+        let mut currents = Vec::new();
         if step > step_floor(run.min_step, t) {
             // A solve leaves behind the order it eliminated in, which the next one
             // starts from: that would change the last digits of the run.
@@ -2736,17 +2740,23 @@ impl Simulator {
             );
             if solved.is_ok() {
                 solution.copy_from_slice(&self.x);
+                // What charges a capacitance is known once the step is accepted.
+                circuit.on_copies(|circuit| {
+                    self.accept_timepoint(circuit, Mode::Transient, integration, at, step);
+                    circuit.collect_currents(&solution, at, &mut currents);
+                });
             }
             self.sys = sys;
             self.attempt = attempt;
         }
-        let mut currents = Vec::new();
-        circuit.collect_currents(&solution, at, &mut currents);
+        if currents.is_empty() {
+            circuit.collect_currents(&solution, at, &mut currents);
+        }
         self.x.copy_from_slice(&self.x_accepted);
         for element in circuit.elements_mut() {
             element.rewind();
         }
-        Stopped { time: at, solution, currents, digital: unrecorded(circuit, &run.ledger) }
+        Stopped { time: at, solution, currents, digital: unrecorded(circuit, &run.ledger, at) }
     }
 
     /// Take what the digital domain has done since it was last asked: into the
@@ -3006,9 +3016,9 @@ impl Simulator {
     }
 }
 
-/// Where each net has got to past what the run's record says of it: the changes
-/// not taken into it yet, and a burst that is still open.
-fn unrecorded(circuit: &Circuit, ledger: &Ledger) -> Vec<(NetId, f64, Logic)> {
+/// Where each net has got to by `at` past what the run's record says of it: the
+/// changes not taken into it yet, and a burst that is still open.
+fn unrecorded(circuit: &Circuit, ledger: &Ledger, at: f64) -> Vec<(NetId, f64, Logic)> {
     let mut latest: Vec<Option<(f64, Logic)>> = ledger
         .tracing
         .iter()
@@ -3016,7 +3026,7 @@ fn unrecorded(circuit: &Circuit, ledger: &Ledger) -> Vec<(NetId, f64, Logic)> {
         .map(|(tracing, &level)| tracing.burst.map(|burst| (burst.to, level)))
         .collect();
     let open: Vec<bool> = latest.iter().map(Option::is_some).collect();
-    for change in circuit.digital.log() {
+    for change in circuit.digital.log().iter().filter(|change| change.time <= at) {
         if let Some(slot) = latest.get_mut(change.net) {
             *slot = Some((change.time, change.state));
         }

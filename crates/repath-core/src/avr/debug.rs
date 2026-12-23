@@ -4,6 +4,8 @@
 //! which lines there are, and which addresses a step ends at, is worked out by
 //! whoever has the program's debug information. See docs/design/debugger.md.
 
+use std::sync::LazyLock;
+
 use super::machine::{FLASH_WORDS, PC_MASK};
 
 /// A stack pointer the program is never asked to have.
@@ -47,6 +49,16 @@ impl Traps {
             }
         }
         Some(Self { floors, breakpoints, step })
+    }
+
+    /// The addresses of nothing at all, for a run that has to look at each.
+    pub fn none() -> &'static Self {
+        static NONE: LazyLock<Traps> = LazyLock::new(|| Traps {
+            floors: vec![NEVER; FLASH_WORDS].into_boxed_slice(),
+            breakpoints: Vec::new(),
+            step: None,
+        });
+        &NONE
     }
 
     pub fn breakpoints(&self) -> &[u16] {
@@ -131,6 +143,17 @@ mod tests {
         m.release();
         // Four cycles to the vector, a NOP, four of `reti`, then words 5 and 6.
         assert_eq!(run(&mut m, &traps), (Stop::Trap(5 + 4 + 1 + 4 + 2), 7));
+    }
+
+    #[test]
+    fn an_instruction_let_go_with_nowhere_left_to_stop_is_stopped_at_the_next_time() {
+        // Word 1 jumps to itself: every pass is at one address with one stack pointer.
+        let mut m = machine(&[nop(), rjmp(-1)]);
+        let traps = Traps::new(vec![1], None);
+        assert_eq!(run(&mut m, &traps), (Stop::Trap(1), 1));
+        m.release();
+        assert_eq!(m.run_until(9, &Watch::default(), None), Stop::Limit);
+        assert_eq!(run(&mut m, &traps), (Stop::Trap(9), 1));
     }
 
     #[test]

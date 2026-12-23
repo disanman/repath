@@ -322,6 +322,18 @@ impl Circuit {
         names
     }
 
+    /// Do something to copies of the elements and the DACs, which are then dropped:
+    /// what is here comes out of it as it was.
+    pub(crate) fn on_copies<T>(&mut self, act: impl FnOnce(&mut Self) -> T) -> T {
+        let elements = self.elements.iter().map(|element| element.duplicate()).collect();
+        let elements = std::mem::replace(&mut self.elements, elements);
+        let dacs = self.dacs.clone();
+        let done = act(self);
+        self.elements = elements;
+        self.dacs = dacs;
+        done
+    }
+
     /// Current through every element, in element order, then each bridge's
     /// supply legs, at the solution `x` solved for the instant `t`.
     ///

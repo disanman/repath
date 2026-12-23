@@ -1402,6 +1402,9 @@ impl Machine {
     /// Instructions are atomic, so the run can end up to a few cycles past
     /// `limit`: one that starts before it is finished.
     pub fn run_until(&mut self, limit: u64, watch: &Watch, traps: Option<&Traps>) -> Stop {
+        // An instruction let go is looked for even with nowhere to stop: missed here,
+        // it would be let go the next time the program came to it.
+        let traps = traps.or_else(|| self.released.is_some().then(Traps::none));
         let mut seen = self.outputs();
         loop {
             while self.next_event <= self.cycle {
