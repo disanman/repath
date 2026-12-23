@@ -961,27 +961,27 @@
 			"signals": {
 				"V(Q1.collector)": {
 					"unit": "V",
-					"min": 0.0116823,
-					"max": 3.55424,
-					"average": 1.46511,
-					"rms": 2.20603,
-					"peak_to_peak": 3.54256,
-					"frequency_hz": 0.853766,
-					"duty": 0.475436
+					"min": 0.0116826,
+					"max": 3.55439,
+					"average": 1.46598,
+					"rms": 2.20672,
+					"peak_to_peak": 3.5427,
+					"frequency_hz": 0.853989,
+					"duty": 0.475305
 				}
 			},
 			"leds": {
 				"D1": {
 					"max_a": 0.00949343,
-					"average_a": 0.00550415,
-					"on_fraction": 0.614874,
-					"frequency_hz": 0.853767
+					"average_a": 0.00550177,
+					"on_fraction": 0.616133,
+					"frequency_hz": 0.854003
 				},
 				"D2": {
 					"max_a": 0.00860425,
-					"average_a": 0.00359168,
-					"on_fraction": 0.442016,
-					"frequency_hz": 0.85377
+					"average_a": 0.00359386,
+					"on_fraction": 0.440068,
+					"frequency_hz": 0.854002
 				}
 			}
 		}
@@ -1498,27 +1498,27 @@
 			"signals": {
 				"V(Q1.collector)": {
 					"unit": "V",
-					"min": 0.0116856,
-					"max": 3.5543,
-					"average": 1.64375,
-					"rms": 2.34941,
-					"peak_to_peak": 3.54262,
-					"frequency_hz": 1.87868,
-					"duty": 0.475366
+					"min": 0.0116863,
+					"max": 3.55425,
+					"average": 1.64802,
+					"rms": 2.35258,
+					"peak_to_peak": 3.54256,
+					"frequency_hz": 1.8788,
+					"duty": 0.475267
 				}
 			},
 			"leds": {
 				"D1": {
 					"max_a": 0.00949342,
-					"average_a": 0.00502461,
-					"on_fraction": 0.563658,
-					"frequency_hz": 1.87876
+					"average_a": 0.00501274,
+					"on_fraction": 0.562386,
+					"frequency_hz": 1.8788
 				},
 				"D2": {
-					"max_a": 0.00860425,
-					"average_a": 0.00402474,
-					"on_fraction": 0.493807,
-					"frequency_hz": 1.87868
+					"max_a": 0.00860424,
+					"average_a": 0.00403566,
+					"on_fraction": 0.495589,
+					"frequency_hz": 1.8788
 				}
 			}
 		}
