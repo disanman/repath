@@ -100,11 +100,23 @@ export class Source {
 		const inner = open.at(-1);
 		if (inner === undefined) return [line, this.lines.length];
 		if (this.code[inner] === '{') return [line, this.lineAt(this.closing(inner))];
-		// The heading of a `for`, or a function's parameters: as far as what follows goes.
-		let next = this.closing(inner) + 1;
-		while (/\s/.test(this.code[next] ?? '')) next++;
-		const last = this.code[next] === '{' ? this.closing(next) : this.code.indexOf(';', next);
-		return [line, this.lineAt(last < 0 ? this.code.length : last)];
+		// The heading of an `if` or a loop, or a function's parameters: as far as what follows goes.
+		const word = /\b(?:if|for|while|switch)\s*$/.exec(this.code.slice(0, inner));
+		return [line, this.lineAt(this.statementEnd(word ? word.index : this.closing(inner) + 1))];
+	}
+
+	/** Where the statement that begins at `at` ends, with all that its heading governs. */
+	private statementEnd(at: number): number {
+		while (/\s/.test(this.code[at] ?? '')) at++;
+		if (this.code[at] === '{') return this.closing(at);
+		const heading = /^(if|for|while|switch)\s*(?=\()/.exec(this.code.slice(at, at + 80));
+		if (!heading) {
+			const end = this.code.indexOf(';', at);
+			return end < 0 ? this.code.length : end;
+		}
+		const end = this.statementEnd(this.closing(at + heading[0].length) + 1);
+		const other = heading[1] === 'if' && /^\s*else\b/.exec(this.code.slice(end + 1));
+		return other ? this.statementEnd(end + 1 + other[0].length) : end;
 	}
 
 	/** Every statement that gives a value to `name`, or to a part of it, outside its declaration. */

@@ -28,6 +28,12 @@ import type { MatrixFrame } from './schematic/max7219';
 import type { BuzzerState } from './schematic/buzzer';
 import type { ServoFrame } from './schematic/servo';
 
+/** A stretch of a run, solved with one step ceiling. */
+interface Slice {
+	until: number;
+	maxStep: number;
+}
+
 export interface AcquisitionHost {
 	/** New samples have landed. */
 	onChunk(): void;
@@ -140,11 +146,11 @@ export class Acquisition {
 	/** The step ceiling across a window: what the screen resolves. */
 	private fine: number;
 	/**
-	 * The slice a debugger stopped the run inside, to be finished before any other: the
-	 * engine's results depend on where the slices end, and with this one finished they
-	 * are those of a run with no stop.
+	 * What was left of a frame when a debugger stopped the run in it, to be finished before
+	 * anything else: the engine's results depend on where the slices end, and with these
+	 * finished they are those of a run with no stop.
 	 */
-	private unfinished: { until: number; maxStep: number } | null = null;
+	private unfinished: Slice[] = [];
 	/** Whether the sweep is at rest because a debugger stopped it. */
 	halted = false;
 
@@ -275,13 +281,11 @@ export class Acquisition {
 	}
 
 	/** Carry the run to `until`, or to where a debugger stops it on the way. */
-	private advance(until: number, maxStep: number) {
-		this.unfinished = null;
+	private advance({ until, maxStep }: Slice) {
 		this.run.setMaxStep(maxStep);
 		const chunk = this.run.advance(until);
 		this.capture.add(chunk);
 		if (chunk.stopped) {
-			this.unfinished = { until, maxStep };
 			this.halted = true;
 			// The limit stays, for the sweep to end at once it goes on.
 			if (this.frame !== null) cancelAnimationFrame(this.frame);
@@ -296,7 +300,7 @@ export class Acquisition {
 
 		const asked = wall * this.host.rate();
 		const target = this.run.time + asked;
-		let until = this.limit === null ? target : Math.min(target, this.limit);
+		const until = this.limit === null ? target : Math.min(target, this.limit);
 
 		const from = this.run.time;
 		const budget =
@@ -309,22 +313,27 @@ export class Acquisition {
 			const window = this.fine * SAMPLES_PER_WINDOW;
 			const opens = until - window;
 			let work = this.workSoFar;
-			if (this.unfinished) {
-				work = this.advance(this.unfinished.until, this.unfinished.maxStep).stats.work;
-				this.run.setMaxStep(this.fine);
-				until = this.run.time;
-			} else if (opens > from + this.fine) {
-				work = this.advance(opens, Math.max(this.fine, (opens - from) / SAMPLES_BETWEEN_WINDOWS)).stats.work;
-				this.run.setMaxStep(this.fine);
-				// What is left of the frame's share, if it got there at all.
-				const remaining = budget - (work - this.workSoFar);
-				if (this.halted || this.run.time < opens - this.fine || remaining < LEAST_BUDGET) {
-					until = this.run.time;
-				} else {
-					this.run.setFrameBudget(remaining);
-				}
+			const resumed = this.unfinished.length > 0;
+			const slices = resumed ? this.unfinished : [{ until, maxStep: this.fine }];
+			if (!resumed && opens > from + this.fine) {
+				slices.unshift({ until: opens, maxStep: Math.max(this.fine, (opens - from) / SAMPLES_BETWEEN_WINDOWS) });
 			}
-			if (until > this.run.time) work = this.advance(until, this.fine).stats.work;
+			while (slices.length) {
+				const slice = slices[0];
+				// A stop at the very end of one still has its last instant to finish.
+				if (resumed || slice.until > this.run.time) work = this.advance(slice).stats.work;
+				// To the end, for one that was stopped: the solver leaves off within its smallest step of it.
+				const short = resumed ? Math.min(this.fine, 1e-12 + 1e-14 * slice.until) : this.fine;
+				if (this.halted || this.run.time < slice.until - short) break;
+				slices.shift();
+				// What is left of the frame's share, for the next of them.
+				const remaining = budget - (work - this.workSoFar);
+				if (remaining < LEAST_BUDGET) break;
+				this.run.setFrameBudget(remaining);
+			}
+			this.run.setMaxStep(this.fine);
+			// One that ran out of its share is planned again, from the time it is then.
+			this.unfinished = resumed || this.halted ? slices : [];
 			// Work is counted from the start of the run; the frame's share is the
 			// difference. Timed around the whole call, since the samples coming back
 			// across the boundary are part of what the frame paid for.

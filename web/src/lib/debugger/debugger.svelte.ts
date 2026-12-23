@@ -230,6 +230,7 @@ class Debugger implements DebugListener {
 		const name = chip && this.nameOf(chip);
 		if (!chip || !name || !this.run || !app.playing) return;
 		this.send(name, id, chip.program.anywhere(), true);
+		clearTimeout(this.waiting);
 		this.waiting = setTimeout(() => app.playing && app.stop(), PATIENCE);
 	}
 

@@ -28,6 +28,13 @@ export interface Variable {
 /** Where RAM starts in the compiler's addresses, and where EEPROM does. */
 const RAM = 0x800000;
 const EEPROM = 0x810000;
+/**
+ * Where the flash is put here, past all of those. The compiler has it at 0, but so are
+ * the registers and the RAM in an address worked out from what the chip holds.
+ */
+const FLASH = 0x1000000;
+/** References inside what a reference refers to, to follow: they can go round in a circle. */
+const DEEPEST = 4;
 /** Elements of an array to show; one of the chip's whole memory helps nobody. */
 const MOST = 64;
 
@@ -35,6 +42,8 @@ const MOST = 64;
 interface Place {
 	bytes: (number | undefined)[];
 	address?: number;
+	/** It is a constant in the flash, where a pointer is most often to something else in it. */
+	flash?: boolean;
 }
 
 /** What a value in memory is called in the sketch, to look for what gives it a value. */
@@ -51,6 +60,8 @@ interface Origin {
 
 export class Values {
 	private stale = new Map<string, Set<number>>();
+	/** How many references deep the reading is. */
+	private depth = 0;
 	private globalDies: Die[];
 
 	constructor(private readonly program: Program) {
@@ -204,6 +215,7 @@ export class Values {
 		const stack: (number | undefined)[] = [];
 		let held: { register: number } | 'value' | null = null;
 		let empty = true;
+		let flash = false;
 		const unsure = (length: number) => pairs && (length > 2 || (length < 2 && down));
 		const flush = (length: number) => {
 			for (let k = 0; k < length; k++) {
@@ -230,7 +242,11 @@ export class Values {
 			const op = r.u8();
 			if (op !== 0x93) empty = false;
 			if (op === 0x1b || op === 0x25 || op === 0x26) down = true;
-			if (op === 0x03) push(r.u32());
+			if (op === 0x03) {
+				const at = r.u32();
+				if (at < RAM) flash = true;
+				push(at < RAM ? FLASH + at : at);
+			}
 			else if (op === 0x08) push(r.u8());
 			else if (op === 0x09) push(r.s8());
 			else if (op === 0x0a) push(r.u16());
@@ -278,13 +294,14 @@ export class Values {
 			}
 		}
 		if (!pieces) flush(size);
-		return { bytes, address: pieces ? undefined : ramAddress(address) };
+		return { bytes, address: pieces ? undefined : ramAddress(address), flash };
 	}
 
 	private byte(snapshot: Snapshot, address: number): number | undefined {
+		if (address >= FLASH) return this.program.flash[address - FLASH];
 		if (address >= EEPROM) return undefined;
 		if (address >= RAM) return snapshot.data[address - RAM];
-		// Below the RAM's is the flash, but for what was worked out from a register.
+		// Worked out from a register, or from a pointer in memory.
 		return address < 0x100 ? undefined : snapshot.data[address];
 	}
 
@@ -305,7 +322,8 @@ export class Values {
 		const size = sizeOf(program, real);
 		const slice = (from: number, length: number): Place => ({
 			bytes: place.bytes.slice(from, from + length),
-			address: place.address === undefined ? undefined : place.address + from
+			address: place.address === undefined ? undefined : place.address + from,
+			flash: place.flash
 		});
 
 		if (real.tag === TAG.structure || real.tag === TAG.class || real.tag === TAG.union) {
@@ -355,12 +373,15 @@ export class Values {
 			const at = known[0] | (known[1] << 8);
 			const target = follow(program.debug, real, AT.type);
 			const length = sizeOf(program, target);
-			if (at < 0x100) return without('unknown');
+			if (at < 0x100 || place.flash || this.depth >= DEEPEST) return without('unknown');
 			const there = { bytes: Array.from({ length }, (_, k) => snapshot.data[at + k]), address: at };
 			// Not checked for being behind: what it refers to has another name.
-			return { ...this.read(name, target, there, snapshot, frames, null), type: variable.type };
+			this.depth++;
+			const referred = this.read(name, target, there, snapshot, frames, null);
+			this.depth--;
+			return { ...referred, type: variable.type };
 		}
-		const text = scalar(program, real, known, snapshot);
+		const text = scalar(program, real, known, place.flash ? null : snapshot);
 		if (text === undefined) return without('unknown');
 		variable.text = text;
 		return variable;
@@ -441,10 +462,10 @@ const invert = (a: number | undefined) => (a === undefined ? undefined : ~a);
 const ramAddress = (address: number | undefined) =>
 	address === undefined || address >= EEPROM ? undefined : address >= RAM ? address - RAM : address;
 
-/** A whole number as the bytes that hold it. */
+/** A whole number as the bytes that hold it. One past what a double holds is not known to the last. */
 function toBytes(value: number | undefined, size: number): (number | undefined)[] {
 	return Array.from({ length: size }, (_, k) =>
-		value === undefined ? undefined : ((Math.floor(value / 256 ** k) % 256) + 256) % 256
+		value === undefined || !Number.isSafeInteger(value) ? undefined : ((Math.floor(value / 256 ** k) % 256) + 256) % 256
 	);
 }
 
@@ -521,7 +542,8 @@ const isText = (program: Program, type: Die | undefined) => {
 };
 
 /** A number, a character, a truth value or an address. */
-function scalar(program: Program, type: Die, bytes: number[], snapshot: Snapshot): string | undefined {
+/** Puts a number into words; a pointer to text with the text, given the memory it is in. */
+function scalar(program: Program, type: Die, bytes: number[], snapshot: Snapshot | null): string | undefined {
 	const view = new DataView(new Uint8Array(bytes).buffer);
 	const unsigned = () => bytes.reduceRight((value, byte) => value * 256 + byte, 0);
 	const signed = () => (bytes.at(-1)! & 0x80 ? unsigned() - 256 ** bytes.length : unsigned());
@@ -535,7 +557,7 @@ function scalar(program: Program, type: Die, bytes: number[], snapshot: Snapshot
 		const target = follow(program.debug, type, AT.type);
 		const hex = `0x${at.toString(16).padStart(4, '0')}`;
 		if (at === 0) return 'nullptr';
-		if (!isText(program, target) || at < 0x100 || at >= 0x900) return hex;
+		if (!snapshot || !isText(program, target) || at < 0x100 || at >= 0x900) return hex;
 		const text: number[] = [];
 		for (let k = at; k < 0x900 && snapshot.data[k]; k++) text.push(snapshot.data[k]);
 		return `${hex} ${quoted(text)}`;

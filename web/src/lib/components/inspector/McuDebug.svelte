@@ -4,6 +4,7 @@
 	/** Whether a chip's panel shows the debugger and not the editor. */
 	export const isOpen = (id: string) => sketches.open.has(id);
 	export const open = (id: string, compiled: Compiled) => sketches.show(id, compiled);
+	export const close = (id: string) => sketches.hide(id);
 </script>
 
 <script lang="ts">
@@ -25,7 +26,7 @@
 	 * what its variables hold. The text is the one compiled, which is what the program
 	 * does whatever has been typed since.
 	 */
-	let { instance, edited }: { instance: Instance; edited: boolean } = $props();
+	let { instance, edited, onedit }: { instance: Instance; edited: boolean; onedit: () => void } = $props();
 
 	const chip = $derived(sketches.chips.get(instance.id));
 	const lines = $derived(chip?.program.source.lines ?? []);
@@ -201,7 +202,7 @@
 				<Play class="fill-current" /> {app.acquiring ? t('Continue') : t('Run')}
 			{/if}
 		</Button>
-		<Button size="sm" variant="ghost" class="ms-auto px-1.5" onclick={() => sketches.hide(instance.id)} title={t('Close the debugger and edit the sketch')}>
+		<Button size="sm" variant="ghost" class="ms-auto px-1.5" onclick={onedit} title={t('Close the debugger and edit the sketch')}>
 			<Pencil /> {t('Edit')}
 		</Button>
 	</div>

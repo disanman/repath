@@ -36,7 +36,7 @@ export class Reader {
 	s32() {
 		return this.view.getInt32((this.at += 4) - 4, true);
 	}
-	/** An 8-byte number. Nothing on this chip needs all 64 bits of one. */
+	/** An 8-byte number, as near as a double gets to it: see `exact`. */
 	u64() {
 		return Number(this.view.getBigUint64((this.at += 8) - 8, true));
 	}
@@ -277,6 +277,28 @@ function readUnit(
 /** The attributes that point into another section where they are not a number. */
 const LISTS = new Set<number>([AT.location, AT.frameBase, AT.ranges, AT.stmtList, AT.memberLocation]);
 
+/** A number, or its 8 bytes when it is one that a double cannot hold. */
+const exact = (value: number, bytes: () => Uint8Array, number: (value: number) => Value): Value =>
+	Number.isSafeInteger(value) ? number(value) : { kind: 'block', value: bytes() };
+
+/** The 8 bytes of the variable-length number at `at`. */
+function leb(bytes: Uint8Array, at: number, signed: boolean): Uint8Array {
+	let value = 0n;
+	let shift = 0n;
+	for (;;) {
+		const byte = bytes[at++];
+		value |= BigInt(byte & 0x7f) << shift;
+		shift += 7n;
+		if (byte < 128) {
+			if (signed && byte & 0x40) value -= 1n << shift;
+			break;
+		}
+	}
+	const out = new DataView(new ArrayBuffer(8));
+	out.setBigInt64(0, BigInt.asIntN(64, value), true);
+	return new Uint8Array(out.buffer);
+}
+
 function readForm(r: Reader, form: number, unit: number, version: number, name: number, strings: Uint8Array): Value {
 	const number = (value: number): Value => ({ kind: 'number', value });
 	// Until version 4 an offset into a section had the form of a plain number.
@@ -284,6 +306,7 @@ function readForm(r: Reader, form: number, unit: number, version: number, name: 
 		version < 4 && LISTS.has(name) ? { kind: 'offset', value } : number(value);
 	const ref = (value: number): Value => ({ kind: 'ref', value });
 	const block = (length: number): Value => ({ kind: 'block', value: r.take(length) });
+	const start = r.at;
 	switch (form) {
 		case 0x01:
 			return { kind: 'address', value: r.u32() };
@@ -296,7 +319,7 @@ function readForm(r: Reader, form: number, unit: number, version: number, name: 
 		case 0x06:
 			return wide(r.u32());
 		case 0x07:
-			return wide(r.u64());
+			return exact(r.u64(), () => new Uint8Array(r.bytes.slice(r.at - 8, r.at)), wide);
 		case 0x08:
 			return { kind: 'text', value: r.text() };
 		case 0x09:
@@ -308,11 +331,11 @@ function readForm(r: Reader, form: number, unit: number, version: number, name: 
 		case 0x0c:
 			return number(r.u8());
 		case 0x0d:
-			return number(r.sleb());
+			return exact(r.sleb(), () => leb(r.bytes, start, true), number);
 		case 0x0e:
 			return { kind: 'text', value: new Reader(strings, r.u32()).text() };
 		case 0x0f:
-			return number(r.uleb());
+			return exact(r.uleb(), () => leb(r.bytes, start, false), number);
 		case 0x10:
 			return ref(r.u32());
 		case 0x11:

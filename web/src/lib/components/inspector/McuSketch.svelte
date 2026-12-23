@@ -19,7 +19,7 @@ void loop() {
 
 <script lang="ts">
 	import { Bug } from '@lucide/svelte';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { compilerLoaded, compilerSupported, compileSketch, TOOLCHAIN_RELEASE_URL } from '$lib/arduino/compile';
 	import { say, t } from '$lib/i18n';
 	import { Button, TextArea } from '$lib/ui';
@@ -131,6 +131,7 @@ void loop() {
 	// a way of looking at the sketch, not part of the drawing, so it is neither saved
 	// nor an Undo step.
 	let box: HTMLTextAreaElement | null = $state(null);
+	let section: HTMLElement | null = $state(null);
 	let height = $state<number | null>(null);
 	let drag: { at: number; height: number } | null = $state(null);
 
@@ -192,6 +193,9 @@ void loop() {
 		const id = instance.id;
 		try {
 			(await loadDebugger()).open(id, { sketch, firmware, elf });
+			// The button pressed has gone: its keys are for a focus in the panel.
+			await tick();
+			section?.querySelector<HTMLElement>('[data-debugger] button')?.focus();
 		} catch (cause) {
 			result = {
 				error: true,
@@ -202,6 +206,12 @@ void loop() {
 		} finally {
 			opening = false;
 		}
+	}
+
+	async function edit() {
+		loadedDebugger?.close(instance.id);
+		await tick();
+		box?.focus();
 	}
 
 	async function compile() {
@@ -265,7 +275,7 @@ void loop() {
 	}
 </script>
 
-<section class="flex flex-col gap-1.5">
+<section bind:this={section} class="flex flex-col gap-1.5">
 	<div class="flex items-baseline justify-between gap-2">
 		<h3 class={sectionTitle}>{t('Sketch')}</h3>
 		<a
@@ -279,7 +289,7 @@ void loop() {
 		</a>
 	</div>
 	{#if debugging && loadedDebugger}
-		<loadedDebugger.default {instance} edited={sketch !== lastCompiled?.sketch} />
+		<loadedDebugger.default {instance} edited={sketch !== lastCompiled?.sketch} onedit={edit} />
 	{:else}
 		<div class="flex flex-col">
 			<!-- 10 lines is the least that shows Blink without scrolling; 40 keeps a long sketch from
