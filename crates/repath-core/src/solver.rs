@@ -415,6 +415,24 @@ pub struct TransientResult {
     /// waveforms change shape partway through.
     pub failures: Vec<Failure>,
     pub stats: Stats,
+    /// Where a debugger stopped the run, when that is what ended this piece.
+    pub stopped: Option<Stopped>,
+}
+
+/// The circuit at the instant a debugger stopped it.
+///
+/// To be looked at, and no part of the run: the run goes on from the timepoint
+/// before it, by the steps it would have taken anyway.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Stopped {
+    pub time: f64,
+    /// Every unknown and every element's current, as in a row of the result.
+    pub solution: Vec<f64>,
+    pub currents: Vec<f64>,
+    /// The nets that changed after the last piece's digital record ends: when
+    /// each last did, and the level it is at. The changes themselves come with
+    /// the next piece.
+    pub digital: Vec<(NetId, f64, Logic)>,
 }
 
 impl TransientResult {
@@ -479,6 +497,7 @@ impl TransientResult {
         }
         self.failures.append(&mut other.failures);
         self.stats = other.stats;
+        self.stopped = other.stopped;
     }
 }
 
@@ -515,6 +534,23 @@ pub struct Running {
     coupling: Coupling,
     /// Which bridges the elements were last told are being averaged.
     averaged: Vec<bool>,
+    /// The instant a debugger has the run stopped at.
+    stopped: Option<f64>,
+    /// The last timepoint of a run stopped inside the step to it.
+    unfinished: Option<Unfinished>,
+    /// The last timepoint: its instant, unknowns and currents. Kept while a
+    /// debugger may stop the run on the way to the next.
+    before: Option<(f64, Vec<f64>, Vec<f64>)>,
+}
+
+/// A timepoint that is solved but not reached: a crossing found inside the step
+/// to it woke a chip, and a debugger stopped the chip before the step's end.
+#[derive(Debug, Clone)]
+struct Unfinished {
+    solution: Vec<f64>,
+    currents: Vec<f64>,
+    /// The bridges that started a ramp there.
+    reached: Vec<usize>,
 }
 
 /// Which unknowns can affect which, and what each element and bridge touches:
@@ -680,7 +716,7 @@ impl Coupling {
 impl Running {
     /// How far the run has got, in seconds.
     pub fn time(&self) -> f64 {
-        self.t
+        self.stopped.unwrap_or(self.t)
     }
 
     /// Cap the work of each call to [`Simulator::advance_transient`].
@@ -1884,14 +1920,10 @@ impl Simulator {
                 .collect(),
             changes: Vec::new(),
         };
-        self.exchange_with_digital(
-            circuit,
-            0.0,
-            &mut result,
-            &mut stats,
-            &mut ledger,
-            cfg.max_step,
-        );
+        self.hand_over_crossings(circuit, 0.0, &mut stats);
+        // A chip stopped before its first instruction is found stopped by the
+        // first piece of the run.
+        let _ = self.settle_to(circuit, 0.0, &mut result, &mut stats, &mut ledger, cfg.max_step);
         unsettled(circuit)?;
 
         // Measured against the step ceiling rather than the run length, because a
@@ -1924,6 +1956,9 @@ impl Simulator {
             sized: vec![0; circuit.elements().len()],
             coupling,
             averaged: Vec::new(),
+            stopped: None,
+            unfinished: None,
+            before: None,
         };
         self.damped.clear();
         self.damped.resize(circuit.elements().len(), false);
@@ -1973,7 +2008,17 @@ impl Simulator {
         self.sized.resize(elements, false);
 
         let row = (circuit.unknown_count() + circuit.elements().len()).max(1);
-        while t < until - step_floor(min_step, t) {
+        let mut stopped = self.resume(circuit, run, &mut result, &mut stats);
+        if let Err(e) = unsettled(circuit) {
+            restore(run, t, dt, euler_steps, stats);
+            return Err(e);
+        }
+        if circuit.digital.is_debugged() && run.before.is_none() {
+            let mut currents = Vec::new();
+            circuit.collect_currents(&self.x_accepted, t, &mut currents);
+            run.before = Some((t, self.x_accepted.clone(), currents));
+        }
+        while stopped.is_none() && t < until - step_floor(min_step, t) {
             // Counted from where this call started rather than from zero: a run
             // that is advanced forever would otherwise trip the safety valve on
             // nothing worse than having been left running.
@@ -2058,6 +2103,12 @@ impl Simulator {
             if let Err(e) = unsettled(circuit) {
                 restore(run, t, dt, euler_steps, stats);
                 return Err(e);
+            }
+            // Stopped on the way: the step is taken when the run goes on, and
+            // what the digital side did up to here is taken in with the rest.
+            if settled.halt == Halt::Stopped {
+                stopped = Some(self.look_ahead(circuit, run, t, settled.time, euler_steps > 0));
+                break;
             }
             self.absorb_digital(circuit, &mut result, &mut run.ledger, cfg.max_step);
             // A change the queue made at this very instant is reached already:
@@ -2268,7 +2319,7 @@ impl Simulator {
             self.deliver_samples(circuit, from, t);
             self.x_accepted.copy_from_slice(&self.x);
             stats.accepted_steps += 1;
-            let mut reached = self.reach_changes(circuit, &mut run.ledger.pacing, t);
+            let reached = self.reach_changes(circuit, &mut run.ledger.pacing, t);
             if run.ledger.pacing.iter().any(|p| p.averageable.is_none()) {
                 self.learn_coupling(&run.coupling, circuit, &mut run.ledger.pacing);
             }
@@ -2311,19 +2362,8 @@ impl Simulator {
             }
 
             self.record(&mut result, circuit, t);
-            reached.extend(self.exchange_with_digital(
-                circuit,
-                t,
-                &mut result,
-                &mut stats,
-                &mut run.ledger,
-                cfg.max_step,
-            ));
-            // A bridge that started a ramp here is a corner where it is.
-            if !reached.is_empty() {
-                let origins: Vec<Origin> = reached.into_iter().map(Origin::Dac).collect();
-                corner_at_latest(circuit, run, &origins);
-            }
+            self.hand_over_crossings(circuit, t, &mut stats);
+            stopped = self.finish_timepoint(circuit, run, &mut result, &mut stats, t, reached);
             if let Err(e) = unsettled(circuit) {
                 restore(run, t, dt, euler_steps, stats);
                 return Err(e);
@@ -2355,8 +2395,10 @@ impl Simulator {
         }
 
         // A burst still open goes out as far as it has got, and carries on in
-        // the next piece from where this one left it: the caller joins them.
-        for (net, tracing) in run.ledger.tracing.iter_mut().enumerate() {
+        // the next piece from where this one left it: the caller joins them. Not
+        // at a stop, which is not to be found in the record afterwards.
+        let tracing = if stopped.is_some() { &mut [] } else { run.ledger.tracing.as_mut_slice() };
+        for (net, tracing) in tracing.iter_mut().enumerate() {
             if let Some(burst) = tracing.burst.as_mut()
                 && burst.edges > 0
             {
@@ -2366,8 +2408,11 @@ impl Simulator {
             }
         }
 
-        let mut failures: Vec<Failure> =
-            circuit.elements().iter().filter_map(|e| e.failure()).collect();
+        // Not what broke in a step the run was stopped inside: that is to come.
+        let mut failures: Vec<Failure> = match run.unfinished {
+            Some(_) => Vec::new(),
+            None => circuit.elements().iter().filter_map(|e| e.failure()).collect(),
+        };
         failures.sort_by(|a, b| a.time.total_cmp(&b.time));
         // Only the ones nobody has been told about yet. A part is destroyed once,
         // and reporting it again in every chunk would have it explode on the
@@ -2375,6 +2420,11 @@ impl Simulator {
         result.failures = failures.split_off(run.reported_failures.min(failures.len()));
         run.reported_failures += result.failures.len();
 
+        run.stopped = stopped.as_ref().map(|s| s.time);
+        if stopped.is_some() {
+            circuit.end_steps();
+        }
+        result.stopped = stopped;
         result.stats = stats.clone();
         restore(run, t, dt, euler_steps, stats);
         Ok(result)
@@ -2501,18 +2551,8 @@ impl Simulator {
         });
     }
 
-    /// Sample every ADC, let the digital domain settle to the accepted instant,
-    /// and hand any resulting net changes back to the DAC bridges.
-    fn exchange_with_digital(
-        &mut self,
-        circuit: &mut Circuit,
-        t: f64,
-        result: &mut TransientResult,
-        stats: &mut Stats,
-        ledger: &mut Ledger,
-        max_step: f64,
-    ) -> Vec<usize> {
-        // Analog -> digital.
+    /// Sample every ADC, and schedule the crossings found in the step to `t`.
+    fn hand_over_crossings(&mut self, circuit: &mut Circuit, t: f64, stats: &mut Stats) {
         let mut pending: Vec<(f64, DriverId, NetId, Logic)> = Vec::new();
         {
             let x = &self.x;
@@ -2547,7 +2587,21 @@ impl Simulator {
             circuit.digital.schedule(when, driver, net, state);
             stats.digital_events += 1;
         }
+    }
 
+    /// Let the digital domain settle to the accepted instant, and hand any
+    /// resulting net changes back to the DAC bridges. Returns the bridges that
+    /// started a ramp, or the instant a debugger stopped the domain at on the way:
+    /// nothing has been handed back then, and this is to be called again.
+    fn settle_to(
+        &mut self,
+        circuit: &mut Circuit,
+        t: f64,
+        result: &mut TransientResult,
+        stats: &mut Stats,
+        ledger: &mut Ledger,
+        max_step: f64,
+    ) -> Result<Vec<usize>, f64> {
         // Let the event queue run out to the current instant. Anything the ADCs
         // just scheduled is due by now or soon; what the queue had already got
         // to beyond `t` stays where it is.
@@ -2562,8 +2616,137 @@ impl Simulator {
         // the same as before the queue was allowed ahead.
         let settled = circuit.digital.settle_until(t, false, usize::MAX);
         stats.digital_events += settled.events;
+        if settled.halt == Halt::Stopped {
+            return Err(settled.time);
+        }
         self.absorb_digital(circuit, result, ledger, max_step);
-        self.reach_changes(circuit, &mut ledger.pacing, t)
+        Ok(self.reach_changes(circuit, &mut ledger.pacing, t))
+    }
+
+    /// The digital side's part of the timepoint accepted at `t`, whose sample is
+    /// the last of `result`; `reached` is the bridges that have started a ramp at
+    /// it already. Returns the instant a debugger stopped a chip at before `t`,
+    /// with the sample taken back and the rest of this left to [`Self::resume`].
+    fn finish_timepoint(
+        &mut self,
+        circuit: &mut Circuit,
+        run: &mut Running,
+        result: &mut TransientResult,
+        stats: &mut Stats,
+        t: f64,
+        mut reached: Vec<usize>,
+    ) -> Option<Stopped> {
+        let max_step = run.cfg.max_step;
+        match self.settle_to(circuit, t, result, stats, &mut run.ledger, max_step) {
+            Ok(more) => reached.extend(more),
+            Err(at) => {
+                result.time.pop();
+                let solution = result.solution.pop().unwrap_or_default();
+                let currents = result.currents.pop().unwrap_or_default();
+                // Where the stop is on the way from the timepoint before.
+                let (from, x, i) =
+                    run.before.clone().unwrap_or_else(|| (t, solution.clone(), currents.clone()));
+                let alpha = if t > from { ((at - from) / (t - from)).clamp(0.0, 1.0) } else { 1.0 };
+                let between = |old: &[f64], new: &[f64]| {
+                    old.iter().zip(new).map(|(old, new)| old + (new - old) * alpha).collect()
+                };
+                let stopped = Stopped {
+                    time: at,
+                    solution: between(&x, &solution),
+                    currents: between(&i, &currents),
+                    digital: unrecorded(circuit, &run.ledger),
+                };
+                run.unfinished = Some(Unfinished { solution, currents, reached });
+                return Some(stopped);
+            }
+        }
+        // A bridge that started a ramp here is a corner where it is.
+        if !reached.is_empty() {
+            let origins: Vec<Origin> = reached.into_iter().map(Origin::Dac).collect();
+            corner_at_latest(circuit, run, &origins);
+        }
+        if circuit.digital.is_debugged() {
+            run.before = result
+                .solution
+                .last()
+                .cloned()
+                .zip(result.currents.last().cloned())
+                .map(|(x, i)| (t, x, i));
+        }
+        None
+    }
+
+    /// Go on from where a debugger stopped the run, up to the timepoint it had
+    /// solved, if it had. Returns where it was stopped again, if it was.
+    fn resume(
+        &mut self,
+        circuit: &mut Circuit,
+        run: &mut Running,
+        result: &mut TransientResult,
+        stats: &mut Stats,
+    ) -> Option<Stopped> {
+        run.stopped.take()?;
+        circuit.digital.resume();
+        let Unfinished { solution, currents, reached } = run.unfinished.take()?;
+        result.time.push(run.t);
+        result.solution.push(solution);
+        result.currents.push(currents);
+        self.finish_timepoint(circuit, run, result, stats, run.t, reached)
+    }
+
+    /// The circuit at `at`, which is past the last timepoint, at `t`, and short of
+    /// where the next will be: solved on the side, as an attempt at a step that is
+    /// then refused, so that the step taken from `t` later is the one that would
+    /// have been taken now.
+    fn look_ahead(
+        &mut self,
+        circuit: &mut Circuit,
+        run: &Running,
+        t: f64,
+        at: f64,
+        damped: bool,
+    ) -> Stopped {
+        let step = at - t;
+        let mut solution = self.x_accepted.clone();
+        if step > step_floor(run.min_step, t) {
+            // A solve leaves behind the order it eliminated in, which the next one
+            // starts from: that would change the last digits of the run.
+            let sys = self.sys.clone();
+            let attempt = self.attempt;
+            for (flag, &owed) in self.damped.iter_mut().zip(&run.damp) {
+                *flag = damped || owed > 0;
+            }
+            let integration =
+                if damped { Integration::BackwardEuler } else { Integration::Trapezoidal };
+            self.x.copy_from_slice(&self.x_accepted);
+            for element in circuit.elements_mut() {
+                element.rewind();
+            }
+            self.hold_averages(circuit, &run.ledger.pacing, t, step);
+            let solved = self.newton(
+                circuit,
+                Mode::Transient,
+                integration,
+                at,
+                step,
+                self.config.gmin,
+                1.0,
+                self.config.transient_max_iterations,
+                &mut Stats::default(),
+            );
+            if solved.is_ok() {
+                solution.copy_from_slice(&self.x);
+            }
+            self.sys = sys;
+            self.attempt = attempt;
+        }
+        let mut currents = Vec::new();
+        circuit.collect_currents(&solution, at, &mut currents);
+        self.x.copy_from_slice(&self.x_accepted);
+        for element in circuit.elements_mut() {
+            element.rewind();
+        }
+        Stopped { time: at, solution, currents, digital: unrecorded(circuit, &run.ledger) }
     }
 
     /// Take what the digital domain has done since it was last asked: into the
@@ -2821,6 +3004,30 @@ impl Simulator {
     pub fn factorizations(&self) -> Factorizations {
         self.sys.factorizations()
     }
+}
+
+/// Where each net has got to past what the run's record says of it: the changes
+/// not taken into it yet, and a burst that is still open.
+fn unrecorded(circuit: &Circuit, ledger: &Ledger) -> Vec<(NetId, f64, Logic)> {
+    let mut latest: Vec<Option<(f64, Logic)>> = ledger
+        .tracing
+        .iter()
+        .zip(&ledger.last)
+        .map(|(tracing, &level)| tracing.burst.map(|burst| (burst.to, level)))
+        .collect();
+    let open: Vec<bool> = latest.iter().map(Option::is_some).collect();
+    for change in circuit.digital.log() {
+        if let Some(slot) = latest.get_mut(change.net) {
+            *slot = Some((change.time, change.state));
+        }
+    }
+    let changed = latest.into_iter().zip(&ledger.last).enumerate();
+    changed
+        .filter_map(|(net, (now, was))| {
+            now.filter(|(_, state)| state != was || open[net])
+                .map(|(time, state)| (net, time, state))
+        })
+        .collect()
 }
 
 /// Put one change on a net into its trace: as an edge, or folded into a burst.

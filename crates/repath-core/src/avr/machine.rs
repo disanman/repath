@@ -17,6 +17,7 @@ use std::sync::Arc;
 
 use super::adc::{self, Adc, AnalogLevels};
 use super::baud::BaudGenerator;
+use super::debug::Traps;
 use super::eeprom::Eeprom;
 use super::receiver::{self, Format, Receiver};
 use super::spi::Spi;
@@ -227,7 +228,7 @@ impl Peripheral {
     }
 }
 
-/// Why [`Machine::run`] stopped.
+/// Why [`Machine::run_until`] stopped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stop {
     /// A watched output changed, a byte finished going out, or the program
@@ -240,6 +241,9 @@ pub enum Stop {
     Sample(u64),
     /// The CPU faulted at this cycle.
     Fault(u64),
+    /// The instruction about to start at this cycle is one a debugger stops
+    /// before.
+    Trap(u64),
     /// The limit was reached.
     Limit,
     /// Asleep or stopped with nothing that could ever wake it: no timer
@@ -501,6 +505,14 @@ pub struct Machine {
     /// Peripherals first used, with the cycle of the instruction that did it.
     /// Taken away like `serial`, so a notice leaves the chip once.
     pub(super) notices: Vec<(u64, Peripheral)>,
+    /// The program counter and stack pointer a debugger let the program go on
+    /// from: the instruction there runs, once, whatever stops there. Until it
+    /// has run, and not only for the next instruction, since an interrupt can
+    /// come first.
+    released: Option<(u16, u16)>,
+    /// The stack pointer an interrupt was taken at, while the outermost one
+    /// taken since [`Self::begin_step`] is being served.
+    interrupted_at: Option<u16>,
 }
 
 impl std::fmt::Debug for Machine {
@@ -581,6 +593,8 @@ impl Machine {
             serial: Vec::new(),
             noticed: 0,
             notices: Vec::new(),
+            released: None,
+            interrupted_at: None,
         }
     }
 
@@ -1363,6 +1377,7 @@ impl Machine {
     /// four more when the interrupt is also what woke the CPU.
     fn interrupt(&mut self, vector: u8, waking: bool) {
         self.acknowledge(vector);
+        self.interrupted_at.get_or_insert(self.sp);
         self.push_pc(self.pc);
         self.sreg &= !(1 << I);
         self.pc = u16::from(vector) * 2;
@@ -1374,12 +1389,19 @@ impl Machine {
     // Running
     // -----------------------------------------------------------------------
 
+    /// [`Self::run_until`] with no debugger.
+    #[cfg(test)]
+    pub fn run(&mut self, limit: u64, watch: &Watch) -> Stop {
+        self.run_until(limit, watch, None)
+    }
+
     /// Run until a watched output changes, the CPU faults, `limit` is reached,
-    /// or nothing could ever happen again.
+    /// or nothing could ever happen again — or, for a debugger, until the
+    /// instruction about to run is one of `traps`.
     ///
     /// Instructions are atomic, so the run can end up to a few cycles past
     /// `limit`: one that starts before it is finished.
-    pub fn run(&mut self, limit: u64, watch: &Watch) -> Stop {
+    pub fn run_until(&mut self, limit: u64, watch: &Watch, traps: Option<&Traps>) -> Stop {
         let mut seen = self.outputs();
         loop {
             while self.next_event <= self.cycle {
@@ -1440,6 +1462,14 @@ impl Machine {
             match enabled.then(|| self.pending_interrupt()).flatten() {
                 Some(vector) => self.interrupt(vector, false),
                 None => {
+                    // One loop with this test in it, and not two loops: the
+                    // CPU is no longer inlined into either of two, and that
+                    // cost a run without a debugger a quarter of its speed.
+                    if let Some(traps) = traps
+                        && self.trapped(traps)
+                    {
+                        return Stop::Trap(self.cycle);
+                    }
                     self.inhibit = false;
                     let noticed = self.notices.len();
                     let cycles = self.execute();
@@ -1464,6 +1494,43 @@ impl Machine {
                 seen = now;
             }
         }
+    }
+
+    /// Whether the instruction about to run is one to stop before.
+    fn trapped(&mut self, traps: &Traps) -> bool {
+        if self.released == Some((self.pc, self.sp)) {
+            self.released = None;
+            return false;
+        }
+        traps.hit(self.pc, self.sp, || self.interrupted_at.is_some())
+    }
+
+    /// Let the program go on from an instruction it was stopped before.
+    pub fn release(&mut self) {
+        self.released = Some((self.pc, self.sp));
+    }
+
+    /// From here on, an interrupt is an interruption of the step now begun.
+    pub fn begin_step(&mut self) {
+        self.interrupted_at = None;
+    }
+
+    /// Back from an interrupt: from all of them, if the stack is where it was.
+    pub(super) fn returned_from_interrupt(&mut self) {
+        if self.interrupted_at.is_some_and(|sp| self.sp >= sp) {
+            self.interrupted_at = None;
+        }
+    }
+
+    /// The program counter, the stack pointer and SREG.
+    pub fn registers(&self) -> (u16, u16, u8) {
+        (self.pc, self.sp, self.sreg)
+    }
+
+    /// The whole data space as the program would read it now. Reading some of
+    /// the I/O registers changes them, so this is for a copy that is thrown away.
+    pub fn into_data(mut self) -> Vec<u8> {
+        (0..DATA_SIZE as u16).map(|address| self.read(address)).collect()
     }
 
     /// Take every receiver sample due at or before `cycle`.

@@ -15,7 +15,7 @@ serde_json = { workspace = true }
 
 # The circuit-level suite lives in its own repository, mounted at `tests/` in
 # the root of the workspace; see CONTRIBUTING.md. Cargo finds integration tests
-# only under the crate's own `tests/`, so the file is named here.
+# only under the crate's own `tests/`, so the files are named here.
 [[test]]
 name = "circuits"
 path = "../../tests/core/circuits.rs"
@@ -23,3 +23,7 @@ path = "../../tests/core/circuits.rs"
 [[test]]
 name = "sparse"
 path = "../../tests/core/sparse.rs"
+
+[[test]]
+name = "debugger"
+path = "../../tests/core/debugger.rs"

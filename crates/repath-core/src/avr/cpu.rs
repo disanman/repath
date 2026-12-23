@@ -580,6 +580,7 @@ impl Machine {
                 0x1 => {
                     // RETI
                     self.pc = self.pop_pc();
+                    self.returned_from_interrupt();
                     self.set_flag(I, true);
                     self.inhibit = true;
                     4
