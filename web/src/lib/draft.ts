@@ -156,16 +156,21 @@ export function chooseStart(
 	return last ? { kind: 'draft', record: last } : { kind: 'empty' };
 }
 
-/** Ids to delete so only the newest `kept` remain, never touching the ones in `keep`. */
+/**
+ * Ids to delete so only the newest `kept` remain, never touching the ones in
+ * `keep`, nor one that `reads` says this build cannot open. That one is
+ * somebody's work that a newer build, or a mended one, can still give back.
+ */
 export function staleDrafts(
 	records: readonly DraftRecord[],
 	keep: ReadonlySet<string>,
+	reads: (doc: string) => boolean,
 	kept = DRAFTS_KEPT
 ): string[] {
 	return [...records]
 		.sort((a, b) => b.savedAt - a.savedAt)
 		.slice(kept)
-		.filter((r) => !keep.has(r.id))
+		.filter((r) => !keep.has(r.id) && reads(r.doc))
 		.map((r) => r.id);
 }
 

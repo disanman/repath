@@ -668,8 +668,19 @@ class AppState {
 		const chosen = new Set(this.selection);
 		return {
 			parts: this.schematic.instances.filter((i) => chosen.has(i.id)).map((i) => i.name),
-			wires: this.schematic.wires.filter((w) => chosen.has(w.id)).map((w) => wireRef(w.points))
+			wires: this.schematic.wires.filter((w) => chosen.has(w.id)).map((w) => this.wireToken(w))
 		};
+	}
+
+	/**
+	 * A wire as the trace names it: by its two ends, and which of them it is
+	 * where an earlier wire has the same two.
+	 */
+	private wireToken(wire: Wire): string {
+		const ref = wireRef(wire.points);
+		const alike = this.schematic.wires.filter((w) => wireRef(w.points) === ref);
+		const nth = alike.findIndex((w) => w.id === wire.id);
+		return nth > 0 ? `${ref}#${nth + 1}` : ref;
 	}
 
 	running = $state(false);
@@ -1171,6 +1182,8 @@ class AppState {
 		blocks?: BlockDef[];
 		subcircuits?: SubcircuitDef[];
 	} | null = null;
+	/** The step in the trace the clipboard was filled by. */
+	private copied: Step | null = null;
 	/** Snapshot taken at the start of a drag; null when nothing is being dragged. */
 	private moveOrigin: MoveOrigin | null = null;
 	private dragStarted = false;
@@ -4286,7 +4299,21 @@ class AppState {
 				(s) => structuredClone($state.snapshot(s)) as SubcircuitDef
 			)
 		};
+		this.copied = { op: 'copy', ...this.selectionRef() };
+		this.trace.record(this.copied);
 		return true;
+	}
+
+	/**
+	 * Write a paste down, after what it pastes: the clipboard outlives the
+	 * drawing it was filled from, and the trace starts again with each one.
+	 */
+	private recordPaste(at?: Point): void {
+		if (!this.copied || !this.trace.has(this.copied)) {
+			this.copied = { op: 'clipboard', holds: JSON.stringify(this.clipboard) };
+			this.trace.record(this.copied);
+		}
+		this.trace.record(at ? { op: 'paste', at: { x: snap(at.x), y: snap(at.y) } } : { op: 'paste' });
 	}
 
 	get hasClipboard(): boolean {
@@ -4377,7 +4404,10 @@ class AppState {
 				bridgedByPaste(pageNamed, flatConnectivity(this.schematic)) ??
 				(docNamed && bridgedByPaste(docNamed, flatConnectivity(this.whole)));
 			landed = !joined && landedBefore ? this.newlyLanded(landedBefore) : null;
-			if (!joined && !landed) return;
+			if (!joined && !landed) {
+				this.recordPaste(at);
+				return;
+			}
 			this.schematic = adopt(JSON.parse(was.document) as Schematic);
 		}
 		this.selection = this.stillPresent(was.selection);
@@ -4981,6 +5011,24 @@ class AppState {
 		this.replaceDocument(() => this.installDraft(doc));
 	}
 
+	/**
+	 * Whether `restoreDraft` would open a stored draft, with the editor left as
+	 * it is. Only opening one can say, so it is opened and put back.
+	 */
+	readsDraft(stored: string): boolean {
+		const opened = new Error('opened');
+		try {
+			const doc = migrate(JSON.parse(stored), 'saved draft');
+			this.replaceDocument(() => {
+				this.installDraft(doc);
+				throw opened;
+			});
+		} catch (cause) {
+			return cause === opened;
+		}
+		return true;
+	}
+
 	private installDraft(doc: ReturnType<typeof migrate>): void {
 		const editor = doc.editor;
 		this.leaveEverything();
@@ -5127,8 +5175,13 @@ class AppState {
 	 */
 	replay(steps: readonly Step[], route: RouteBetween): { done: number; failed?: string } {
 		const partId = (name: string) => this.schematic.instances.find((i) => i.name === name)?.id;
-		const wireId = (ref: string) =>
-			this.schematic.wires.find((w) => wireRef(w.points) === ref)?.id;
+		const wireId = (token: string) => {
+			const [ref, nth = '1'] = token.split('#');
+			return this.schematic.wires.filter((w) => wireRef(w.points) === ref)[Number(nth) - 1]?.id;
+		};
+
+		// What was copied before the recording is not part of it.
+		this.clipboard = null;
 
 		for (const [index, step] of steps.entries()) {
 			const stop = (why: string) => ({ done: index, failed: `step ${index + 1} (${step.op}): ${why}` });
@@ -5358,6 +5411,24 @@ class AppState {
 					this.endMove();
 					break;
 				}
+				case 'clipboard':
+					try {
+						this.clipboard = JSON.parse(step.holds);
+					} catch {
+						return stop('the clipboard cannot be read');
+					}
+					this.copied = step;
+					this.trace.record(step);
+					break;
+				case 'paste': {
+					if (!this.clipboard) return stop('nothing copied');
+					const before = this.trace.steps.at(-1);
+					this.paste(step.at);
+					// A paste is written down once it is made, so none written is one refused.
+					if (this.trace.steps.at(-1) === before) return stop('not pasted');
+					break;
+				}
+				case 'copy':
 				case 'delete':
 				case 'rotate':
 				case 'mirror':
@@ -5380,6 +5451,7 @@ class AppState {
 					}
 					this.selection = ids;
 					if (step.op === 'delete') this.deleteSelection(route);
+					else if (step.op === 'copy') this.copySelection();
 					// Locked or mid-drag, rotateSelection's own guards apply, as they did.
 					else if (step.op === 'rotate' && this.onBoard && !this.locked && !this.dragging) {
 						// A turn the board refuses stops the replay there, as any refused step does.

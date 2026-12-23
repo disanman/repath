@@ -219,7 +219,8 @@
 		// Never another open tab's draft, however old: it is where that tab's next
 		// change goes.
 		const held = await heldDrafts();
-		for (const stale of staleDrafts(records, new Set([id, ...held]))) void store.remove(stale).catch(() => {});
+		const stale = staleDrafts(records, new Set([id, ...held]), (doc) => app.readsDraft(doc));
+		for (const old of stale) void store.remove(old).catch(() => {});
 		saverReady = true;
 	}
 
