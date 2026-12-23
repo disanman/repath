@@ -436,7 +436,8 @@ function read(op: string, rest: string[]): Step {
 		case 'rotate':
 			return { op, parts: names(rest[0]), wires: wireNames(rest[1]) };
 		case 'clipboard':
-			return { op, holds: rest.join(' ') };
+			// As this writes it, whoever wrote it: only then is all its white space inside strings.
+			return { op, holds: JSON.stringify(JSON.parse(rest.join(' '))) };
 		case 'paste':
 			return rest.length ? { op, at: { x: number(rest[0]), y: number(rest[1]) } } : { op };
 		case 'mirror':

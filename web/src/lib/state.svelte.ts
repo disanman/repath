@@ -4299,8 +4299,10 @@ class AppState {
 				(s) => structuredClone($state.snapshot(s)) as SubcircuitDef
 			)
 		};
-		this.copied = { op: 'copy', ...this.selectionRef() };
-		this.trace.record(this.copied);
+		// In the middle of a drag the wires are where the trace never says they
+		// were, and may never be: a paste then writes down what is held instead.
+		this.copied = this.dragging ? null : { op: 'copy', ...this.selectionRef() };
+		if (this.copied) this.trace.record(this.copied);
 		return true;
 	}
 
@@ -4310,10 +4312,29 @@ class AppState {
 	 */
 	private recordPaste(at?: Point): void {
 		if (!this.copied || !this.trace.has(this.copied)) {
-			this.copied = { op: 'clipboard', holds: JSON.stringify(this.clipboard) };
+			this.copied = { op: 'clipboard', holds: JSON.stringify(this.clipboardNeeded()) };
 			this.trace.record(this.copied);
 		}
 		this.trace.record(at ? { op: 'paste', at: { x: snap(at.x), y: snap(at.y) } } : { op: 'paste' });
+	}
+
+	/**
+	 * The clipboard with only the definitions its parts are made of. It holds
+	 * every one in the drawing it was filled from, and a trace is something
+	 * people send.
+	 */
+	private clipboardNeeded(): typeof this.clipboard {
+		const held = this.clipboard;
+		if (!held) return null;
+		const reached = reachedDefinitions(
+			held.instances.map((i) => i.kind),
+			{ instances: [], wires: [], blocks: held.blocks }
+		);
+		return {
+			...held,
+			blocks: held.blocks?.filter((b) => reached.blocks.has(b.id)),
+			subcircuits: held.subcircuits?.filter((s) => reached.subcircuits.has(s.id))
+		};
 	}
 
 	get hasClipboard(): boolean {
@@ -5012,21 +5033,23 @@ class AppState {
 	}
 
 	/**
-	 * Whether `restoreDraft` would open a stored draft, with the editor left as
-	 * it is. Only opening one can say, so it is opened and put back.
+	 * Whether `restoreDraft` would open a stored draft. Only opening one can
+	 * say, so it is opened, in an editor of its own: in this one it would close
+	 * a run that is going.
 	 */
 	readsDraft(stored: string): boolean {
-		const opened = new Error('opened');
 		try {
-			const doc = migrate(JSON.parse(stored), 'saved draft');
-			this.replaceDocument(() => {
-				this.installDraft(doc);
-				throw opened;
-			});
-		} catch (cause) {
-			return cause === opened;
+			new AppState().restoreDraft(JSON.parse(stored));
+			return true;
+		} catch {
+			return false;
+		} finally {
+			// The two share the symbols and the catalog, where an older draft of
+			// this drawing has left its own blocks under the same names.
+			setSymbolStandard(this.symbolStandard);
+			for (const frame of this.outside) adopt(frame.schematic);
+			adopt(this.schematic);
 		}
-		return true;
 	}
 
 	private installDraft(doc: ReturnType<typeof migrate>): void {
