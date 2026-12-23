@@ -15,7 +15,7 @@ import { holderShape, moduleOf } from '../modules';
 import { paintBoardPrint } from '../print';
 import { BOARD_BODY } from '../table';
 import { INKS } from './inks';
-import { LABEL_BOX, LABEL_SHEET } from './labels';
+import { LABEL_BOX, LABEL_SHEET, VOLTS, VOLTS_EM, voltsCell } from './labels';
 import { BOARD_PRINT_SIZE, NUMBERS } from './models/board';
 import { NAME_STRIP, holderSheet, mountingHoles } from './models/holder';
 
@@ -112,7 +112,8 @@ export function labelCanvas(): HTMLCanvasElement {
 	ctx.textAlign = 'center';
 	ctx.textBaseline = 'middle';
 
-	// A battery's wrapper: what it is, and which end of it each snap is at, plus above minus as they stand.
+	// A battery's wrapper, and which end of it each snap is at, plus above minus as they stand. Its voltage is
+	// the battery's own, and is set over this.
 	for (const [box, full] of [
 		[LABEL_BOX.batteryTop, true],
 		[LABEL_BOX.batterySide, false]
@@ -125,10 +126,8 @@ export function labelCanvas(): HTMLCanvasElement {
 		ctx.fillRect(x, y, band, h);
 		ctx.fillStyle = INKS.insert;
 		ctx.fillRect(x + band, y, w * 0.012, h);
-		ctx.fillStyle = INKS.insert;
-		const middle = x + band + (w - band) / 2;
-		fitted(ctx, '9V', middle, y + h * (full ? 0.44 : 0.52), w * 0.5, h * (full ? 0.5 : 0.62));
 		if (!full) continue;
+		const middle = x + band + (w - band) / 2;
 		ctx.fillStyle = BOARD_COLOURS.band;
 		fitted(ctx, 'ALKALINE', middle, y + h * 0.78, w * 0.5, h * 0.1, 600);
 		ctx.fillStyle = BOARD_COLOURS.battery;
@@ -137,6 +136,12 @@ export function labelCanvas(): HTMLCanvasElement {
 		fitted(ctx, '+', x + band * 0.36, y + h / 2 - apart, band, h * 0.3);
 		fitted(ctx, '−', x + band * 0.36, y + h / 2 + apart, band, h * 0.3);
 	}
+
+	ctx.fillStyle = INKS.insert;
+	VOLTS.forEach(([character, width], i) => {
+		const { x, y } = voltsCell(i);
+		fitted(ctx, character, x, y, width * VOLTS_EM, VOLTS_EM);
+	});
 
 	const [dx, dy, dw, dh] = LABEL_BOX.digits;
 	ctx.fillStyle = BOARD_COLOURS.ink;

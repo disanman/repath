@@ -15,7 +15,7 @@ import { diodeCase } from '../../diode';
 import { BATTERY_BODY, batterySnaps } from '../../table';
 import { rounded } from '../curve';
 import { INKS } from '../inks';
-import { capacitorCode, digitLabel, label } from '../labels';
+import { capacitorCode, digitLabel, label, voltageGlyphs } from '../labels';
 import { SKIN, shadow, slab, turnTo, upright, type Piece, type Quat } from '../pieces';
 import { MM, type Vec3 } from '../space';
 import { SHADOW_MARGIN } from './board';
@@ -540,7 +540,7 @@ const SOCKET = [
 	{ x: 0, y: 0.5 * MM }
 ];
 
-function battery(legs: readonly LegPoint[], site: PartSite): Piece[] {
+function battery(instance: Instance, legs: readonly LegPoint[], site: PartSite): Piece[] {
 	const { body } = site;
 	if (!body) return [];
 	const ground = site.ground ?? (() => 0);
@@ -576,6 +576,29 @@ function battery(legs: readonly LegPoint[], site: PartSite): Piece[] {
 			colour: BOARD_COLOURS.battery
 		}))
 	];
+	// Its voltage, on the dark part of each of those faces, as large as fits.
+	const line = voltageGlyphs(Number(instance.params.voltage));
+	const middle = body.x + 0.15 * printed.w;
+	for (const { along, width, height, texture } of line?.glyphs ?? []) {
+		const print = (face: number, at: (x: number) => Piece['at']): void => {
+			const em = Math.min(face, (0.5 * printed.w) / line!.width);
+			pieces.push({
+				shape: 'quad',
+				geometry: { width: width * em, depth: height * em, texture },
+				at: at(along * em),
+				material: 'print',
+				colour: BOARD_COLOURS.battery
+			});
+		};
+		print(0.5 * printed.d, (x) => ({ position: [middle + x, BATTERY_HEIGHT + proud / 2, body.y - 0.06 * printed.d] }));
+		for (const side of [-1, 1]) {
+			print(0.62 * printed.h, (x) => ({
+				// The far side is read from behind, where the block's left is on the right.
+				position: [middle + side * x, BATTERY_HEIGHT / 2, body.y + side * (h / 2 + proud / 2)],
+				quaternion: upright(0, side)
+			}));
+		}
+	}
 	const snaps = batterySnaps(body);
 	const leads = [
 		[legs[0], snaps.plus, STUD, JUMPER_INK.red],
@@ -663,7 +686,7 @@ export function partPieces(instance: Instance, legs: readonly LegPoint[], site: 
 		case 'nmos':
 			return to92(legs);
 		case 'battery':
-			return battery(legs, site);
+			return battery(instance, legs, site);
 	}
 	return [];
 }
