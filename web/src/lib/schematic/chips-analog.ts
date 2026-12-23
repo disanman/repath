@@ -18,16 +18,25 @@ import type { AnalogBlock, ChipBlock, ChipDef, OpAmpSpec } from './chips';
 /**
  * A comparator inside a package that feeds logic: fast, and swinging between
  * fixed levels that the logic reads cleanly, whatever the chip is powered from.
+ *
+ * The gain-bandwidth sets how late it answers a small overdrive. This one is the
+ * 555's: a fifth of a microsecond late on its own ramp at 200 kHz.
  */
 const INTERNAL_COMPARATOR: OpAmpSpec = {
 	gain: 1e5,
-	gbw: 1e7,
+	gbw: 1e8,
 	slew: 5e7,
 	rOut: 100,
 	vOs: 0,
 	iBias: 0,
 	swing: { fixed: [0, 5] }
 };
+
+/**
+ * The LM393 and LM339, slower: 1.4 us for a step that ends 5 mV past the
+ * reference, where the datasheet has 1.3 us.
+ */
+const OPEN_COLLECTOR_COMPARATOR: OpAmpSpec = { ...INTERNAL_COMPARATOR, gbw: 2e7 };
 
 /** The LM358 and LM324: single supply, output down to the negative rail. */
 const LM358: OpAmpSpec = {
@@ -99,7 +108,13 @@ const withNegative = (layout: readonly string[]) =>
  */
 function openCollector(n: number): AnalogBlock[] {
 	return [
-		{ kind: 'opamp', plus: `${n}IN-`, minus: `${n}IN+`, out: `${n}cmp`, spec: INTERNAL_COMPARATOR },
+		{
+			kind: 'opamp',
+			plus: `${n}IN-`,
+			minus: `${n}IN+`,
+			out: `${n}cmp`,
+			spec: OPEN_COLLECTOR_COMPARATOR
+		},
 		{ kind: 'resistor', a: `${n}cmp`, b: `${n}base`, ohms: 10e3 },
 		{ kind: 'npn', collector: `${n}OUT`, base: `${n}base`, emitter: 'GND' }
 	];
